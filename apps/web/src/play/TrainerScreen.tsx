@@ -20,7 +20,7 @@ import {TitlePicker} from './TitlePicker';
 import type {InventorySlotItem} from './InventoryGrid';
 import type {InventoryView,ReforgeCommand,ReforgeReceipt} from './onlinePlay';
 
-type Section='profile'|'equipment'|'bag';
+type Section='profile'|'equipment'|'bag'|'reforge';
 type Draft=Partial<Record<Stat,number>>;
 
 const SLOT_NAMES:Readonly<Record<EquipmentSlot,string>>={
@@ -53,6 +53,9 @@ export function TrainerScreen({view,data,revision,busy,onInvest,onEquip,onTitle,
   const [localSection,setSection]=useState<Section>('profile');
   const section=controlledSection??localSection;
   const [selectedEquipment,setSelectedEquipment]=useState<string|null>(null);
+  const [forgeSelected,setForgeSelected]=useState<string|null>(null);
+  const [forgeFilter,setForgeFilter]=useState<'all'|'equipped'|'favorite'|'salvage'>('all');
+  const [forgeSearch,setForgeSearch]=useState('');
   const [reforgeResult,setReforgeResult]=useState<{itemId:string;message:string}|null>(null);
   const [reforgeConfirm,setReforgeConfirm]=useState<{kind:'upgrade'|'salvage';itemId:string;revision:number}|null>(null);
   const [equipmentFilter,setEquipmentFilter]=useState<'all'|'equipped'>('all');
@@ -90,15 +93,18 @@ export function TrainerScreen({view,data,revision,busy,onInvest,onEquip,onTitle,
   const equipmentEquipped=equipmentChoice!==undefined&&equipped[equipmentChoice.slot]===equipmentChoice.id;
   const onlineChoice=onlineInventory?.equipment.find(item=>item.id===equipmentChoice?.id);
   const reforge=onlineInventory?.reforge;
-  const reforgeItem=reforge?.gear.find(item=>item.id===equipmentChoice?.id);
+  const forgeId=section==='reforge'?forgeSelected:equipmentChoice?.id;
+  const reforgeItem=reforge?.gear.find(item=>item.id===forgeId);
+  const forgeEquipment=onlineInventory?.equipment.find(item=>item.id===forgeId);
+  const forgeEntries=(reforge?.gear??[]).filter(item=>forgeFilter==='all'||(forgeFilter==='equipped'&&item.equipped)||(forgeFilter==='favorite'&&item.favorite)||(forgeFilter==='salvage'&&item.canSalvage)).filter(item=>onlineInventory?.equipment.find(e=>e.id===item.id)?.name.toLocaleLowerCase('pt-BR').includes(forgeSearch.trim().toLocaleLowerCase('pt-BR')));
   const reforgeBlocked=busy||!!reforge?.busy;
-  const confirmation=reforgeConfirm?.itemId===equipmentChoice?.id&&reforgeConfirm?.revision===revision?reforgeConfirm:null;
+  const confirmation=reforgeConfirm?.itemId===forgeId&&reforgeConfirm?.revision===revision?reforgeConfirm:null;
   async function confirmReforge(kind:'upgrade'|'salvage'){
     if(!onReforge||!reforgeItem||reforgeBlocked)return;
     if(confirmation?.kind!==kind){setReforgeResult(null);setReforgeConfirm({kind,itemId:reforgeItem.id,revision});return;}
     setReforgeConfirm(null);
     const result=await onReforge({kind,itemId:reforgeItem.id},revision);
-    if(result?.kind==='salvage')setSelectedEquipment(null);
+    if(result?.kind==='salvage'){setSelectedEquipment(null);setForgeSelected(null);}
     else if(result?.kind==='upgrade')setReforgeResult({itemId:result.itemId,message:(result.outcome==='success'?'Sucesso!':result.outcome==='stay'?'Nível mantido.':'Regressão.')+' Resultado: +'+result.rank+' · '+result.cost+' fragmentos consumidos.'});
   }
   const equipmentBlocked=busy||!!onlineInventory&&(onlineInventory.busy||(equipmentEquipped?onlineInventory.bag.available===0:!onlineChoice?.canEquip));
@@ -136,6 +142,29 @@ export function TrainerScreen({view,data,revision,busy,onInvest,onEquip,onTitle,
       if(await onInvest(pending,revision))clear();
     }finally{setSubmitting(false);}
   }
+  const reforgePanel=reforge&&reforgeItem&&onReforge&&<section className={styles.reforgeBox} aria-label="Reforja">
+          <h3>Reforja · +{reforgeItem.rank} / +{reforgeItem.maxRank}</h3><p>{reforgeItem.maxRank===6?'Sexta estrela exclusiva do conjunto lendário da Arena.':'Limite +5. A sexta estrela é exclusiva dos lendários da Arena.'}</p>{reforgeResult?.itemId===reforgeItem.id&&<p role="status" className={styles.reforgeResult}>{reforgeResult.message}</p>}<p>Fragmentos disponíveis: <strong>{reforge.fragments}</strong></p>
+          {reforgeItem.next?<><p>Próximo nível: +{reforgeItem.next.target} · Custo: <strong>{reforgeItem.next.cost} fragmentos</strong></p>
+          <p>Sucesso {reforgeItem.next.success}% · Permanência {reforgeItem.next.stay}% · Regressão {reforgeItem.next.regress}%</p>
+          <p>Prévia em caso de sucesso: {bonusLabel(reforgeItem.nextStats??reforgeItem.effectiveStats)}</p><p>O custo é consumido em qualquer resultado. O equipamento nunca é destruído pela tentativa.</p></>:<p>Nível máximo de aprimoramento.</p>}
+          <div className={styles.reforgeActions}>
+            <button type="button" className={styles.cancel} disabled={reforgeBlocked} onClick={()=>{setReforgeConfirm(null);void onReforge({kind:'favorite',itemId:reforgeItem.id,favorite:!reforgeItem.favorite},revision)}}>{reforgeItem.favorite?'Remover dos favoritos':'Favoritar'}</button>
+            <button type="button" className={styles.confirmButton} disabled={reforgeBlocked||!reforgeItem.next||reforge.fragments<reforgeItem.next.cost} onClick={()=>void confirmReforge('upgrade')}>{confirmation?.kind==='upgrade'?'Confirmar aprimoramento':'Aprimorar'}</button>
+            <button type="button" className={styles.cancel} disabled={reforgeBlocked||!reforgeItem.canSalvage} onClick={()=>void confirmReforge('salvage')}>{confirmation?.kind==='salvage'?'Confirmar desmontagem':'Desmontar'}</button>
+          </div>
+          <p>Desmontagem: +{reforgeItem.salvage} fragmentos. {reforgeItem.equipped?'Remova o equipamento antes de desmontar.':reforgeItem.favorite?'Equipamento protegido como favorito.':'A desmontagem é definitiva.'}</p>
+          {confirmation&&<p role="status">{confirmation.kind==='salvage'?'Confirme a desmontagem definitiva deste item.':'Confirme a tentativa e o consumo de fragmentos.'} <button type="button" className={styles.cancel} onClick={()=>setReforgeConfirm(null)}>Voltar</button></p>}
+          {reforgeBlocked&&<p role="status">Encerre a atividade atual para usar a Reforja.</p>}
+        </section>;
+  if(section==='reforge')return <section className={styles.screen} aria-label="Oficina de Reforja" data-testid="reforge-workshop">
+    <div className={styles.heading}><div><span className={styles.eyebrow}>TREINADOR · OFICINA</span><h2><Fa name="fa-hammer"/> Oficina de Reforja</h2><p>Aprimore equipamentos e desmonte os itens que não utiliza.</p></div></div>
+    {!reforge||!onReforge?<p role="status" className={styles.panel}>Reforja indisponível. Atualize o progresso para carregar seu inventário.</p>:<>
+    <section className={styles.forgeHero}><div><span>Fragmentos de Reforja</span><strong data-testid="reforge-fragments">{reforge.fragments.toLocaleString('pt-BR')}</strong><small>Obtidos ao desmontar equipamentos · não ocupam a mochila.</small></div><div><strong>+5 <span>★★★★★</span></strong><small>Todos os equipamentos</small><strong>+6 <GearStars rank={6}/></strong><small>Exclusivo dos lendários da Arena</small></div></section>
+    {reforgeBlocked&&<p role="status" className={styles.staleNotice}>Encerre a atividade atual para usar a Reforja.</p>}
+    <div className={styles.forgeLayout}><section className={styles.panel}><h3>Seus equipamentos</h3><label className={styles.forgeSearch}>Buscar equipamento<input value={forgeSearch} onChange={e=>setForgeSearch(e.target.value)} placeholder="Nome do equipamento"/></label><div className={styles.inventoryFilters} role="group" aria-label="Filtrar Reforja">{([['all','Todos'],['equipped','Equipados'],['favorite','Favoritos'],['salvage','Desmontáveis']] as const).map(([key,label])=><button type="button" key={key} className={forgeFilter===key?styles.filterActive:styles.filter} aria-pressed={forgeFilter===key} onClick={()=>setForgeFilter(key)}>{label}</button>)}</div>
+    <div className={styles.forgeList}>{forgeEntries.map(item=>{const gear=onlineInventory?.equipment.find(e=>e.id===item.id);return <button type="button" key={item.id} data-testid={'forge-item-'+item.id} aria-pressed={forgeId===item.id} className={styles.forgeTile} onClick={()=>{setForgeSelected(item.id);setReforgeConfirm(null);setReforgeResult(null)}}><GearArt id={item.templateId} rarity={item.rarity} fallback={SLOT_ICONS[item.slot]}/><span><strong>{gear?.name??item.templateId}</strong><small>{({common:'Comum',uncommon:'Incomum',rare:'Raro',epic:'Épico',legendary:'Lendário'})[item.rarity]} · Nv. {item.requiredLevel}{item.equipped?' · Equipado':''}{item.favorite?' · Favorito':''}</small><GearStars rank={item.rank}/></span><Fa name="fa-chevron-right"/></button>})}{forgeEntries.length===0&&<p className={styles.hint}>Nenhum equipamento neste filtro.</p>}</div></section>
+    <section className={styles.panel} aria-label="Equipamento selecionado" data-testid="forge-details">{reforgeItem&&forgeEquipment?<><div className={styles.detailItem}><span className={styles.detailIcon}><GearArt id={reforgeItem.templateId} rarity={reforgeItem.rarity} fallback={SLOT_ICONS[reforgeItem.slot]}/></span><div><h3>{forgeEquipment.name}</h3><GearStars rank={reforgeItem.rank}/><p>{reforgeItem.equipped?'Equipado':'Não equipado'}{reforgeItem.favorite?' · Favorito':''}</p></div></div><div className={styles.detailStats}><strong>Atributos originais</strong><p>{bonusLabel(reforgeItem.stats)}</p><strong>Atributos atuais</strong><p>{bonusLabel(reforgeItem.effectiveStats)}</p></div>{reforgePanel}</>:<p className={styles.hint}>Selecione um equipamento para consultar os atributos, chances e custos de aprimoramento.</p>}</section></div></>}
+  </section>;
   return <section className={styles.screen} aria-label="Perfil do treinador">
     <div className={styles.heading}>
       <div><span className={styles.eyebrow}>TREINADOR · KANTO</span>
@@ -308,20 +337,7 @@ export function TrainerScreen({view,data,revision,busy,onInvest,onEquip,onTitle,
           <strong>Status</strong><p>{equipmentEquipped?'Equipado':'Não equipado'}</p>
           {onlineChoice&&<><div className={styles.gearRequirement} data-locked={!onlineChoice.canEquip}><strong>Nível exigido do treinador: {onlineChoice.requiredLevel}</strong><p>Seu nível: {view.level}</p>{!onlineChoice.canEquip?<p role="status"><i className="fa-solid fa-lock" aria-hidden="true"/> Bloqueado por nível. Faltam {Math.max(0,onlineChoice.requiredLevel-view.level)} níveis para equipar.</p>:<p><i className="fa-solid fa-check" aria-hidden="true"/> Requisito de nível atendido.</p>}</div>{onlineInventory?.busy&&<p role="status">Encerre a batalha ou expedição antes de alterar equipamentos.</p>}{equipmentEquipped&&onlineInventory?.bag.available===0&&<p role="status">Libere um espaço na mochila para remover este item.</p>}{!equipmentEquipped&&equippedInSlot&&<p>Substitui {equippedInSlot.name} no slot {SLOT_NAMES[equipmentChoice.slot]}; o item anterior volta à mochila.</p>}</>}
         </div>
-        {reforge&&reforgeItem&&onReforge&&<section className={styles.reforgeBox} aria-label="Reforja">
-          <h3>Reforja · +{reforgeItem.rank} / +{reforgeItem.maxRank}</h3><p>{reforgeItem.maxRank===6?'Sexta estrela exclusiva do conjunto lendário da Arena.':'Limite +5. A sexta estrela é exclusiva dos lendários da Arena.'}</p>{reforgeResult?.itemId===reforgeItem.id&&<p role="status" className={styles.reforgeResult}>{reforgeResult.message}</p>}<p>Fragmentos disponíveis: <strong>{reforge.fragments}</strong></p>
-          {reforgeItem.next?<><p>Próximo nível: +{reforgeItem.next.target} · Custo: <strong>{reforgeItem.next.cost} fragmentos</strong></p>
-          <p>Sucesso {reforgeItem.next.success}% · Permanência {reforgeItem.next.stay}% · Regressão {reforgeItem.next.regress}%</p>
-          <p>Prévia em caso de sucesso: {bonusLabel(reforgeItem.nextStats??reforgeItem.effectiveStats)}</p><p>O custo é consumido em qualquer resultado. O equipamento nunca é destruído pela tentativa.</p></>:<p>Nível máximo de aprimoramento.</p>}
-          <div className={styles.reforgeActions}>
-            <button type="button" className={styles.cancel} disabled={reforgeBlocked} onClick={()=>{setReforgeConfirm(null);void onReforge({kind:'favorite',itemId:reforgeItem.id,favorite:!reforgeItem.favorite},revision)}}>{reforgeItem.favorite?'Remover dos favoritos':'Favoritar'}</button>
-            <button type="button" className={styles.confirmButton} disabled={reforgeBlocked||!reforgeItem.next||reforge.fragments<reforgeItem.next.cost} onClick={()=>void confirmReforge('upgrade')}>{confirmation?.kind==='upgrade'?'Confirmar aprimoramento':'Aprimorar'}</button>
-            <button type="button" className={styles.cancel} disabled={reforgeBlocked||!reforgeItem.canSalvage} onClick={()=>void confirmReforge('salvage')}>{confirmation?.kind==='salvage'?'Confirmar desmontagem':'Desmontar'}</button>
-          </div>
-          <p>Desmontagem: +{reforgeItem.salvage} fragmentos. {reforgeItem.equipped?'Remova o equipamento antes de desmontar.':reforgeItem.favorite?'Equipamento protegido como favorito.':'A desmontagem é definitiva.'}</p>
-          {confirmation&&<p role="status">{confirmation.kind==='salvage'?'Confirme a desmontagem definitiva deste item.':'Confirme a tentativa e o consumo de fragmentos.'} <button type="button" className={styles.cancel} onClick={()=>setReforgeConfirm(null)}>Voltar</button></p>}
-          {reforgeBlocked&&<p role="status">Encerre a atividade atual para usar a Reforja.</p>}
-        </section>}
+        {reforgePanel}
         <div className={styles.detailActions}>
           <button type="button" className={styles.cancel} onClick={()=>{setSelectedEquipment(null);setReforgeConfirm(null);}}>Cancelar</button>
           {onlineInventory&&!equipmentEquipped&&onDiscardGear&&(!reforge||!!onlineInventory.expeditionPending)&&!onlineChoice?.favorite&&<button type="button" className={styles.cancel} disabled={busy} onClick={()=>{if(window.confirm('Descartar definitivamente este equipamento?')){onDiscardGear(equipmentChoice.id);setSelectedEquipment(null);}}}>Descartar</button>}

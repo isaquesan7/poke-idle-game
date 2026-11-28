@@ -785,7 +785,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
           <AdventureTopbar online={serverOnline} level={view?.level??'?'} name={view?.name??data?.name??'Treinador'} coins={data?.coins??0} now={now} busy={busy} onLogout={restart}/>
           {tab!=='overview'&&<div className={styles.onlinePageHeading}>
             <div className={styles.kicker}>REGIÃO DE KANTO · SEASON 1</div>
-            <h1>{tab==='battle'?battleRegion.name:tab==='trainer'?({profile:'Meu perfil',equipment:'Equipamentos',bag:'Mochila',mastery:'Centro de Pesquisa'}[trainerSection]):tab==='pokemon'?({profile:'Perfil do Pokémon',evolution:'Evolução',moves:'Golpes'}[pokemonSection]):sectionName(tab)}</h1>
+            <h1>{tab==='battle'?battleRegion.name:tab==='trainer'?({profile:'Meu perfil',equipment:'Equipamentos',bag:'Mochila',reforge:'Reforja',mastery:'Centro de Pesquisa'}[trainerSection]):tab==='pokemon'?({profile:'Perfil do Pokémon',evolution:'Evolução',moves:'Golpes'}[pokemonSection]):sectionName(tab)}</h1>
           </div>}
         </>:<header className={styles.topbar}>
           <div>

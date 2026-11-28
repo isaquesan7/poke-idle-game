@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import styles from './PlayApp.module.css';
 import type {Tab} from './JourneyShell';
 
-export type TrainerSection='profile'|'equipment'|'bag'|'mastery';
+export type TrainerSection='profile'|'equipment'|'bag'|'reforge'|'mastery';
 export type PokemonSection='profile'|'evolution'|'moves';
 type Destination={tab:Tab;trainerSection?:TrainerSection;pokemonSection?:PokemonSection;label:string;icon:string};
 type Group='trainer'|'pokemon'|'map';
@@ -11,6 +11,7 @@ const groups:readonly {id:Group;label:string;icon:string;links:readonly Destinat
   {tab:'trainer',trainerSection:'profile',label:'Meu perfil',icon:'fa-id-card'},
   {tab:'trainer',trainerSection:'equipment',label:'Equipamentos',icon:'fa-shield-halved'},
   {tab:'trainer',trainerSection:'bag',label:'Mochila',icon:'fa-bag-shopping'},
+  {tab:'trainer',trainerSection:'reforge',label:'Reforja',icon:'fa-hammer'},
   {tab:'trainer',trainerSection:'mastery',label:'Centro de Pesquisa',icon:'fa-flask'},
   {tab:'collection',label:'Coleção',icon:'fa-layer-group'},
   {tab:'pokedex',label:'Pokédex',icon:'fa-book-open'}]},
