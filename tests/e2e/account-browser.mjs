@@ -1080,6 +1080,20 @@ try{
   assert.equal(await ringsPage.getByTestId('reforge-workshop').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   await ringsPage.setViewportSize({width:1365,height:768});
   const reforged=await inventoryRead();assert.equal(reforged.reforge.fragments,0);assert.equal(reforged.equipment.find(x=>x.id==='gear-ring1-ci').enhancement,1);
+  checkpoint('Centro Pokémon — Armazém e transferência de equipamento aprimorado');
+  await ringsNav.getByRole('button',{name:'Armazém',exact:true}).click();
+  const warehouse=ringsPage.getByTestId('warehouse-screen');await warehouse.waitFor();
+  const storage=warehouse.getByRole('region',{name:'Itens guardados'}),carried=warehouse.getByRole('region',{name:'Itens disponíveis para guardar'});
+  await storage.getByText('0 / 20',{exact:true}).waitFor();
+  await carried.getByTestId('inventory-item-gear-ring1-ci').click();
+  const transfer=warehouse.getByRole('region',{name:'Transferência de itens'});
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>transfer.getByRole('button',{name:'Guardar',exact:true}).click())).status,'applied');
+  await storage.getByTestId('inventory-item-gear-ring1-ci').waitFor();
+  const stored=await inventoryRead();assert.equal(stored.warehouse.used,1);assert.equal(stored.warehouse.gear[0].enhancement,1);assert.equal(stored.warehouse.gear[0].favorite,true);assert.equal(stored.equipment.some(i=>i.id==='gear-ring1-ci'),false);
+  await storage.getByTestId('inventory-item-gear-ring1-ci').click();
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>transfer.getByRole('button',{name:'Retirar',exact:true}).click())).status,'applied');
+  await carried.getByTestId('inventory-item-gear-ring1-ci').waitFor();
+  assert.equal((await inventoryRead()).warehouse.used,0);
   // Reproduce the owner's Nv.22 vs Nv.28 report in the disposable DB only.
   const lockedSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
   const originalRingRaw=lockedSave.journal.raw;

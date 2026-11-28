@@ -18,10 +18,12 @@ export function WarehouseScreen({inventory,machines,busy,onTransfer}:Props){
  const count=current?.gearTemplateId?1:Number(quantity);
  const valid=!!current&&Number.isSafeInteger(count)&&count>0&&count<=current.quantity;
  const fromBag=selection?.side==='bag';
- const destination=fromBag?stored:carried;
- const destinationHas=destination.some(i=>i.id===current?.id);
+ const destination=fromBag?stored:[...carried,...tm];
+ const destinationItem=destination.find(i=>i.id===current?.id);
+ const destinationHas=!!destinationItem;
+ const stackFull=!current?.gearTemplateId&&(destinationItem?.quantity??0)+count>100000;
  const full=fromBag?inventory.warehouse.available===0:inventory.bag.available===0&&current?.description!=='TM';
- const blocked=busy||submitting||!valid||(!destinationHas&&full);
+ const blocked=busy||submitting||!valid||stackFull||(!destinationHas&&full);
  async function move(){
   if(!current||!selection||blocked)return;
   setSubmitting(true);
@@ -31,6 +33,6 @@ export function WarehouseScreen({inventory,machines,busy,onTransfer}:Props){
  return <section className={styles.screen} aria-label="Armazém" data-testid="warehouse-screen">
  <div className={styles.heading}><div><span className={styles.eyebrow}>CENTRO POKÉMON</span><h2><i className="fa-solid fa-warehouse" aria-hidden="true"/> Armazém de itens</h2><p>Guarde seus itens com segurança e retire quando precisar. Itens guardados não podem ser usados ou reforjados.</p></div></div>
  <div className={styles.forgeLayout}><section className={styles.panel}><h3>Mochila</h3><InventoryGrid title="Itens disponíveis para guardar" items={carried} capacity={inventory.bag.capacity} onSelect={id=>select('bag',id)}/>{tm.length>0&&<><h3>TMs na mochila</h3><div className={styles.inventoryFilters}>{tm.map(i=><button className={styles.filter} key={i.id} type="button" onClick={()=>select('bag',i.id)}>{i.name} × {i.quantity}</button>)}</div></>}</section><section className={styles.panel}><h3>Armazém · {inventory.warehouse.used}/{inventory.warehouse.capacity}</h3><InventoryGrid title="Itens guardados" items={stored} capacity={inventory.warehouse.capacity} onSelect={id=>select('warehouse',id)}/></section></div>
- <section className={styles.panel} aria-label="Transferência de itens">{current&&selection?<><h3>{current.name}</h3><p>{fromBag?'Guardar no armazém':'Retirar para a mochila'} · Disponível: {current.quantity}</p>{!current.gearTemplateId&&<label className={styles.forgeSearch}>Quantidade<input type="number" min="1" max={current.quantity} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>}<div className={styles.detailActions}><button type="button" className={styles.cancel} onClick={()=>setSelection(null)}>Cancelar</button><button type="button" className={styles.confirmButton} disabled={blocked} onClick={()=>void move()}>{fromBag?'Guardar':'Retirar'}</button></div>{full&&!destinationHas&&<p role="status">Destino sem espaço disponível.</p>}</>:<p>Selecione um item de um dos inventários.</p>}{busy&&<p role="status">Encerre a atividade atual antes de transferir itens.</p>}</section>
+ <section className={styles.panel} aria-label="Transferência de itens">{current&&selection?<><h3>{current.name}</h3><p>{fromBag?'Guardar no armazém':'Retirar para a mochila'} · Disponível: {current.quantity}</p>{!current.gearTemplateId&&<label className={styles.forgeSearch}>Quantidade<input type="number" min="1" max={current.quantity} step="1" value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>}<div className={styles.detailActions}><button type="button" className={styles.cancel} onClick={()=>setSelection(null)}>Cancelar</button><button type="button" className={styles.confirmButton} disabled={blocked} onClick={()=>void move()}>{fromBag?'Guardar':'Retirar'}</button></div>{full&&!destinationHas&&<p role="status">Destino sem espaço disponível.</p>}{stackFull&&<p role="status">A pilha de destino atingiria o limite.</p>}</>:<p>Selecione um item de um dos inventários.</p>}{busy&&<p role="status">Encerre a atividade atual antes de transferir itens.</p>}</section>
  </section>;
 }
