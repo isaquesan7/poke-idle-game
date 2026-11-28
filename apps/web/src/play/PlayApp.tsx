@@ -26,6 +26,7 @@ import {EvolutionPresentation} from './EvolutionPresentation';
 import { BattleStage } from './BattleStage';
 import {OnlineBattle} from './OnlineBattle';
 import { BallShopPreview } from './BallShopPreview';
+import {WarehouseScreen} from './WarehouseScreen';
 import { TrainerScreen } from './TrainerScreen';
 import {MasteryScreen} from './MasteryScreen';
 import {ArenaScreen} from './ArenaScreen';
@@ -785,7 +786,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
           <AdventureTopbar online={serverOnline} level={view?.level??'?'} name={view?.name??data?.name??'Treinador'} coins={data?.coins??0} now={now} busy={busy} onLogout={restart}/>
           {tab!=='overview'&&<div className={styles.onlinePageHeading}>
             <div className={styles.kicker}>REGIÃO DE KANTO · SEASON 1</div>
-            <h1>{tab==='battle'?battleRegion.name:tab==='trainer'?({profile:'Meu perfil',equipment:'Equipamentos',bag:'Mochila',reforge:'Reforja',mastery:'Centro de Pesquisa'}[trainerSection]):tab==='pokemon'?({profile:'Perfil do Pokémon',evolution:'Evolução',moves:'Golpes'}[pokemonSection]):sectionName(tab)}</h1>
+            <h1>{tab==='battle'?battleRegion.name:tab==='trainer'?({profile:'Meu perfil',equipment:'Equipamentos',bag:'Mochila',reforge:'Reforja',warehouse:'Armazém',mastery:'Centro de Pesquisa'}[trainerSection]):tab==='pokemon'?({profile:'Perfil do Pokémon',evolution:'Evolução',moves:'Golpes'}[pokemonSection]):sectionName(tab)}</h1>
           </div>}
         </>:<header className={styles.topbar}>
           <div>
@@ -861,7 +862,8 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
               </>
             )}
             {tab==='trainer'&&online&&trainerSection==='mastery'&&(onlineViews?.mastery?<MasteryScreen key={onlineViews.mastery.revision} view={onlineViews.mastery} busy={busy} onCommand={(command,revision)=>onlineExtra('mastery/research',{command},revision)}/>:<section className={styles.panel}>Centro de Pesquisa indisponível. <button className={styles.secondary} onClick={()=>void refreshOnline()}>Atualizar</button></section>)}
-            {tab === 'trainer' && trainerSection!=='mastery' && <TrainerScreen view={view} data={data} {...(online?{controlledSection:trainerSection}:{})}
+            {tab==='trainer'&&online&&trainerSection==='warehouse'&&inventory&&<WarehouseScreen inventory={inventory} machines={machineView??null} busy={busy||!!inventory.busy||!!onlineViews?.arena?.run} onTransfer={(command,revision)=>onlineExtra('inventory/loadout',{command},revision)}/>}
+            {tab === 'trainer' && trainerSection!=='mastery' && trainerSection!=='warehouse' && <TrainerScreen view={view} data={data} {...(online?{controlledSection:trainerSection}:{})}
               revision={save.snapshot.revision} busy={busy||!!inventory?.busy}
               {...(inventory?{onlineInventory:inventory,onReforge:onlineReforge,onDiscardGear:(id:string)=>void onlineExtra('inventory/loadout',{command:{kind:'discard-gear',itemId:id}}),onLoot:(command:Record<string,unknown>)=>void onlineExtra('inventory/loadout',{command}),lootBusy:busy}:{})}
               onInvest={investTrainerBatch}

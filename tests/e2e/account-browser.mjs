@@ -254,8 +254,8 @@ try{
   const expand=async(page,group)=>{const btn=page.getByRole('navigation',{name:'Navegação do jogo'}).getByRole('button',{name:group,exact:true});if(await btn.getAttribute('aria-expanded')!=='true')await btn.click();};
   // Navigation collapses the previous group in an effect after changing tabs.
   await alphaNav.locator('button[aria-expanded="true"]').waitFor({state:'detached'});
-  assert.equal(await alphaNav.getByRole('button').count(),5);
-  await expand(alpha,'Treinador');
+  assert.equal(await alphaNav.getByRole('button').count(),6);
+  await expand(alpha,'Centro Pokémon');
   await alpha.getByRole('heading',{name:'Seu centro de comando'}).waitFor();
   await alphaNav.getByRole('button',{name:'Centro de Pesquisa',exact:true}).click();
   await alpha.getByRole('heading',{name:'Centro de Pesquisa',exact:true,level:1}).waitFor();
@@ -272,6 +272,7 @@ try{
   await alphaNav.getByRole('button',{name:'Coleção',exact:true}).click();
   await alpha.getByTestId('pokemon-uid-1').getByText('Charmander',{exact:true}).waitFor();
   await assertAccountBar(alpha);
+  await expand(alpha,'Treinador');
   await alpha.getByRole('navigation',{name:'Navegação do jogo'}).getByRole('button',{name:'Pokédex',exact:true}).click();
   assert.equal(await alpha.getByTestId('pokedex-grid').evaluate(el=>getComputedStyle(el).overflowY),'auto');
   await assertAccountBar(alpha);
@@ -290,8 +291,9 @@ try{
   await assertAccountBar(alpha);
   await alpha.getByRole('button',{name:'Voltar às regiões'}).click();
   await expand(alpha,'Treinador');
-  await alphaNav.getByRole('button',{name:'Equipamentos',exact:true}).click();
-  await alpha.getByRole('heading',{name:'Equipamentos',exact:true,level:1}).waitFor();
+  assert.equal(await alphaNav.getByRole('button',{name:'Equipamentos',exact:true}).count(),0);
+  await alphaNav.getByRole('button',{name:'Mochila',exact:true}).click();
+  await alpha.getByRole('heading',{name:'Mochila',exact:true,level:1}).waitFor();
   await assertAccountBar(alpha);
   await accountButton.click();
   await alpha.getByRole('banner',{name:'Resumo da conta'}).getByRole('button',{name:'Sair da conta'}).waitFor();
@@ -768,7 +770,7 @@ try{
   // The React Alpha must show the exact server loadout and preserve offensive moves.
   const moveAlpha=await context.newPage();
   await moveAlpha.goto(origin+'/online',{waitUntil:'domcontentloaded'});
-  await expand(moveAlpha,'Treinador');
+  await expand(moveAlpha,'Centro Pokémon');
   await moveAlpha.getByRole('navigation',{name:'Navegação do jogo'}).getByRole('button',{name:'Coleção',exact:true}).click();
   const teamTrain=moveAlpha.getByRole('button',{name:'Treinar UID 1 pelo slot da equipe'});
   if(await teamTrain.count())await teamTrain.click();else await moveAlpha.getByTestId('pokemon-uid-1').getByRole('button',{name:/Treinar/}).click();
@@ -929,7 +931,7 @@ try{
   // Inventory browser journey: only the disposable test fixture acquires gear.
   const inventoryRead=async()=>{const q=await page.request.get(origin+'/api/v1/inventory/current');assert.equal(q.status(),200);return q.json();};
   const invBefore=await inventoryRead();
-  assert.equal(invBefore.bag.capacity,10);assert.ok(Array.isArray(invBefore.equipment));
+  assert.equal(invBefore.bag.capacity,15);assert.ok(Array.isArray(invBefore.equipment));
   const seededSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
   const seededRaw=JSON.parse(seededSave.journal.raw);
   seededRaw.inventory={version:1,gear:[{"id":"gear-cap","source":"drop","templateId":"cap","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"hp":2}},{"id":"gear-visor","source":"drop","templateId":"visor","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"speed":2}}],extraBagSlots:2};
@@ -938,8 +940,8 @@ try{
   await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(seededSave)]);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('[data-inventory-item="gear-cap"]').waitFor();
-  const inv=await inventoryRead();assert.equal(inv.bag.capacity,12);
-  assert.equal(await page.locator('#inventory-bag > .inv-tile').count(),12);
+  const inv=await inventoryRead();assert.equal(inv.bag.capacity,17);
+  assert.equal(await page.locator('#inventory-bag > .inv-tile').count(),17);
   assert.equal(await page.locator('#inventory-bag [data-empty="true"]').count(),inv.bag.available);
   assert.equal(await page.locator('#inventory-slots [data-equipment-slot]').count(),9);
   assert.equal(await page.locator('#inventory-capacity-track').evaluate(el=>el.value),inv.bag.used);
@@ -1017,7 +1019,7 @@ try{
    await dialog.getByText('Nível exigido do treinador: 1',{exact:true}).waitFor();
    const applied=await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dialog.getByRole('button',{name:'Equipar',exact:true}).click());
    assert.equal(applied.status,'applied');
-   await ringsPage.getByTestId('inventory-item-'+id).waitFor({state:'detached'});
+   await ringsPage.getByRole('region',{name:'Equipamentos em uso'}).getByTestId('inventory-item-'+id).waitFor();
    assert.equal((await inventoryRead()).slots.find(x=>x.slot===slot).itemId,id);
   }
   const ringsAfter=await inventoryRead();
@@ -1026,7 +1028,7 @@ try{
   assert.equal(ringsAfter.bag.available,ringsBefore.bag.available+2);
   const wrongSlot=await ringsPage.request.post(origin+'/api/v1/inventory/loadout',{headers:{Origin:origin},data:{actionId:'browser-ring2-wrong-slot',expectedRevision:ringsAfter.revision,command:{kind:'equipment',slot:'ring1',itemId:'gear-ring2-ci'}}});
   assert.equal(wrongSlot.status(),409);
-  await ringsNav.getByRole('button',{name:'Equipamentos',exact:true}).click();
+  await ringsNav.getByRole('button',{name:'Mochila',exact:true}).click();
   for(const [id,label] of [['gear-ring1-ci','Anel da Força'],['gear-ring2-ci','Anel da Defesa']]){
    await ringsPage.getByTestId('inventory-item-'+id).click();
    const dialog=ringsPage.getByRole('dialog',{name:label,exact:true});
@@ -1044,7 +1046,7 @@ try{
   await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(reforgeSave)]);
   await ringsPage.reload({waitUntil:'domcontentloaded'});
   await ringsPage.getByRole('heading',{name:'Seu centro de comando'}).waitFor();
-  await expand(ringsPage,'Treinador');await ringsNav.getByRole('button',{name:'Reforja',exact:true}).click();
+  await expand(ringsPage,'Centro Pokémon');await ringsNav.getByRole('button',{name:'Reforja',exact:true}).click();
   await ringsPage.getByRole('heading',{name:'Reforja',exact:true,level:1}).waitFor();
   await ringsPage.getByTestId('reforge-workshop').waitFor();
   await ringsPage.getByTestId('forge-item-gear-ring1-ci').click();
@@ -1053,6 +1055,7 @@ try{
   const favorited=await responseFor(ringsPage,'/api/v1/inventory/reforge',()=>forgeModal.getByRole('button',{name:'Favoritar',exact:true}).click());
   assert.equal(favorited.status,'applied');
   await forgeModal.getByRole('button',{name:'Remover dos favoritos'}).waitFor();
+  await ringsPage.getByRole('navigation',{name:'Operação de Reforja'}).getByRole('button',{name:'Desmontar'}).click();
   await ringsPage.getByRole('button',{name:'Favoritos',exact:true}).click();
   await ringsPage.getByTestId('forge-item-gear-ring1-ci').waitFor();
   assert.equal(await ringsPage.getByTestId('forge-item-gear-ring2-ci').count(),0);
@@ -1067,6 +1070,7 @@ try{
   assert.equal(salvaged.reforge.gain,5);
   await ringsPage.getByTestId('forge-item-gear-ring2-ci').waitFor({state:'detached'});
   await ringsPage.getByTestId('forge-item-gear-ring1-ci').click();
+  await ringsPage.getByRole('navigation',{name:'Operação de Reforja'}).getByRole('button',{name:'Aprimorar'}).click();
   await forgeModal.getByRole('button',{name:'Aprimorar',exact:true}).click();
   const upgraded=await responseFor(ringsPage,'/api/v1/inventory/reforge',()=>forgeModal.getByRole('button',{name:'Confirmar aprimoramento'}).click());
   assert.equal(upgraded.reforge.rank,1);assert.equal(upgraded.reforge.outcome,'success');
@@ -1087,7 +1091,7 @@ try{
   await ringsPage.reload({waitUntil:'domcontentloaded'});
   await ringsPage.getByRole('heading',{name:'Seu centro de comando'}).waitFor();
   await expand(ringsPage,'Treinador');
-  for(const section of ['Mochila','Equipamentos']){
+  for(const section of ['Mochila']){
    await ringsNav.getByRole('button',{name:section,exact:true}).click();
    const tile=ringsPage.getByTestId('gear-level-gear-ring2-locked-ci');
    await tile.waitFor({state:'visible'});
@@ -1150,7 +1154,7 @@ try{
   await researchPage.setViewportSize({width:1365,height:768});
   await researchPage.goto(origin+'/online',{waitUntil:'domcontentloaded'});
   await researchPage.getByRole('heading',{name:'Seu centro de comando'}).waitFor();
-  await expand(researchPage,'Treinador');
+  await expand(researchPage,'Centro Pokémon');
   await researchPage.getByRole('button',{name:'Centro de Pesquisa',exact:true}).click();
   const selection=researchPage.getByRole('checkbox',{name:'Selecionar Pokémon '+duplicateUid,exact:true});
   await selection.waitFor();
@@ -1310,7 +1314,7 @@ try{
   await megaNav.getByRole('button',{name:'Expedição',exact:true}).click();
   await megaPage.getByText('Mega Charizard X',{exact:true}).waitFor();
   assert.ok(await megaPage.locator('img[src*="poke_10034.gif"]').count()>0);
-  await expand(megaPage,'Treinador');
+  await expand(megaPage,'Centro Pokémon');
   await megaNav.getByRole('button',{name:'Centro de Pesquisa',exact:true}).click();
   const megaResearchCard=megaPage.getByTestId('mastery-pokemon-'+megaUid);
   await megaResearchCard.getByText('Mega Charizard X · Nv. 100',{exact:true}).waitFor();
