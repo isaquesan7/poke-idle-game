@@ -8,7 +8,14 @@ import {regionalLootPolicy,LOOT_RARITIES,LOOT_AFFIX_COUNT} from './regionalLoot.
 import type {ProceduralGearRoll,LootRarity} from './regionalLoot.js';
 import {STATS} from '../stats/types.js';
 import type {StatBonus} from '../stats/types.js';
-import {BASE_BAG_SLOTS} from './ownership.js';
+import {KANTO_BALLS} from '../capture/kantoBalls.js';
+import {KANTO_EVOLUTION_STONES} from '../catalog/kantoEvolution.js';
+import {kantoMachine} from '../catalog/kantoMachines.js';
+export const ONLINE_BASE_BAG_SLOTS=15;
+export const WAREHOUSE_SLOTS=20;
+export const WAREHOUSE_STACK_CAP=100000;
+export function warehouseStackKind(id:string){return Object.prototype.hasOwnProperty.call(KANTO_BALLS,id)?'ball' as const:KANTO_EVOLUTION_STONES.some(s=>s.id===id)?'stone' as const:kantoMachine(id)?'tm' as const:null;}
+export interface OnlineWarehouse {readonly gear:readonly OnlineGearInstance[];readonly stacks:Readonly<Record<string,number>>;}
 export interface OnlineGearInstance extends ProceduralGearRoll {
  readonly id:string;
  readonly source:'drop'|'shop'|'arena';
@@ -20,6 +27,7 @@ export interface OnlineInventory {
  readonly gear:readonly OnlineGearInstance[];
  readonly extraBagSlots:number;
  readonly reforgeFragments?:number;
+ readonly warehouse?:OnlineWarehouse;
 }
 const rec=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -56,11 +64,18 @@ export function inspectOnlineGear(v:unknown):OnlineGearInstance|null{
  return {...metadata,id:v.id,source:'drop',templateId:model.id,slot:model.slot,rarity,regionId:v.regionId,requiredLevel:v.requiredLevel,stats:Object.fromEntries(entries) as StatBonus};
 }
 export function inspectOnlineInventory(v:unknown):OnlineInventory|null{
- if(!rec(v)||Object.keys(v).filter(k=>k!=='reforgeFragments').sort().join(',')!=='extraBagSlots,gear,version'||v.version!==1||!int(v.extraBagSlots,0,1000)||!Array.isArray(v.gear)||v.gear.length>BASE_BAG_SLOTS+v.extraBagSlots+9)return null;
+ if(!rec(v)||Object.keys(v).filter(k=>k!=='reforgeFragments'&&k!=='warehouse').sort().join(',')!=='extraBagSlots,gear,version'||v.version!==1||!int(v.extraBagSlots,0,1000)||!Array.isArray(v.gear)||v.gear.length>ONLINE_BASE_BAG_SLOTS+v.extraBagSlots+9)return null;
  if('reforgeFragments' in v&&!int(v.reforgeFragments,0,REFORGE_FRAGMENT_CAP))return null;
  const gear:OnlineGearInstance[]=[],ids=new Set<string>();
  for(const raw of v.gear){const item=inspectOnlineGear(raw);if(!item||ids.has(item.id))return null;ids.add(item.id);gear.push(item);}
- return {version:1,extraBagSlots:v.extraBagSlots,gear,...(typeof v.reforgeFragments==='number'?{reforgeFragments:v.reforgeFragments}:{})};
+ let warehouse:OnlineWarehouse|undefined;
+ if('warehouse' in v){
+  const w=v.warehouse;if(!rec(w)||Object.keys(w).sort().join(',')!=='gear,stacks'||!Array.isArray(w.gear)||!rec(w.stacks))return null;
+  const stored:OnlineGearInstance[]=[];for(const raw of w.gear){const item=inspectOnlineGear(raw);if(!item||ids.has(item.id))return null;ids.add(item.id);stored.push(item);}
+  const entries=Object.entries(w.stacks);if(entries.some(([id,q])=>!warehouseStackKind(id)||!int(q,1,WAREHOUSE_STACK_CAP))||stored.length+entries.length>WAREHOUSE_SLOTS)return null;
+  warehouse={gear:stored,stacks:Object.fromEntries(entries) as Record<string,number>};
+ }
+ return {version:1,extraBagSlots:v.extraBagSlots,gear,...(warehouse?{warehouse}:{}),...(typeof v.reforgeFragments==='number'?{reforgeFragments:v.reforgeFragments}:{})};
 }
 export function onlineGearForSlot(inventory:OnlineInventory,itemId:string,slot:string,trainerLevel:number){
  return inventory.gear.find(i=>i.id===itemId&&i.slot===slot&&i.requiredLevel<=trainerLevel)??null;

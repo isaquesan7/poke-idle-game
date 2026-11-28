@@ -1,11 +1,12 @@
 /** 23F12D1: authoritative inventory projection and private trainer loadout transition.
  * Ownership is not an acquisition mechanism. No item grants, purchases or capacity changes.
  */
-import {BASE_BAG_SLOTS,inventorySlotsUsed,inventorySlotsAvailable} from './ownership.js';
-import {inspectOnlineInventory,onlineGearForSlot} from './onlineOwnership.js';
+import {inventorySlotsUsed} from './ownership.js';
+import {inspectOnlineInventory,onlineGearForSlot,ONLINE_BASE_BAG_SLOTS,WAREHOUSE_SLOTS,WAREHOUSE_STACK_CAP,warehouseStackKind} from './onlineOwnership.js';
 import {applyReforgeInventory,reforgeInventoryProjection} from './serverReforge.js';
 import {reforgeStats} from './reforgeRules.js';
 import {inspectKantoBallPocket} from '../capture/kantoBallPocket.js';
+import {inspectMachineStock,kantoMachine} from '../catalog/kantoMachines.js';
 import {KANTO_BALLS} from '../capture/kantoBalls.js';
 import {KANTO_EVOLUTION_STONES} from '../catalog/kantoEvolution.js';
 import {arenaLegendaryTemplate} from '../shop/arenaGearCatalog.js';
@@ -36,7 +37,11 @@ export function onlineInventoryProjection(raw:string){
  ].filter(s=>s.quantity>0);
  const equippedIds=new Set(bonuses.equipment.map(e=>e.itemId));
  const used=inventorySlotsUsed(Object.fromEntries(stacks.map(s=>[s.id,s.quantity])))+inventory.gear.filter(i=>!equippedIds.has(i.id)).length;
- return {busy,bag:{capacity:BASE_BAG_SLOTS+inventory.extraBagSlots,used,available:inventorySlotsAvailable(used,inventory.extraBagSlots),stacks},
+ const warehouse=inventory.warehouse??{gear:[],stacks:{}};
+ const storedStacks=Object.entries(warehouse.stacks).map(([id,quantity])=>({id,quantity,kind:warehouseStackKind(id)!,name:Object.values(KANTO_BALLS).find(b=>b.id===id)?.name??KANTO_EVOLUTION_STONES.find(s=>s.id===id)?.name??(kantoMachine(id)?id.toUpperCase()+' — '+kantoMachine(id)!.moveName:id)}));
+ const storedGear=warehouse.gear.map(i=>({...i,name:(arenaLegendaryTemplate(i.templateId)??LEGACY_ITEMS.find(m=>m.id===i.templateId))!.name,effectiveStats:reforgeStats(i.stats,i.enhancement??0)}));
+ const storedUsed=storedGear.length+storedStacks.length;
+ return {busy,warehouse:{capacity:WAREHOUSE_SLOTS,used:storedUsed,available:WAREHOUSE_SLOTS-storedUsed,gear:storedGear,stacks:storedStacks},bag:{capacity:ONLINE_BASE_BAG_SLOTS+inventory.extraBagSlots,used,available:Math.max(0,ONLINE_BASE_BAG_SLOTS+inventory.extraBagSlots-used),stacks},
   equipment:inventory.gear.map(i=>({...i,effectiveStats:reforgeStats(i.stats,i.enhancement??0),name:(arenaLegendaryTemplate(i.templateId)??LEGACY_ITEMS.find(m=>m.id===i.templateId))!.name,quantity:1,equipped:equippedIds.has(i.id),canEquip:i.requiredLevel<=state.trainer.level})),
   slots:SLOTS.map(slot=>({slot,itemId:bonuses.equipment.find(e=>e.slot===slot)?.itemId??null})),
   titles:LEGACY_TITLES.map(t=>({...t,unlocked:legacyTitleIsUnlocked(t.id,state.wins,state.seen.length,state.badges.length),active:t.id===bonuses.activeTitle})),
@@ -47,6 +52,7 @@ export function onlineInventoryProjection(raw:string){
 export function applyOnlineTrainerLoadout(raw:string,command:unknown){
  if(!record(command)||typeof command.kind!=='string')return {status:'invalid'} as const;
  const keys=Object.keys(command).sort().join(',');
+ if(command.kind==='warehouse-deposit'||command.kind==='warehouse-withdraw')return applyOnlineWarehouse(raw,command);
  if(command.kind==='equipment'){
   if(keys!=='itemId,kind,slot'||!SLOTS.includes(command.slot as EquipmentSlot)||!(command.itemId===null||typeof command.itemId==='string'))return {status:'invalid'} as const;
  }else if(command.kind==='title'){
@@ -95,4 +101,32 @@ export function applyOnlineReforge(raw:string,command:unknown,privateRoll?:numbe
  if(!onlineInventoryProjection(next))return {status:'invalid-save'} as const;
  const {inventory,status,...details}=result;
  return {status:'ok',raw:next,details} as const;
+}
+
+/** Transfer only already owned items, atomically in the existing save writer. */
+export function applyOnlineWarehouse(raw:string,command:unknown){
+ if(!record(command)||!['warehouse-deposit','warehouse-withdraw'].includes(String(command.kind))||typeof command.itemId!=='string')return {status:'invalid'} as const;
+ const keys=Object.keys(command).sort().join(','),id=command.itemId,kind=warehouseStackKind(id),isDeposit=command.kind==='warehouse-deposit';
+ if(kind?keys!=='itemId,kind,quantity'||typeof command.quantity!=='number'||!Number.isSafeInteger(command.quantity)||command.quantity<1||command.quantity>WAREHOUSE_STACK_CAP:keys!=='itemId,kind')return {status:'invalid'} as const;
+ const c=checked(raw);if(!c)return {status:'invalid-save'} as const;if(c.busy)return {status:'busy'} as const;
+ const {state,inventory}=c,view=onlineInventoryProjection(raw)!;
+ const warehouse={gear:[...(inventory.warehouse?.gear??[])],stacks:{...(inventory.warehouse?.stacks??{})}},gear=[...inventory.gear];
+ if(!kind){
+  const from=isDeposit?gear:warehouse.gear,to=isDeposit?warehouse.gear:gear,index=from.findIndex(g=>g.id===id);
+  if(index<0)return {status:'unavailable'} as const;
+  if(isDeposit&&c.bonuses.equipment.some(e=>e.itemId===id))return {status:'protected'} as const;
+  if(isDeposit?view.warehouse.available===0:view.bag.available===0)return {status:isDeposit?'warehouse-full':'bag-full'} as const;
+  to.push(from.splice(index,1)[0]!);
+ }else{
+  const machine=inspectMachineStock(state.machineStock);if(!machine)return {status:'invalid-save'} as const;
+  const pocket:Record<string,number>=kind==='ball'?state.ballPocket.quantities:kind==='stone'?state.evolutionStones:machine;
+  const from=isDeposit?pocket:warehouse.stacks,to=isDeposit?warehouse.stacks:pocket,qty=Number(command.quantity),old=from[id]??0,destination=to[id]??0;
+  if(!Number.isSafeInteger(old)||!Number.isSafeInteger(destination)||old<qty)return {status:'unavailable'} as const;
+  if(destination+qty>WAREHOUSE_STACK_CAP)return {status:'stack-full'} as const;
+  if(!destination&&(isDeposit?view.warehouse.available===0:kind!=='tm'&&view.bag.available===0))return {status:isDeposit?'warehouse-full':'bag-full'} as const;
+  if(old===qty)delete from[id];else from[id]=old-qty;to[id]=destination+qty;
+  if(kind==='tm')state.machineStock=pocket;
+ }
+ state.inventory={...inventory,gear,warehouse};const next=JSON.stringify(state),projection=onlineInventoryProjection(next);if(!projection)return {status:'invalid-save'} as const;
+ return {status:'ok',raw:next,totals:projection.totals} as const;
 }

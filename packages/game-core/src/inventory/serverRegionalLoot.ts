@@ -59,7 +59,7 @@ export function inspectPendingRegionalLoot(value:unknown):PendingRegionalLoot|nu
 function tryStore(state:any,item:RegionalLootItem):boolean|null{
  const view=onlineInventoryProjection(JSON.stringify(state));if(!view)return null;
  if(item.kind==='gear'){
-  if(state.inventory.gear.some((g:OnlineGearInstance)=>g.id===item.gear.id))return null;
+  if([...state.inventory.gear,...(state.inventory.warehouse?.gear??[])].some((g:OnlineGearInstance)=>g.id===item.gear.id))return null;
   if(!view.bag.available)return false;
   state.inventory.gear.push(item.gear);return true;
  }
