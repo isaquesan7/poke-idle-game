@@ -72,7 +72,7 @@ describe('ARENA05 private catalog and checkout',()=>{
   expect(applyOnlineArenaPurchase(JSON.stringify(fixture()),now,'master-ball',id).status).toBe('invalid');
   const low=fixture();low.trainer.level=1;
   expect(applyOnlineArenaPurchase(JSON.stringify(low),now,'arena-legendary-hat',id).status).toBe('level');
-  const full=fixture();full.inventory.gear=Array.from({length:9},(_,i)=>createOnlineArenaGear('01234567-89ab-4cde-8fab-0123456789a'+i,'arena-rare-cap'));
+  const full=fixture();full.inventory.gear=Array.from({length:14},(_,i)=>createOnlineArenaGear('01234567-89ab-4cde-8fab-0123456789a'+i.toString(16),'arena-rare-cap'));
   expect(applyOnlineArenaPurchase(JSON.stringify(full),now,'fire-stone',id).status).toBe('bag-full');
   expect(applyOnlineArenaPurchase(JSON.stringify(full),now,'tm26',id).status).toBe('ok');
  });
