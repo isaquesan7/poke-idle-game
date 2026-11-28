@@ -15,7 +15,7 @@ test('23F12D1: inventory ownership, capacity, titles, atomic equipment and busy 
   id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['loadout-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
   const save=firstSave('Loadout CI',4,1740000000000),core=await loadCombatAdapter();
   const initial=core.onlineInventoryProjection(save.journal.raw);
-  assert.equal(initial.bag.capacity,10);assert.equal(initial.bag.used,1);assert.deepEqual(initial.equipment,[]);
+  assert.equal(initial.bag.capacity,15);assert.equal(initial.bag.used,1);assert.deepEqual(initial.equipment,[]);
   const raw=JSON.parse(save.journal.raw);
   // Only this disposable fixture owns equipment and stones; no production grant.
   raw.inventory={version:1,gear:[{"id":"gear-cap","source":"drop","templateId":"cap","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"hp":2}},{"id":"gear-cap-2","source":"drop","templateId":"cap","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"attack":1}},{"id":"gear-visor","source":"drop","templateId":"visor","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"speed":2}},{"id":"gear-coat","source":"drop","templateId":"coat","slot":"jacket","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"defense":2}}],extraBagSlots:2};
@@ -34,12 +34,12 @@ test('23F12D1: inventory ownership, capacity, titles, atomic equipment and busy 
   assert.notDeepEqual(same[0].stats,same[1].stats);
   // Full bag: equipping an item frees space, swap preserves capacity,
   // unequip is refused when no space remains.
-  candidate.inventory.gear.push(...Array.from({length:7},(_,i)=>({...candidate.inventory.gear[0],id:'gear-extra-'+i})));
+  candidate.inventory.gear.push(...Array.from({length:12},(_,i)=>({...candidate.inventory.gear[0],id:'gear-extra-'+i})));
   candidate.trainer.equipped={hat:'gear-cap'};
-  assert.equal(project().bag.used,12);assert.equal(project().bag.available,0);
+  assert.equal(project().bag.used,17);assert.equal(project().bag.available,0);
   assert.equal(mutate(equip('hat',null)).status,'bag-full');
   const swap=mutate(equip('hat','gear-cap-2'));assert.equal(swap.status,'ok');
-  assert.equal(core.onlineInventoryProjection(swap.raw).bag.used,12);
+  assert.equal(core.onlineInventoryProjection(swap.raw).bag.used,17);
   assert.equal(core.onlineInventoryProjection(swap.raw).totals.attack,project().totals.attack+1);
   const future={...candidate.inventory.gear[0],id:'gear-future',regionId:6,requiredLevel:50,rarity:'rare',stats:{hp:6,specialAttack:5}};
   candidate.inventory.gear[1]=future;
@@ -51,7 +51,7 @@ test('23F12D1: inventory ownership, capacity, titles, atomic equipment and busy 
   assert.equal(core.onlineInventoryProjection(JSON.stringify(invalid)),null);
   const forgedGear=structuredClone(candidate);forgedGear.inventory.gear[0].stats.hp=999;
   assert.equal(core.onlineInventoryProjection(JSON.stringify(forgedGear)),null);
-  const before=await read();assert.equal(before.projection.bag.capacity,12);assert.equal(before.projection.bag.used,6);assert.equal(before.projection.bag.available,6);
+  const before=await read();assert.equal(before.projection.bag.capacity,17);assert.equal(before.projection.bag.used,6);assert.equal(before.projection.bag.available,11);
   assert.equal((await apply(equip('hat','gloves'),0)).status,'unavailable');
   assert.equal((await apply(equip('jacket','gear-cap'),0)).status,'unavailable');
   assert.equal((await apply({kind:'title',titleId:'mestre'},0)).status,'unavailable');
@@ -97,14 +97,14 @@ test('D4C1: full bag retains certified drops; resolve once under the save lock',
   const save=firstSave('Loot CI',4,1740000000000),core=await loadCombatAdapter();
   const encounterId=randomUUID(),gear={templateId:'cap',slot:'hat',rarity:'common',requiredLevel:1,regionId:1,stats:{hp:2}};
   const raw=JSON.parse(save.journal.raw);
-  raw.inventory.gear=Array.from({length:9},(_,i)=>({...gear,source:'drop',id:'gear-owned-'+i}));
+  raw.inventory.gear=Array.from({length:14},(_,i)=>({...gear,source:'drop',id:'gear-owned-'+i}));
   raw.trainer.level=40;raw.roster[0].level=80;
   const before=JSON.stringify(raw),paid=structuredClone(raw);paid.ballPocket.quantities['poke-ball']++;
   const input={encounterId,regionId:1,speciesId:4,outcome:'win',gear,stone:'fire-stone',ballId:'poke-ball'};
   const placed=core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),input);
   assert.ok(placed);assert.equal(placed.ballQuantity,1);assert.equal(placed.stored.length,1);assert.equal(placed.pending.length,2);
-  const state=JSON.parse(placed.raw);assert.equal(state.coins,0);assert.equal(state.roster[0].level,80);assert.equal(state.ballPocket.quantities['poke-ball'],13);assert.equal(state.inventory.gear.length,9);
-  assert.equal(core.onlineInventoryProjection(placed.raw).bag.used,10);
+  const state=JSON.parse(placed.raw);assert.equal(state.coins,0);assert.equal(state.roster[0].level,80);assert.equal(state.ballPocket.quantities['poke-ball'],13);assert.equal(state.inventory.gear.length,14);
+  assert.equal(core.onlineInventoryProjection(placed.raw).bag.used,15);
   assert.equal(core.placeCertifiedRegionalLoot(placed.raw,placed.raw,input),null);
   assert.equal(core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,stone:'thunder-stone'}),null);
   assert.equal(core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,outcome:'loss'}),null);
@@ -166,3 +166,20 @@ test('REF02: private reforge save lock, material balance, favorite and one recei
   assert.equal((await apply(cmd('favorite','gear-reforge-2',{favorite:false}),4)).status,'busy');
  }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
 });
+
+ test('warehouse transfers preserve ownership, gear metadata, capacity and receipts',async()=>{
+ const db=new URL(process.env.DATABASE_URL);assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'55432');assert.equal(db.pathname,'/kanto_ci');const pool=new pg.Pool({connectionString:db.href});let id;
+ try{const core=await loadCombatAdapter();id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['warehouse-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
+ const save=firstSave('Warehouse CI',4,1740000000000),raw=JSON.parse(save.journal.raw);const gear={id:'gear-warehouse-test',source:'drop',templateId:'cap',slot:'hat',rarity:'common',regionId:1,requiredLevel:1,stats:{hp:2},enhancement:2,favorite:true};raw.inventory.gear=[gear];raw.inventory.reforgeFragments=42;raw.evolutionStones={'fire-stone':3};raw.machineStock={tm35:2};save.journal.raw=JSON.stringify(raw);
+ await pool.query('INSERT INTO game_saves(account_id,schema_version,revision,state) VALUES($1,2,0,$2::jsonb)',[id,JSON.stringify(save)]);
+ const read=async()=>{const q=(await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[id])).rows[0];return {revision:Number(q.revision),raw:JSON.parse(q.state.journal.raw),view:core.onlineInventoryProjection(q.state.journal.raw)}};
+ const act=(command,expectedRevision,actionId=randomUUID())=>changeTrainerLoadout(pool,{accountId:id,expectedRevision,actionId,command});const deposit={kind:'warehouse-deposit',itemId:gear.id},withdraw={kind:'warehouse-withdraw',itemId:gear.id};
+ assert.equal((await read()).view.warehouse.capacity,20);const actionId=randomUUID();assert.deepEqual((await Promise.all([act(deposit,0,actionId),act(deposit,0,actionId)])).map(x=>x.status).sort(),['applied','duplicate']);let s=await read();assert.deepEqual(s.raw.inventory.warehouse.gear[0],gear);assert.equal(s.view.equipment.length,0);assert.equal(s.view.reforge.gear.length,0);assert.equal(s.raw.inventory.reforgeFragments,42);
+ assert.equal((await act({kind:'equipment',slot:'hat',itemId:gear.id},1)).status,'unavailable');assert.equal((await act({kind:'warehouse-deposit',itemId:'fire-stone',quantity:4},1)).status,'unavailable');
+ assert.equal((await act({kind:'warehouse-deposit',itemId:'fire-stone',quantity:2},1)).status,'applied');assert.equal((await act({kind:'warehouse-deposit',itemId:'tm35',quantity:2},2)).status,'applied');s=await read();assert.equal(s.raw.evolutionStones['fire-stone'],1);assert.equal(s.raw.machineStock.tm35,undefined);assert.equal(s.view.warehouse.used,3);
+ assert.equal((await act(withdraw,3)).status,'applied');assert.equal((await act({kind:'warehouse-withdraw',itemId:'fire-stone',quantity:2},4)).status,'applied');assert.equal((await act({kind:'warehouse-withdraw',itemId:'tm35',quantity:2},5)).status,'applied');s=await read();assert.deepEqual(s.raw.inventory.gear[0],gear);assert.equal(s.raw.evolutionStones['fire-stone'],3);assert.equal(s.raw.machineStock.tm35,2);assert.equal(s.view.warehouse.used,0);
+ const fullWarehouse=structuredClone(s.raw);fullWarehouse.inventory.warehouse={gear:Array.from({length:20},(_,i)=>({...gear,id:'gear-storage-'+i})),stacks:{}};assert.equal(core.applyOnlineTrainerLoadout(JSON.stringify(fullWarehouse),deposit).status,'warehouse-full');
+ const fullBag=structuredClone(s.raw);fullBag.inventory.gear=Array.from({length:13},(_,i)=>({...gear,id:'gear-bag-'+i}));fullBag.inventory.warehouse={gear:[gear],stacks:{}};assert.equal(core.onlineInventoryProjection(JSON.stringify(fullBag)).bag.available,0);assert.equal(core.applyOnlineTrainerLoadout(JSON.stringify(fullBag),withdraw).status,'bag-full');
+ const equip=await act({kind:'equipment',slot:'hat',itemId:gear.id},6);assert.equal(equip.status,'applied');assert.equal((await act(deposit,7)).status,'protected');
+ }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
+ });

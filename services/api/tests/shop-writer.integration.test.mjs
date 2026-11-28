@@ -68,11 +68,11 @@ test('D4D: basic gear checkout is fixed, atomic and capacity-aware; expander dis
   const first=race.find(x=>x.status==='purchased').purchase;assert.equal(first.cost,1200);assert.equal(first.gear.source,'shop');assert.deepEqual(first.gear.stats,{hp:1});
   const second=(await buy('cap',1)).purchase;assert.notEqual(first.instanceId,second.instanceId);
   const equip=await changeTrainerLoadout(pool,{accountId:id,actionId:randomUUID(),expectedRevision:2,command:{kind:'equipment',slot:'hat',itemId:first.instanceId}});assert.equal(equip.status,'applied');assert.equal(equip.totals.hp,2);
-  for(let rev=3;rev<11;rev++)assert.equal((await buy('visor',rev)).status,'purchased');
-  const full=await read();assert.equal(full.revision,11);assert.equal(full.raw.coins,12000);assert.equal(full.raw.inventory.gear.length,10);assert.equal(core.onlineInventoryProjection(JSON.stringify(full.raw)).bag.available,0);
-  assert.equal((await buy('coat',11)).status,'unavailable');assert.deepEqual(await read(),full);
-  assert.equal((await reserveEncounter(pool,{accountId:id,actionId:randomUUID(),expectedRevision:11,regionId:1})).status,'reserved');
-  assert.equal((await buy('coat',12)).status,'busy');
+  for(let rev=3;rev<16;rev++)assert.equal((await buy('visor',rev)).status,'purchased');
+  const full=await read();assert.equal(full.revision,16);assert.equal(full.raw.coins,6000);assert.equal(full.raw.inventory.gear.length,15);assert.equal(core.onlineInventoryProjection(JSON.stringify(full.raw)).bag.available,0);
+  assert.equal((await buy('coat',16)).status,'unavailable');assert.deepEqual(await read(),full);
+  assert.equal((await reserveEncounter(pool,{accountId:id,actionId:randomUUID(),expectedRevision:16,regionId:1})).status,'reserved');
+  assert.equal((await buy('coat',17)).status,'busy');
  }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
 });
 

@@ -64,7 +64,7 @@ test('D4C2: full bag preserves expedition XP, coins and overflow; resolve during
   id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['exp-loot-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
   const save=firstSave('Exp Loot CI',4,1740000000000),raw=JSON.parse(save.journal.raw);
   raw.trainer.level=82;raw.roster[0].level=81;
-  raw.inventory.gear=Array.from({length:9},(_,i)=>({id:'gear-exp-'+i,source:'drop',templateId:'cap',slot:'hat',rarity:'common',regionId:1,requiredLevel:1,stats:{hp:2}}));
+  raw.inventory.gear=Array.from({length:14},(_,i)=>({id:'gear-exp-'+i,source:'drop',templateId:'cap',slot:'hat',rarity:'common',regionId:1,requiredLevel:1,stats:{hp:2}}));
   raw.ballPocket.quantities['poke-ball']=100000;
   raw.expeditionBallProgress={'poke-ball':1439,'great-ball':2879,'ultra-ball':8639};
   save.journal.raw=JSON.stringify(raw);
@@ -80,7 +80,7 @@ test('D4C2: full bag preserves expedition XP, coins and overflow; resolve during
   const claimed=await read(),p=claimed.raw.pendingExpeditionLoot;
   assert.ok(claimed.raw.coins>0);assert.ok(claimed.raw.lastClaim.trainerXP>0);assert.ok(claimed.raw.lastClaim.pokemonXP>0);
   assert.deepEqual(p.quantities,{'poke-ball':1,'great-ball':1,'ultra-ball':1});
-  assert.equal(claimed.raw.ballPocket.quantities['poke-ball'],100000);assert.equal(core.onlineInventoryProjection(claimed.save.journal.raw).bag.used,10);
+  assert.equal(claimed.raw.ballPocket.quantities['poke-ball'],100000);assert.equal(core.onlineInventoryProjection(claimed.save.journal.raw).bag.used,15);
   assert.equal((await command('claim',2)).status,'unavailable');
   const apply=(command,expectedRevision,actionId=randomUUID())=>changeTrainerLoadout(pool,{accountId:id,actionId,expectedRevision,command});
   const great={kind:'expedition-loot-store',claimAt:p.claimAt,itemId:'great-ball'};
@@ -96,6 +96,6 @@ test('D4C2: full bag preserves expedition XP, coins and overflow; resolve during
   assert.equal((await reserveEncounter(pool,{accountId:id,actionId:randomUUID(),regionId:1,expectedRevision:6})).status,'busy');
   assert.equal((await apply({kind:'discard-gear',itemId:'gear-exp-1'},6)).status,'applied');
   const latest=await read();assert.equal((await apply({kind:'expedition-loot-store',claimAt:latest.raw.pendingExpeditionLoot.claimAt,itemId:'ultra-ball'},7)).status,'applied');
-  const end=await read();assert.equal(end.raw.pendingExpeditionLoot,undefined);assert.equal(end.raw.ballPocket.quantities['great-ball'],1);assert.equal(end.raw.ballPocket.quantities['ultra-ball'],1);assert.ok(end.raw.coins>=claimed.raw.coins);assert.equal(core.onlineInventoryProjection(end.save.journal.raw).bag.used,10);
+  const end=await read();assert.equal(end.raw.pendingExpeditionLoot,undefined);assert.equal(end.raw.ballPocket.quantities['great-ball'],1);assert.equal(end.raw.ballPocket.quantities['ultra-ball'],1);assert.ok(end.raw.coins>=claimed.raw.coins);assert.equal(core.onlineInventoryProjection(end.save.journal.raw).bag.used,15);
  }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
 });

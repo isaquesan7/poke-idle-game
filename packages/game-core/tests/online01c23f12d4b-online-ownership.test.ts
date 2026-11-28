@@ -36,3 +36,15 @@ describe('D4D shop source cannot impersonate procedural loot',()=>{
   expect(createOnlineShopGear(id,'bag-expander')).toBeNull();
  });
 });
+
+ describe('CENTER01 warehouse ownership',()=>{
+ it('rejects duplicate gear across locations, invalid stacks and storage overflow',()=>{
+  const gear=createOnlineDropGear(id,roll)!;
+  const inv={version:1,extraBagSlots:0,gear:[],warehouse:{gear:[{...gear,enhancement:2,favorite:true}],stacks:{'poke-ball':12,'fire-stone':2,tm35:3}}};
+  expect(inspectOnlineInventory(inv)).toEqual(inv);
+  expect(inspectOnlineInventory({...inv,gear:[gear]})).toBeNull();
+  expect(inspectOnlineInventory({...inv,warehouse:{gear:[],stacks:{fake:1}}})).toBeNull();
+  expect(inspectOnlineInventory({...inv,warehouse:{gear:[],stacks:{'poke-ball':0}}})).toBeNull();
+  expect(inspectOnlineInventory({...inv,warehouse:{gear:Array.from({length:21},(_,i)=>({...gear,id:'gear-warehouse-'+i})),stacks:{}}})).toBeNull();
+ });
+ });

@@ -54,7 +54,7 @@ export function applyOnlineArenaPurchase(raw:string,nowMs:number,offerId:string,
  let gear=null;
  if(o.kind==='gear'){
   const item=createOnlineArenaGear(serverId,o.id,attributes);
-  if(!item||state.inventory.gear.some((g:{id:string})=>g.id===item.id))return {status:'invalid'} as const;
+  if(!item||[...state.inventory.gear,...(state.inventory.warehouse?.gear??[])].some((g:{id:string})=>g.id===item.id))return {status:'invalid'} as const;
   state.inventory.gear.push(item);instanceId=item.id;gear=item;
  }else if(o.kind==='tm'){
   const tm=kantoMachine(o.itemId);if(!tm)return {status:'invalid'} as const;

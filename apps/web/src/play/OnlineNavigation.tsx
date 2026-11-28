@@ -2,18 +2,20 @@ import {useEffect,useRef,useState} from 'react';
 import styles from './PlayApp.module.css';
 import type {Tab} from './JourneyShell';
 
-export type TrainerSection='profile'|'equipment'|'bag'|'mastery';
+export type TrainerSection='profile'|'equipment'|'bag'|'reforge'|'mastery'|'warehouse';
 export type PokemonSection='profile'|'evolution'|'moves';
 type Destination={tab:Tab;trainerSection?:TrainerSection;pokemonSection?:PokemonSection;label:string;icon:string};
-type Group='trainer'|'pokemon'|'map';
+type Group='trainer'|'center'|'pokemon'|'map';
 const groups:readonly {id:Group;label:string;icon:string;links:readonly Destination[]}[]=[
  {id:'trainer',label:'Treinador',icon:'fa-user',links:[
   {tab:'trainer',trainerSection:'profile',label:'Meu perfil',icon:'fa-id-card'},
-  {tab:'trainer',trainerSection:'equipment',label:'Equipamentos',icon:'fa-shield-halved'},
   {tab:'trainer',trainerSection:'bag',label:'Mochila',icon:'fa-bag-shopping'},
+  {tab:'pokedex',label:'Pokédex',icon:'fa-book-open'}]},
+ {id:'center',label:'Centro Pokémon',icon:'fa-hospital',links:[
+  {tab:'trainer',trainerSection:'reforge',label:'Reforja',icon:'fa-hammer'},
   {tab:'trainer',trainerSection:'mastery',label:'Centro de Pesquisa',icon:'fa-flask'},
   {tab:'collection',label:'Coleção',icon:'fa-layer-group'},
-  {tab:'pokedex',label:'Pokédex',icon:'fa-book-open'}]},
+  {tab:'trainer',trainerSection:'warehouse',label:'Armazém',icon:'fa-warehouse'}]},
  {id:'pokemon',label:'Pokémon',icon:'fa-dragon',links:[
   {tab:'pokemon',pokemonSection:'profile',label:'Perfil',icon:'fa-chart-simple'},
   {tab:'pokemon',pokemonSection:'evolution',label:'Evolução',icon:'fa-dna'},
@@ -25,12 +27,12 @@ const groups:readonly {id:Group;label:string;icon:string;links:readonly Destinat
   {tab:'arena',label:'Arena semanal',icon:'fa-trophy'},
   {tab:'mega',label:'Santuário Mega',icon:'fa-gem'}]}
 ];
-function activeGroup(tab:Tab):Group|null{
- return tab==='battle'?'map':groups.find(g=>g.links.some(x=>x.tab===tab))?.id??null;
+function activeGroup(tab:Tab,section:TrainerSection):Group|null{
+ return tab==='battle'?'map':groups.find(g=>g.links.some(x=>x.tab===tab&&(tab!=='trainer'||x.trainerSection===section)))?.id??null;
 }
 interface Props{arenaAvailable?:boolean;megaAvailable?:boolean;masteryAvailable?:boolean;tab:Tab;trainerSection:TrainerSection;pokemonSection:PokemonSection;disabled:(tab:Tab)=>boolean;onNavigate:(destination:Destination)=>void}
 export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onNavigate,masteryAvailable=false,megaAvailable=false,arenaAvailable=false}:Props){
- const current=activeGroup(tab);
+ const current=activeGroup(tab,trainerSection);
  const [open,setOpen]=useState<Group|null>(current);
  const [mobileOpen,setMobileOpen]=useState(false);
  const shell=useRef<HTMLDivElement>(null);
