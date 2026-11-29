@@ -7,7 +7,7 @@ const rec=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Ar
 export function reforgeInventoryProjection(raw:unknown,equippedIds:readonly string[]){
  const inventory=inspectOnlineInventory(raw);if(!inventory)return null;
  const equipped=new Set(equippedIds);
- return {fragments:inventory.reforgeFragments??0,gear:inventory.gear.map(item=>{
+ return {fragments:inventory.reforgeFragments??0,gear:inventory.gear.filter(item=>!equipped.has(item.id)).map(item=>{
   const exclusive=reforgeArenaExclusive(item),rank=item.enhancement??0,next=reforgeQuote(item.rarity,rank,exclusive);
   return {
   ...item,rank,maxRank:reforgeMaxRank(item.rarity,exclusive),effectiveStats:reforgeStats(item.stats,rank),
@@ -23,6 +23,7 @@ export function applyReforgeInventory(raw:unknown,equippedIds:readonly string[],
  if(command.kind==='favorite'?keys!=='favorite,itemId,kind'||typeof command.favorite!=='boolean':keys!=='itemId,kind'||!['salvage','upgrade'].includes(command.kind))return {status:'invalid'} as const;
  const item=inventory.gear.find(g=>g.id===command.itemId);
  if(!item)return {status:'unavailable'} as const;
+ if(equippedIds.includes(item.id))return {status:'protected'} as const;
  const fragments=inventory.reforgeFragments??0,rank=item.enhancement??0,exclusive=reforgeArenaExclusive(item);
  const replace=(patch:{enhancement?:number;favorite?:boolean})=>inventory.gear.map(g=>g.id===item.id?{...g,...patch}:g);
  if(command.kind==='favorite'){

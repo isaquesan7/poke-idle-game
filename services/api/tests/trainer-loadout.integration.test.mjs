@@ -147,7 +147,8 @@ test('REF02: private reforge save lock, material balance, favorite and one recei
   assert.equal((await apply(cmd('upgrade','gear-reforge-1',{roll:0}),0)).status,'invalid');
   assert.equal((await apply(cmd('upgrade','gear-foreign'),0)).status,'unavailable');
   assert.equal((await legacy(cmd('upgrade','gear-reforge-1'),0)).status,'invalid');
-  const actionId=randomUUID(),upgrade=cmd('upgrade','gear-reforge-1');
+  assert.equal((await apply(cmd('upgrade','gear-reforge-1'),0)).status,'protected');
+   const actionId=randomUUID(),upgrade=cmd('upgrade','gear-reforge-2');
   const race=await Promise.all([apply(upgrade,0,actionId),apply(upgrade,0,actionId)]);
   assert.deepEqual(race.map(x=>x.status).sort(),['applied','duplicate']);
   assert.equal(race.find(x=>x.status==='applied').reforge.rank,1);
@@ -158,7 +159,7 @@ test('REF02: private reforge save lock, material balance, favorite and one recei
   assert.equal((await legacy(cmd('discard-gear','gear-reforge-2'),2)).status,'protected');
   assert.equal((await apply(cmd('salvage','gear-reforge-3'),2)).status,'applied');
   const after=await read();assert.equal(after.revision,3);assert.equal(after.view.fragments,5);
-  assert.equal(after.view.gear.length,2);assert.equal(after.view.gear.find(g=>g.id==='gear-reforge-1').rank,1);
+  assert.equal(after.view.gear.length,1);assert.equal(after.view.gear.find(g=>g.id==='gear-reforge-2').rank,1);
   assert.deepEqual(after.state.inventory.gear[0].stats,gear.stats);assert.deepEqual(after.state.trainer,raw.trainer);
   assert.equal(after.state.coins,raw.coins);assert.deepEqual(after.state.ballPocket,raw.ballPocket);
   const receipts=await pool.query('SELECT count(*)::int AS n FROM game_action_receipts WHERE account_id=$1',[id]);assert.equal(receipts.rows[0].n,3);

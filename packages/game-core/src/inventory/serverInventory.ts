@@ -4,7 +4,7 @@
 import {inventorySlotsUsed} from './ownership.js';
 import {inspectOnlineInventory,onlineGearForSlot,ONLINE_BASE_BAG_SLOTS,WAREHOUSE_SLOTS,WAREHOUSE_STACK_CAP,warehouseStackKind} from './onlineOwnership.js';
 import {applyReforgeInventory,reforgeInventoryProjection} from './serverReforge.js';
-import {reforgeStats} from './reforgeRules.js';
+import {reforgeStats,reforgedGearName} from './reforgeRules.js';
 import {inspectKantoBallPocket} from '../capture/kantoBallPocket.js';
 import {inspectMachineStock,kantoMachine} from '../catalog/kantoMachines.js';
 import {KANTO_BALLS} from '../capture/kantoBalls.js';
@@ -39,10 +39,10 @@ export function onlineInventoryProjection(raw:string){
  const used=inventorySlotsUsed(Object.fromEntries(stacks.map(s=>[s.id,s.quantity])))+inventory.gear.filter(i=>!equippedIds.has(i.id)).length;
  const warehouse=inventory.warehouse??{gear:[],stacks:{}};
  const storedStacks=Object.entries(warehouse.stacks).map(([id,quantity])=>({id,quantity,kind:warehouseStackKind(id)!,name:Object.values(KANTO_BALLS).find(b=>b.id===id)?.name??KANTO_EVOLUTION_STONES.find(s=>s.id===id)?.name??(kantoMachine(id)?id.toUpperCase()+' — '+kantoMachine(id)!.moveName:id)}));
- const storedGear=warehouse.gear.map(i=>({...i,name:(arenaLegendaryTemplate(i.templateId)??LEGACY_ITEMS.find(m=>m.id===i.templateId))!.name,effectiveStats:reforgeStats(i.stats,i.enhancement??0)}));
+ const storedGear=warehouse.gear.map(i=>({...i,name:reforgedGearName((arenaLegendaryTemplate(i.templateId)??LEGACY_ITEMS.find(m=>m.id===i.templateId))!.name,i.enhancement??0),effectiveStats:reforgeStats(i.stats,i.enhancement??0)}));
  const storedUsed=storedGear.length+storedStacks.length;
  return {busy,warehouse:{capacity:WAREHOUSE_SLOTS,used:storedUsed,available:WAREHOUSE_SLOTS-storedUsed,gear:storedGear,stacks:storedStacks},bag:{capacity:ONLINE_BASE_BAG_SLOTS+inventory.extraBagSlots,used,available:Math.max(0,ONLINE_BASE_BAG_SLOTS+inventory.extraBagSlots-used),stacks},
-  equipment:inventory.gear.map(i=>({...i,effectiveStats:reforgeStats(i.stats,i.enhancement??0),name:(arenaLegendaryTemplate(i.templateId)??LEGACY_ITEMS.find(m=>m.id===i.templateId))!.name,quantity:1,equipped:equippedIds.has(i.id),canEquip:i.requiredLevel<=state.trainer.level})),
+  equipment:inventory.gear.map(i=>({...i,effectiveStats:reforgeStats(i.stats,i.enhancement??0),name:reforgedGearName((arenaLegendaryTemplate(i.templateId)??LEGACY_ITEMS.find(m=>m.id===i.templateId))!.name,i.enhancement??0),quantity:1,equipped:equippedIds.has(i.id),canEquip:i.requiredLevel<=state.trainer.level})),
   slots:SLOTS.map(slot=>({slot,itemId:bonuses.equipment.find(e=>e.slot===slot)?.itemId??null})),
   titles:LEGACY_TITLES.map(t=>({...t,unlocked:legacyTitleIsUnlocked(t.id,state.wins,state.seen.length,state.badges.length),active:t.id===bonuses.activeTitle})),
   badges:KANTO_GYMS.map(g=>({id:g.id,name:g.name,stats:g.badgeStats,earned:bonuses.badges.includes(g.id)})),
