@@ -2,6 +2,7 @@
  * No new reward rates: preserve the exact canonical cycle computation.
  */
 import {onlineInventoryProjection} from './serverInventory.js';
+import {masteryBonusFromSave} from '../progression/kantoMastery.js';
 import {expeditionRewards} from '../rewards/expedition.js';
 import type {ExpeditionBallKind} from '../rewards/expedition.js';
 const kinds=['poke-ball','great-ball','ultra-ball'] as const;
@@ -28,7 +29,11 @@ export function placeExpeditionLoot(raw:string,paidRaw:string,nowMs:number){
   if(before.pendingExpeditionLoot!=null&&!prior)return null;
   const leader=before.roster.find((p:{uid:number})=>p.uid===exp.teamUids[0]);
   if(!leader)return null;
-  const reward=expeditionRewards(nowMs-exp.lastClaimAt,{regionId:exp.regionId,pokemon:[leader],ballProgress:before.expeditionBallProgress});
+  // Use the same mastery context as claimExpedition in rewardEvents. A
+  // different XP trajectory can also change eligible coins and ball cycles.
+  const mastery=masteryBonusFromSave(before.research,leader.pokemonId);
+  if(!mastery)return null;
+  const reward=expeditionRewards(nowMs-exp.lastClaimAt,{regionId:exp.regionId,pokemon:[leader],ballProgress:before.expeditionBallProgress,masteryXpPercent:mastery.xpPercent,masteryXpRemainder:exp.masteryXpRemainder??0});
   if(!reward.cycles)return paidRaw;
   if(after.lastClaim?.cycles!==reward.cycles||after.lastClaim.coins!==reward.coins||after.lastClaim.trainerXP!==reward.trainerXp||after.lastClaim.pokemonXP!==reward.pokemonXpPerMember)return null;
   const pending={...prior?.quantities},stored:Partial<Record<ExpeditionBallKind,number>>={};
