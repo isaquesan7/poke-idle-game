@@ -101,12 +101,12 @@ test('D4C1: full bag retains certified drops; resolve once under the save lock',
   raw.trainer.level=40;raw.roster[0].level=80;
   const before=JSON.stringify(raw),paid=structuredClone(raw);paid.ballPocket.quantities['poke-ball']++;
   const input={encounterId,regionId:1,speciesId:4,outcome:'win',gear,stone:'fire-stone',ballId:'poke-ball'};
-  const withFragments=core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,fragments:1});
-   assert.equal(JSON.parse(withFragments.raw).inventory.reforgeFragments,1);assert.ok(withFragments.stored.some(i=>i.kind==='fragment'&&i.quantity===1));
-   assert.equal(core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,outcome:'loss',fragments:1}),null);
+  const withFragments=core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,fragments:4});
+   assert.equal(JSON.parse(withFragments.raw).inventory.reforgeFragments,4);assert.ok(withFragments.stored.some(i=>i.kind==='fragment'&&i.quantity===4));
+   assert.equal(core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,outcome:'loss',fragments:4}),null);
    assert.equal(core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,fragments:3}),null);
    const capped=structuredClone(raw);capped.inventory.reforgeFragments=1000000000;const cappedPaid=structuredClone(capped);cappedPaid.ballPocket.quantities['poke-ball']++;
-   const noOverflow=core.placeCertifiedRegionalLoot(JSON.stringify(capped),JSON.stringify(cappedPaid),{...input,fragments:1});assert.equal(JSON.parse(noOverflow.raw).inventory.reforgeFragments,1000000000);assert.equal(noOverflow.stored.some(i=>i.kind==='fragment'),false);
+   const noOverflow=core.placeCertifiedRegionalLoot(JSON.stringify(capped),JSON.stringify(cappedPaid),{...input,fragments:4});assert.equal(JSON.parse(noOverflow.raw).inventory.reforgeFragments,1000000000);assert.equal(noOverflow.stored.some(i=>i.kind==='fragment'),false);
    const placed=core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),input);
   assert.ok(placed);assert.equal(placed.ballQuantity,1);assert.equal(placed.stored.length,1);assert.equal(placed.pending.length,2);
   const state=JSON.parse(placed.raw);assert.equal(state.coins,0);assert.equal(state.roster[0].level,80);assert.equal(state.ballPocket.quantities['poke-ball'],13);assert.equal(state.inventory.gear.length,14);

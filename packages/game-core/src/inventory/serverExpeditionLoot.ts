@@ -1,6 +1,7 @@
 /** Bounded expedition overflow; one claim plus an optional final stop.
  * No new reward rates: preserve the exact canonical cycle computation.
  */
+import {REFORGE_FRAGMENT_CAP} from './reforgeRules.js';
 import {onlineInventoryProjection} from './serverInventory.js';
 import {masteryBonusFromSave} from '../progression/kantoMastery.js';
 import {expeditionRewards} from '../rewards/expedition.js';
@@ -33,7 +34,7 @@ export function placeExpeditionLoot(raw:string,paidRaw:string,nowMs:number){
   // different XP trajectory can also change eligible coins and ball cycles.
   const mastery=masteryBonusFromSave(before.research,leader.pokemonId);
   if(!mastery)return null;
-  const reward=expeditionRewards(nowMs-exp.lastClaimAt,{regionId:exp.regionId,pokemon:[leader],ballProgress:before.expeditionBallProgress,masteryXpPercent:mastery.xpPercent,masteryXpRemainder:exp.masteryXpRemainder??0});
+  const reward=expeditionRewards(nowMs-exp.lastClaimAt,{regionId:exp.regionId,pokemon:[leader],ballProgress:before.expeditionBallProgress,masteryXpPercent:mastery.xpPercent,masteryXpRemainder:exp.masteryXpRemainder??0,fragmentProgress:before.expeditionFragmentProgress??0});
   if(!reward.cycles)return paidRaw;
   if(after.lastClaim?.cycles!==reward.cycles||after.lastClaim.coins!==reward.coins||after.lastClaim.trainerXP!==reward.trainerXp||after.lastClaim.pokemonXP!==reward.pokemonXpPerMember)return null;
   const pending={...prior?.quantities},stored:Partial<Record<ExpeditionBallKind,number>>={};
@@ -50,7 +51,13 @@ export function placeExpeditionLoot(raw:string,paidRaw:string,nowMs:number){
    const checked=inspectPendingExpeditionLoot({claimAt:nowMs,quantities:pending});if(!checked)return null;
    after.pendingExpeditionLoot=checked;
   }else delete after.pendingExpeditionLoot;
-  after.lastClaim={...after.lastClaim,ballDrops:stored,pendingBallDrops:pending};
+  // Currency never occupies slots or enters pending loot. Credit only the
+  // actual amount and advance the persisted remainder in the same receipt.
+  const balance=after.inventory.reforgeFragments??0;
+  const fragmentDrops=Math.min(reward.fragmentDrops??0,REFORGE_FRAGMENT_CAP-balance);
+  if(fragmentDrops>0)after.inventory={...after.inventory,reforgeFragments:balance+fragmentDrops};
+  after.expeditionFragmentProgress=reward.fragmentProgress??0;
+  after.lastClaim={...after.lastClaim,ballDrops:stored,pendingBallDrops:pending,fragmentDrops};
   return JSON.stringify(after);
  }catch{return null;}
 }

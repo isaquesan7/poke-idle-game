@@ -59,10 +59,10 @@ describe('23F12D4A: region procedural loot, pure candidate',()=>{
 });
 
  describe('REF06 fragment drops',()=>{it('rolls independent small amounts on wins including high-level farming',()=>{
- expect(rollRegionalReforgeFragments(input(1),sequence([1499]))).toBe(1);
- expect(rollRegionalReforgeFragments(input(1),sequence([1500]))).toBe(0);
- expect(rollRegionalReforgeFragments({...input(1),pokemonLevel:100},sequence([0]))).toBe(1);
- expect(rollRegionalReforgeFragments(input(5),sequence([0,1]))).toBe(2);
- expect(rollRegionalReforgeFragments(input(10),sequence([0,1]))).toBe(3);
+ expect(rollRegionalReforgeFragments(input(1),sequence([2999,0]))).toBe(4);
+ expect(rollRegionalReforgeFragments(input(1),sequence([3000]))).toBe(0);
+ expect(rollRegionalReforgeFragments({...input(1),pokemonLevel:100},sequence([0,2]))).toBe(6);
+ expect(rollRegionalReforgeFragments(input(5),sequence([0,3]))).toBe(10);
+ expect(rollRegionalReforgeFragments(input(10),sequence([0,4]))).toBe(15);
  expect(rollRegionalReforgeFragments({...input(10),won:false},()=>{throw Error('must not draw')})).toBe(0);
  });});

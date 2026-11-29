@@ -24,7 +24,7 @@ export function ArenaShop({view,revision,busy,onAction,onBack,onRefresh}:{view:A
   <section className={styles.hero}><div><div className={styles.kicker}>RECOMPENSAS · ARENA SEMANAL</div><h2>Loja da Arena</h2><p>Acumule seus Pontos de Arena ao longo das semanas. Escolha o item que deseja conquistar.</p><strong>Saldo: {view.balance} PA</strong><p>Equipamentos disponíveis nesta semana: {view.gearRemaining}/1</p></div><button type="button" className={styles.secondary} onClick={onBack}>Voltar à Arena</button></section>
   <section className={styles.panel}>
    <div className={css.tabs} aria-label="Categorias da loja">{categories.map(c=><button type="button" key={c.id} aria-pressed={category===c.id} className={category===c.id?styles.primary:styles.secondary} onClick={()=>{setCategory(c.id);setNotice('')}}>{c.name}</button>)}</div>
-   {category==='fragment'&&<p><i className="fa-solid fa-gem" aria-hidden="true"/> Pacote semanal de 50 fragmentos por 40 PA. Não ocupa espaço na mochila.</p>}
+   {category==='fragment'&&<p><i className="fa-solid fa-gem" aria-hidden="true"/> Pacote semanal de {view.offers.find(o=>o.kind==='fragment')?.quantity??300} fragmentos por {view.offers.find(o=>o.kind==='fragment')?.cost??40} PA. Não ocupa espaço na mochila.</p>}
    {category==='legendary'&&<p>Equipamentos exclusivos de atributos selecionáveis. Escolha quatro atributos distintos, +15 em cada um. Sem sorteio.</p>}
    {view.busy&&<p role="status">Encerre a tentativa ou atividade atual antes de comprar.</p>}
    {notice&&<p role="status">{notice}</p>}

@@ -42,5 +42,5 @@ export function reforgeRoll(rarity:LootRarity,rank:number,roll:number,arenaExclu
 export function reforgedGearName(name:string,rank:number){return rank>0?name+' +'+rank:name;}
 
 /** REF06: small, independent regional currency drop, also available to high-level farmers. */
-export const REFORGE_DROP_BPS=1500;
-export function reforgeRegionalFragmentRange(regionId:number){return Number.isInteger(regionId)&&regionId>=1&&regionId<=10?(regionId<=3?{min:1,max:1}:regionId<=7?{min:1,max:2}:{min:2,max:3}):null;}
+export const REFORGE_DROP_BPS=3000;
+export function reforgeRegionalFragmentRange(regionId:number){return Number.isInteger(regionId)&&regionId>=1&&regionId<=10?(regionId<=3?{min:4,max:6}:regionId<=7?{min:7,max:10}:{min:11,max:15}):null;}

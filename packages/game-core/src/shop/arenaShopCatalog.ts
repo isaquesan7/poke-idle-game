@@ -25,7 +25,7 @@ const tms:ArenaOffer[]=KANTO_MACHINES.flatMap<ArenaOffer>(tm=>{
  return [{id:tm.id,kind:'tm',itemId:tm.id,name:tm.id.toUpperCase()+' · '+tm.moveName,rarity,cost:TM_PRICE[rarity],weeklyLimit:rarity==='epic'||rarity==='legendary'?1:3}];
 });
 const stones:ArenaOffer[]=KANTO_EVOLUTION_STONES.map(s=>({id:s.id,kind:'stone',itemId:s.id,name:s.name,cost:40,weeklyLimit:3}));
-const fragments:ArenaOffer={id:'reforge-fragments',kind:'fragment',itemId:'reforge-fragment',name:'50 Fragmentos de Reforja',cost:40,weeklyLimit:1,quantity:50};
+const fragments:ArenaOffer={id:'reforge-fragments',kind:'fragment',itemId:'reforge-fragment',name:'300 Fragmentos de Reforja',cost:40,weeklyLimit:1,quantity:300};
 const gear:ArenaOffer[]=GEAR_TIERS.flatMap<ArenaOffer>(t=>(t.rarity==='legendary'?ARENA_LEGENDARY_TEMPLATES.map(m=>({...m,stats:{}})):LEGACY_ITEMS).map(model=>{
  const policy=regionalLootPolicy(t.regionId)!;
  const order=[...new Set([...Object.keys(model.stats),...STATS])].slice(0,LOOT_AFFIX_COUNT[t.rarity]);

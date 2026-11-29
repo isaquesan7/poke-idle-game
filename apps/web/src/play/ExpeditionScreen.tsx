@@ -27,6 +27,7 @@ interface Pending {
   readonly coins:number;
   readonly trainerXp:number;
   readonly pokemonXpPerMember:number;
+  readonly fragmentDrops?:number;
   readonly ballDrops?:Readonly<Record<'poke-ball'|'great-ball'|'ultra-ball',number>>;
 }
 interface Props {
@@ -101,7 +102,7 @@ export function ExpeditionScreen({
       <header className={styles.heading}>
         <span className={styles.eyebrow}><i className="fa-solid fa-compass" aria-hidden="true"/> EXPLORAÇÃO IDLE</span>
         <h2 ref={titleRef} tabIndex={-1} id="expedition-title"><i className="fa-solid fa-map" aria-hidden="true"/> {active?'Expedição em andamento':'Expedição de Kanto'}</h2>
-        <p>Explore Kanto para obter moedas, XP e uma pequena quantidade de Pokébolas.
+        <p>Explore Kanto para obter moedas, XP e uma pequena quantidade de Pokébolas{serverControlled?' e fragmentos de reforja':''}.
           O ganho cresce com a região, mas diminui quando o Pokémon fica forte demais
           para a área. Até 8 horas de ciclos por resgate.</p>
       </header>
@@ -127,7 +128,7 @@ export function ExpeditionScreen({
           Com nível superior, o rendimento diminui até zerar. Afinidade somente em batalhas.</small>
         {noCycleYield&&<small role="status" className={styles.warning}>
           Esta região não gera moedas nem XP por ciclo para o Pokémon atual.
-          O progresso de Pokébolas também fica pausado. Escolha uma região mais avançada.
+          O progresso de Pokébolas{serverControlled?' e fragmentos':''} também fica pausado. Escolha uma região mais avançada.
         </small>}
       </div>
       <div className={styles.partner}>
@@ -173,6 +174,7 @@ export function ExpeditionScreen({
           <strong>{reward.suffix}{pending?.[reward.key]??0}</strong>
         </div>)}
       </div>
+      {serverControlled&&<div className={styles.expeditionBalls} aria-label="Fragmentos da expedição"><strong><i className="fa-solid fa-gem" style={{color:'#eab308'}} aria-hidden="true"/> Fragmentos de Reforja acumulados</strong><div className={styles.ballPills}><span><i className="fa-solid fa-gem" aria-hidden="true"/> Fragmentos <b data-testid="expedition-fragments">+{pending?.fragmentDrops??0}</b></span></div><small>Até {effectiveRegion<=3?2:effectiveRegion<=7?4:6} por hora de ciclos elegíveis. O progresso parcial é conservado entre resgates e expedições.</small></div>}
       <div className={styles.expeditionBalls} aria-label="Pokébolas da expedição">
         <strong><PokeballSymbol/> Pokébolas acumuladas</strong>
         <div className={styles.ballPills}>
