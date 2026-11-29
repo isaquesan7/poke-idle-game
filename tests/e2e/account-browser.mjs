@@ -1017,6 +1017,7 @@ try{
    await ringsPage.getByTestId('inventory-item-'+id).click();
    const dialog=ringsPage.getByRole('dialog',{name:label,exact:true});
    await dialog.getByText('Nível exigido do treinador: 1',{exact:true}).waitFor();
+   assert.equal(await dialog.getByRole('button',{name:'Aprimorar',exact:true}).count(),0);
    const applied=await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dialog.getByRole('button',{name:'Equipar',exact:true}).click());
    assert.equal(applied.status,'applied');
    await ringsPage.getByRole('region',{name:'Equipamentos em uso'}).getByTestId('inventory-item-'+id).waitFor();
@@ -1066,7 +1067,11 @@ try{
   await ringsPage.getByTestId('forge-item-gear-ring2-ci').click();
   const salvageModal=ringsPage.getByTestId('forge-details');
   await salvageModal.getByRole('button',{name:'Desmontar',exact:true}).click();
-  const salvaged=await responseFor(ringsPage,'/api/v1/inventory/reforge',()=>salvageModal.getByRole('button',{name:'Confirmar desmontagem'}).click());
+  const salvageRequest=responseFor(ringsPage,'/api/v1/inventory/reforge',()=>salvageModal.getByRole('button',{name:'Confirmar desmontagem'}).click());
+  await salvageModal.getByRole('progressbar',{name:'Progresso da Reforja'}).waitFor();
+  assert.equal((await inventoryRead()).reforge.fragments,5);
+  assert.equal(await ringsPage.getByTestId('forge-item-gear-ring2-ci').isDisabled(),true);
+  const salvaged=await salvageRequest;
   assert.equal(salvaged.reforge.gain,5);
   await ringsPage.getByTestId('forge-item-gear-ring2-ci').waitFor({state:'detached'});
   await ringsPage.getByTestId('forge-item-gear-ring1-ci').click();

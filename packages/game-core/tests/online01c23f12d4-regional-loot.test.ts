@@ -64,5 +64,5 @@ describe('23F12D4A: region procedural loot, pure candidate',()=>{
  expect(rollRegionalReforgeFragments({...input(1),pokemonLevel:100},sequence([0]))).toBe(1);
  expect(rollRegionalReforgeFragments(input(5),sequence([0,1]))).toBe(2);
  expect(rollRegionalReforgeFragments(input(10),sequence([0,1]))).toBe(3);
- expect(rollRegionalReforgeFragments({...input(10),won:false},never)).toBe(0);
+ expect(rollRegionalReforgeFragments({...input(10),won:false},()=>{throw Error('must not draw')})).toBe(0);
  });});
