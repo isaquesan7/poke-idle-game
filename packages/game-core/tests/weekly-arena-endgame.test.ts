@@ -46,7 +46,8 @@ describe('Hard balance sample with legal max-level, mastered and reforged trio',
    }
    matrix.push({floor,name:opponent.name,wins});
   }
-  console.info('HARD_ENDGAME_SAMPLE',JSON.stringify(matrix));
-  expect(matrix.every(row=>row.wins.some(n=>n>0))).toBe(true);
+  // game-core intentionally has no DOM/Node lib; Vitest runs in Node.
+  (globalThis as unknown as {console?:{info:(message:string)=>void}}).console?.info('HARD_ENDGAME_SAMPLE '+JSON.stringify(matrix));
+  expect(matrix.every(row=>row.wins.some(n=>n>0)),JSON.stringify(matrix)).toBe(true);
  },30000);
 });
