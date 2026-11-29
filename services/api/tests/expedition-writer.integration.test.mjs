@@ -99,3 +99,41 @@ test('D4C2: full bag preserves expedition XP, coins and overflow; resolve during
   const end=await read();assert.equal(end.raw.pendingExpeditionLoot,undefined);assert.equal(end.raw.ballPocket.quantities['great-ball'],1);assert.equal(end.raw.ballPocket.quantities['ultra-ball'],1);assert.ok(end.raw.coins>=claimed.raw.coins);assert.equal(core.onlineInventoryProjection(end.save.journal.raw).bag.used,15);
  }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
 });
+
+test('Expedition mastery: preview and settlement agree after elapsed cycles, including fractional carry and overflow',async()=>{
+ const db=new URL(process.env.DATABASE_URL);assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'55432');assert.equal(db.pathname,'/kanto_ci');
+ const pool=new pg.Pool({connectionString:db.href});let id;
+ try{
+  const {loadCombatAdapter}=await import('../src/battlePreview.mjs');const core=await loadCombatAdapter();
+  const {readExpedition}=await import('../src/expeditionHttp.mjs');
+  id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['exp-mastery-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
+  const save=firstSave('Exp Mastery CI',4,1740000000000),raw=JSON.parse(save.journal.raw);
+  raw.trainer.level=82;raw.roster[0].level=81;raw.research={points:{'4':30},favorites:[],totalSent:0,history:[]};
+  raw.inventory.gear=Array.from({length:14},(_,i)=>({id:'gear-exp-mastery-'+i,source:'drop',templateId:'cap',slot:'hat',rarity:'common',regionId:1,requiredLevel:1,stats:{hp:2}}));
+  raw.ballPocket.quantities['poke-ball']=100000;
+  raw.expeditionBallProgress={'poke-ball':1439,'great-ball':2879,'ultra-ball':8639};
+  save.journal.raw=JSON.stringify(raw);
+  await pool.query('INSERT INTO game_saves(account_id,schema_version,revision,state) VALUES($1,2,0,$2::jsonb)',[id,JSON.stringify(save)]);
+  const command=(kind,expectedRevision,fields={})=>applyExpeditionCommand(pool,{accountId:id,actionId:randomUUID(),expectedRevision,kind,...fields});
+  const read=async()=>{const row=(await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[id])).rows[0];return {revision:Number(row.revision),save:row.state,raw:JSON.parse(row.state.journal.raw)};};
+  assert.equal((await command('start',0,{regionId:9})).status,'applied');
+  const active=await read();active.raw.expedition.startedAt-=60000;active.raw.expedition.lastClaimAt=active.raw.expedition.startedAt;active.raw.expedition.masteryXpRemainder=70;
+  active.save.journal.raw=JSON.stringify(active.raw);
+  await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[id,JSON.stringify(active.save)]);
+  const now=active.raw.expedition.lastClaimAt+60000,projection=core.onlineExpeditionProjection(active.save.journal.raw,now);
+  assert.ok(projection?.expedition?.preview);
+  const noMastery=structuredClone(active.raw);delete noMastery.research;delete noMastery.expedition.masteryXpRemainder;
+  const base=core.onlineExpeditionProjection(JSON.stringify(noMastery),now);
+  assert.ok(base?.expedition?.preview);assert.ok(projection.expedition.preview.pokemonXP>base.expedition.preview.pokemonXP);
+  const fixed=JSON.parse(core.applyOnlineExpedition(active.save.journal.raw,'claim',now));
+  assert.equal(fixed.lastClaim.pokemonXP,projection.expedition.preview.pokemonXP);
+  assert.deepEqual(fixed.pendingExpeditionLoot.quantities,{'poke-ball':1,'great-ball':1,'ultra-ball':1});
+  assert.ok(Number.isSafeInteger(fixed.expedition.masteryXpRemainder));
+  const http=await readExpedition(pool,id);assert.equal(http.status,'ok');assert.ok(http.expedition.preview.pokemonXP>0);
+  assert.deepEqual(await read(),active);
+  const actionId=randomUUID(),request={accountId:id,actionId,expectedRevision:1,kind:'claim'};
+  assert.deepEqual((await Promise.all([applyExpeditionCommand(pool,request),applyExpeditionCommand(pool,request)])).map(x=>x.status).sort(),['applied','duplicate']);
+  const claimed=await read();assert.equal(claimed.revision,2);assert.deepEqual(claimed.raw.pendingExpeditionLoot.quantities,{'poke-ball':1,'great-ball':1,'ultra-ball':1});
+  assert.equal((await command('stop',2)).status,'applied');const ended=await read();assert.equal(ended.raw.expedition,null);assert.equal(ended.raw.coins,claimed.raw.coins);
+ }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
+});
