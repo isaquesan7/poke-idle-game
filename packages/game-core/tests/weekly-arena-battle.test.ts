@@ -77,3 +77,13 @@ describe('ARENA02B private canonical duel',()=>{
   }
  });
 });
+
+describe('Hard canonical opponents',()=>{it('resolves actual level 100 duels, Mega types and progressive bonus stats',()=>{
+ for(let floor=1;floor<=10;floor++){
+  const p=prepareArenaFloorBattle(JSON.stringify(make(100,true)),monday,progress(floor),monday,id,floor,1,'hard');
+  if(p.status!=='ok')throw Error('hard floor '+floor+': '+p.status);
+  const enemy=p.battle.leader.fighters[0].combatant;
+  expect(enemy.level).toBe(100);expect(enemy.megaForm).toBe(p.opponent.megaForm);expect(enemy.types).toEqual(p.opponent.types);
+  const result=resolvePreparedArenaDuel(p.battle,seed);expect(result.status).toBe('ok');
+ }
+});});

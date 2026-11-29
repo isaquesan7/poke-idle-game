@@ -84,6 +84,6 @@ describe('ARENA01B: weekly rewards independent of fixed-team runs',()=>{
   const p=start(null,'run');
   expect(quoteArenaFloor(next,p,monday,'run',1,11).status).toBe('stale-week');
   expect(arenaEarnedPoints(40)).toBe(100);
-  expect([1,10,11,20,21,30,31,40].map(arenaFloorPoints)).toEqual([1,1,2,2,3,3,4,4]);
+  expect([1,10,11,20,21,30,31,40].map(floor=>arenaFloorPoints(floor))).toEqual([1,1,2,2,3,3,4,4]);
  });
 });

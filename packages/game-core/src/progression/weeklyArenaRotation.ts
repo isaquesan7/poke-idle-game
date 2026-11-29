@@ -109,7 +109,7 @@ export function weeklyArenaRotation(weekStartMs:number,mode:ArenaMode='normal'){
    const floor=band.first+index,level=arenaOpponentLevel(floor)!;
    const kit=loadout(p.id,level,floor,mix(seedFor(floor)^p.id));
    if(!kit)return null;
-   schedule.push({floor,level,guardian:floor%10===0,speciesId:p.id,name:p.name,types:p.types,...kit});
+   schedule.push({floor,level,guardian:floor%10===0,speciesId:p.id,name:p.name,types:p.types,...kit,...(kit.tmIds[0]?{effectTmId:kit.tmIds[0]}:{})});
   }
  }
  // Dragonite is the strongest ordinary Kanto species; the legendary birds
@@ -121,7 +121,7 @@ export function weeklyArenaRotation(weekStartMs:number,mode:ArenaMode='normal'){
   const p=KANTO_POKEDEX.find(x=>x.id===id);
   const kit=loadout(id,level,floor,mix(seedFor(floor)^id));
   if(!p||!kit||kantoCaptureStartingLevel(id)>level)return null;
-  schedule.push({floor,level,guardian:floor%10===0,speciesId:id,name:p.name,types:p.types,...kit});
+  schedule.push({floor,level,guardian:floor%10===0,speciesId:id,name:p.name,types:p.types,...kit,...(kit.tmIds[0]?{effectTmId:kit.tmIds[0]}:{})});
  }
  return {version:ARENA_ROTATION_VERSION,weekStartMs,opponents:schedule};
 }

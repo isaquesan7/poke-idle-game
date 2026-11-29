@@ -92,5 +92,13 @@ test('Arena private PostgreSQL writer: frozen trio, real duel, receipt and singl
   }
   const sold=await readArena(pool,accountId);assert.equal(sold.balance,0);assert.equal(sold.shop.offers.find(o=>o.id==='reforge-fragments').remaining,0);
   assert.equal((await apply({type:'purchase',offerId:'reforge-fragments'},10)).status,'weekly-limit');assert.equal((await read()).raw.inventory.reforgeFragments,1200);
+  const hard=await apply({type:'start',mode:'hard'},10);assert.equal(hard.status,'applied');
+  const hardView=await readArena(pool,accountId);assert.equal(hardView.activeMode,'hard');assert.equal(hardView.hard.opponents.length,10);assert.equal(hardView.hard.opponents.filter(x=>x.megaForm).length,4);
+  assert.equal((await apply({type:'start'},11)).status,'busy');assert.equal((await apply({type:'purchase',offerId:'tm26'},11)).status,'busy');
+  assert.equal((await setCollectionTeam(pool,{accountId,actionId:randomUUID(),expectedRevision:11,teamUids:[1,2,4]})).status,'busy');
+  const hc={type:'challenge',mode:'hard',weekStartMs:hard.result.progress.weekStartMs,runId:hard.result.progress.run.id,floor:1,uid:1};
+  const hr=await apply(hc,11);assert.equal(hr.status,'applied');assert.equal(hr.result.duel.mode,'hard');assert.equal(hr.result.duel.opponent.level,100);assert.ok([0,10].includes(hr.result.points));
+  const afterHard=await readArena(pool,accountId);assert.equal(afterHard.paidThrough,1);assert.equal(afterHard.hard.lastDuel.id,hr.result.duel.id);assert.equal(afterHard.activeMode,'hard');
+  assert.equal((await apply({type:'abandon',mode:'hard',runId:hc.runId},12)).status,'applied');
  }finally{if(accountId)await pool.query('DELETE FROM game_accounts WHERE id=$1',[accountId]);await pool.end();}
 });
