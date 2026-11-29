@@ -171,6 +171,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const [starter, setStarter] = useState(1);
   const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [reforgeProgress,setReforgeProgress]=useState<number|null>(null);
   const [selectedUid, setSelectedUid] = useState<number | null>(null);
   const [evolutionConfirm,setEvolutionConfirm]=useState<{uid:number;from:number;to:number;requirement:string;stone:boolean;revision:number}|null>(null);
   const [evolutionScene,setEvolutionScene]=useState<{uid:number;from:number;to:number;confirmed:boolean}|null>(null);
@@ -305,13 +306,19 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
     if(!online||onlineLock.current||save.status!=='ready'||save.snapshot.revision!==revision)return null;
     onlineLock.current=true;setBusy(true);setFeedback('');
     try{
+      if(command.kind!=='favorite'){
+        setReforgeProgress(0);
+        for(let step=1;step<=20;step++){await new Promise<void>(resolve=>window.setTimeout(resolve,75));setReforgeProgress(step*5);}
+        // Render the completed gauge before invoking the atomic server writer.
+        await new Promise<void>(resolve=>window.setTimeout(resolve,50));
+      }
       const result=await sendReforgeCommand(command,revision);
       await refreshOnline();
       if(!result){setFeedback('Reforja recusada pelo servidor. Confira seu inventário.');return null;}
       setFeedback(result.kind==='salvage'?'Desmontagem concluída: +'+result.gain+' fragmentos.':result.kind==='favorite'?'Proteção atualizada.':(result.outcome==='success'?'Aprimoramento bem-sucedido':result.outcome==='stay'?'Aprimoramento mantido':'Aprimoramento regrediu')+' · +'+result.rank+' · '+result.cost+' fragmentos consumidos.');
       return result;
     }catch{await refreshOnline();setFeedback('Reforja não confirmada. Confira o inventário antes de tentar novamente.');return null;}
-    finally{onlineLock.current=false;setBusy(false);}
+    finally{setReforgeProgress(null);onlineLock.current=false;setBusy(false);}
   }
   async function runOnlineBattle(mode:'region'|'gym',command:'open'|'turn'|'reward'|'finish',choice?:string){
     const current=mode==='region'?onlineViews?.region:onlineViews?.gym;
@@ -767,8 +774,8 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
         <div className={styles.brand}><PokeballSymbol className={styles.brandBall}/>KANTO <strong>IDLE</strong><span className={styles.alpha}>ALPHA</span></div>
         <div className={styles.sidebarCaption}>SUA JORNADA</div>
         {online?<OnlineNavigation arenaAvailable={!!onlineViews?.arena||tab==='arena'} megaAvailable={true} masteryAvailable={!!onlineViews?.mastery||trainerSection==='mastery'} tab={tab} trainerSection={trainerSection} pokemonSection={pokemonSection}
-          disabled={item=>item==='gyms'&&!onlineViews?.gym||item==='trainer'&&!inventory||item==='shop'&&!onlineViews?.shop||item==='expedition'&&!onlineViews?.expedition}
-          onNavigate={item=>{if(onlineViews?.region?.encounter){setTab('battle');return;}if(onlineViews?.gym?.gym){setTab('gyms');return;}if(onlineViews?.arena?.run&&item.tab!=='arena'){setTab('arena');setFeedback('Encerre a tentativa da Arena antes de navegar.');return;}if(item.tab==='trainer')setTrainerSection(item.trainerSection??'profile');if(item.tab==='pokemon')setPokemonSection(item.pokemonSection??'profile');setTab(item.tab);setFeedback('');setBattlePlayback(null);}}/>:<nav className={styles.menu} aria-label="Navegação do jogo">
+          disabled={item=>reforgeProgress!==null||item==='gyms'&&!onlineViews?.gym||item==='trainer'&&!inventory||item==='shop'&&!onlineViews?.shop||item==='expedition'&&!onlineViews?.expedition}
+          onNavigate={item=>{if(reforgeProgress!==null)return;if(onlineViews?.region?.encounter){setTab('battle');return;}if(onlineViews?.gym?.gym){setTab('gyms');return;}if((onlineViews?.arena?.activeMode||onlineViews?.arena?.run)&&item.tab!=='arena'){setTab('arena');setFeedback('Encerre a tentativa da Arena antes de navegar.');return;}if(item.tab==='trainer')setTrainerSection(item.trainerSection??'profile');if(item.tab==='pokemon')setPokemonSection(item.pokemonSection??'profile');setTab(item.tab);setFeedback('');setBattlePlayback(null);}}/>:<nav className={styles.menu} aria-label="Navegação do jogo">
           {(['overview','trainer','pokemon','collection','pokedex','regions','gyms','expedition','shop'] as Tab[]).map(item => (
             <button type="button" key={item} disabled={online&&(item==='gyms'&&!onlineViews?.gym||item==='trainer'&&!inventory||item==='shop'&&!onlineViews?.shop||item==='expedition'&&!onlineViews?.expedition)} aria-current={tab === item ? 'page' : undefined}
               className={tab === item ? styles.menuActive : styles.menuItem}
@@ -862,10 +869,10 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
               </>
             )}
             {tab==='trainer'&&online&&trainerSection==='mastery'&&(onlineViews?.mastery?<MasteryScreen key={onlineViews.mastery.revision} view={onlineViews.mastery} busy={busy} onCommand={(command,revision)=>onlineExtra('mastery/research',{command},revision)}/>:<section className={styles.panel}>Centro de Pesquisa indisponível. <button className={styles.secondary} onClick={()=>void refreshOnline()}>Atualizar</button></section>)}
-            {tab==='trainer'&&online&&trainerSection==='warehouse'&&inventory&&<WarehouseScreen inventory={inventory} machines={machineView??null} busy={busy||!!inventory.busy||!!onlineViews?.arena?.run} onTransfer={(command,revision)=>onlineExtra('inventory/loadout',{command},revision)}/>}
+            {tab==='trainer'&&online&&trainerSection==='warehouse'&&inventory&&<WarehouseScreen inventory={inventory} machines={machineView??null} busy={busy||!!inventory.busy||!!(onlineViews?.arena?.activeMode||onlineViews?.arena?.run)} onTransfer={(command,revision)=>onlineExtra('inventory/loadout',{command},revision)}/>}
             {tab === 'trainer' && trainerSection!=='mastery' && trainerSection!=='warehouse' && <TrainerScreen view={view} data={data} {...(online?{controlledSection:trainerSection}:{})}
               revision={save.snapshot.revision} busy={busy||!!inventory?.busy}
-              {...(inventory?{onlineInventory:inventory,onReforge:onlineReforge,onDiscardGear:(id:string)=>void onlineExtra('inventory/loadout',{command:{kind:'discard-gear',itemId:id}}),onLoot:(command:Record<string,unknown>)=>void onlineExtra('inventory/loadout',{command}),lootBusy:busy}:{})}
+              {...(inventory?{onlineInventory:inventory,onReforge:onlineReforge,reforgeProgress,onDiscardGear:(id:string)=>void onlineExtra('inventory/loadout',{command:{kind:'discard-gear',itemId:id}}),onLoot:(command:Record<string,unknown>)=>void onlineExtra('inventory/loadout',{command}),lootBusy:busy}:{})}
               onInvest={investTrainerBatch}
               onEquip={(slot,itemId)=>dispatch({type:'trainer',value:{type:'equip',slot,itemId}})}
               onTitle={titleId=>dispatch({type:'trainer',value:{type:'title',titleId}})}/> }
@@ -1579,7 +1586,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                 leaderName={activeSpecies?.name??view.active.name}
                 leaderLevel={active.level}
                 leaderArt={<PokemonArt id={activeSpecies?.artId??active.pokemonId} name={activeSpecies?.name??view.active.name} />}
-                pending={online?(onlineViews?.expedition?.expedition?.preview?{cycles:onlineViews.expedition.expedition.preview.cycles,coins:onlineViews.expedition.expedition.preview.coins,trainerXp:onlineViews.expedition.expedition.preview.trainerXP,pokemonXpPerMember:onlineViews.expedition.expedition.preview.pokemonXP,ballDrops:{'poke-ball':onlineViews.expedition.expedition.preview.ballDrops?.['poke-ball']??0,'great-ball':onlineViews.expedition.expedition.preview.ballDrops?.['great-ball']??0,'ultra-ball':onlineViews.expedition.expedition.preview.ballDrops?.['ultra-ball']??0}}:null):pendingClaim??null}
+                pending={online?(onlineViews?.expedition?.expedition?.preview?{cycles:onlineViews.expedition.expedition.preview.cycles,coins:onlineViews.expedition.expedition.preview.coins,trainerXp:onlineViews.expedition.expedition.preview.trainerXP,pokemonXpPerMember:onlineViews.expedition.expedition.preview.pokemonXP,fragmentDrops:onlineViews.expedition.expedition.preview.fragmentDrops,ballDrops:{'poke-ball':onlineViews.expedition.expedition.preview.ballDrops?.['poke-ball']??0,'great-ball':onlineViews.expedition.expedition.preview.ballDrops?.['great-ball']??0,'ultra-ball':onlineViews.expedition.expedition.preview.ballDrops?.['ultra-ball']??0}}:null):pendingClaim??null}
                 ballStockCapped={pendingStockLimitReached}
                 ballProgress={expProgress}
                 activePokemonLevel={expeditionMembers[0]?.level??active.level}

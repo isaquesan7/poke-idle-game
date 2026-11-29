@@ -13,12 +13,14 @@ export async function readArena(pool,accountId){
  if(!Number.isSafeInteger(revision)||revision<0||save?.schemaVersion!==2||save.revision!==revision||
   save.journal?.revision!==revision||typeof save.journal.raw!=='string')return {status:'invalid-save'};
  const core=await loadCombatAdapter(),view=core.onlineArenaPublicProjection(save.journal.raw,Number(row.ms));
- if(!view)return {status:'invalid-save'};
+ const hard=core.onlineArenaPublicProjection(save.journal.raw,Number(row.ms),'hard');
+ if(!view||!hard)return {status:'invalid-save'};
  const shop=core.onlineArenaShopProjection(save.journal.raw,Number(row.ms));
  if(!shop)return {status:'invalid-save'};
  const state=JSON.parse(save.journal.raw);
  const last=state.lastArenaDuel??state.lastArenaAction?.result?.duel;
  return {status:'ok',revision,serverNowMs:Number(row.ms),...view,busy:row.busy||view.busy,
   shop:{...shop,busy:row.busy||shop.busy,offers:shop.offers.map(o=>row.busy?{...o,canBuy:false,reason:'busy'}:o)},
-  lastDuel:last?.weekStartMs===view.startMs?last:null};
+  hard:{...hard,busy:row.busy||hard.busy,lastDuel:state.lastHardArenaDuel?.weekStartMs===hard.startMs?state.lastHardArenaDuel:null},
+  lastDuel:last?.weekStartMs===view.startMs&&last.mode!=='hard'?last:null};
 }

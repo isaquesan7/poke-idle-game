@@ -24,8 +24,11 @@ describe('ARENA03A private weekly wallet and first-clear progression',()=>{
   expect(after.roster[1].affinity).toBe(0);expect(after.wins).toBe(0);
   expect(applyCertifiedOnlineArenaResult(b.raw,monday,monday,'run-1',1,2,'win').status).toBe('locked-floor');
   const c=ok(applyCertifiedOnlineArenaResult(b.raw,monday,monday,'run-1',2,2,'loss'));
-  expect(c.balance).toBe(1);expect(c.progress.run).toBeNull();
-  const d=ok(startOnlineArenaRun(c.raw,monday,'run-2'));
+  expect(c.balance).toBe(1);expect(c.progress.run?.defeated).toEqual([2]);
+  expect(applyCertifiedOnlineArenaResult(c.raw,monday,monday,'run-1',2,2,'win').status).toBe('defeated-member');
+  const c2=ok(applyCertifiedOnlineArenaResult(c.raw,monday,monday,'run-1',2,1,'loss'));
+  const c3=ok(applyCertifiedOnlineArenaResult(c2.raw,monday,monday,'run-1',2,3,'loss'));expect(c3.progress.run).toBeNull();
+  const d=ok(startOnlineArenaRun(c3.raw,monday,'run-2'));
   const e=ok(applyCertifiedOnlineArenaResult(d.raw,monday,monday,'run-2',1,3,'win'));
   expect(e.balance).toBe(1);expect(e.rewardEligible).toBe(false);
   expect(e.reward).toEqual({coins:0,trainerXp:0,pokemonXp:0});
@@ -57,3 +60,19 @@ describe('ARENA03A private weekly wallet and first-clear progression',()=>{
   expect(applyCertifiedOnlineArenaResult(JSON.stringify(state),monday,monday,'run',1,1,'win').status).toBe('overflow');
  });
 });
+
+describe('Hard weekly ledger',()=>{it('keeps independent records and shared balance, caps 200 and locks the other mode',()=>{
+ expect(startOnlineArenaRun(fixture(99),monday,'hard','hard').status).toBe('invalid-team');
+ let raw=ok(startOnlineArenaRun(fixture(100),monday,'normal')).raw;
+ for(let floor=1;floor<=40;floor++)raw=ok(applyCertifiedOnlineArenaResult(raw,monday,monday,'normal',floor,1,'win')).raw;
+ expect(onlineArenaProgress(raw,monday)?.balance).toBe(100);
+ const hard=ok(startOnlineArenaRun(raw,monday,'hard','hard'));expect(onlineArenaProgress(hard.raw,monday)?.activeMode).toBe('hard');
+ expect(startOnlineArenaRun(hard.raw,monday,'other').status).toBe('busy');
+ let fight=ok(applyCertifiedOnlineArenaResult(hard.raw,monday,monday,'hard',1,1,'loss','hard'));expect(fight.progress.run?.defeated).toEqual([1]);expect(fight.balance).toBe(100);
+ expect(applyCertifiedOnlineArenaResult(fight.raw,monday,monday,'hard',1,1,'win','hard').status).toBe('defeated-member');
+ for(let floor=1;floor<=10;floor++)fight=ok(applyCertifiedOnlineArenaResult(fight.raw,monday,monday,'hard',floor,2,'win','hard'));
+ expect(fight.balance).toBe(200);expect(onlineArenaProgress(fight.raw,monday)?.paidThrough).toBe(40);expect(onlineArenaProgress(fight.raw,monday,'hard')?.paidThrough).toBe(10);
+ expect(onlineArenaProgress(fight.raw,monday)?.totalEarned).toBe(200);
+ expect(startOnlineArenaRun(fight.raw,monday,'again','hard').status).toBe('weekly-complete');
+ expect(onlineArenaProgress(fight.raw,monday+ARENA_WEEK_MS,'hard')).toMatchObject({balance:200,paidThrough:0,totalEarned:0});
+});});

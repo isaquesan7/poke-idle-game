@@ -2,6 +2,7 @@
  * RNG must come from private encounter HMAC, in separate gear and stone domains.
  * Numbers are initial balancing proposals; change before enabling real grants.
  */
+import {REFORGE_DROP_BPS,reforgeRegionalFragmentRange} from './reforgeRules.js';
 import {LEGACY_ITEMS} from '../legacy/catalog.js';
 import {kantoRegion,kantoRegionalSpeciesPool} from '../map/kantoRegions.js';
 import {kantoSpecies} from '../catalog/kantoSpecies.js';
@@ -87,4 +88,11 @@ export function rollRegionalLoot(input:RegionalLootInput,gearRandom:Integer,ston
    stone=stones[take(stoneRandom,stones.length)]!;
   return {gear,stone};
  }catch{return null;}
+}
+
+export function rollRegionalReforgeFragments(input:RegionalLootInput,rng:Integer):number|null{
+ const range=reforgeRegionalFragmentRange(input.regionId),region=kantoRegion(input.regionId);
+ if(!range||!region||typeof input.won!=='boolean'||!Number.isSafeInteger(input.trainerLevel)||input.trainerLevel<region.trainerUnlockLevel||input.trainerLevel>100||!Number.isSafeInteger(input.pokemonLevel)||input.pokemonLevel<1||input.pokemonLevel>100||!kantoRegionalSpeciesPool(region,input.wildLevel).some(p=>p.speciesId===input.speciesId))return null;
+ if(!input.won)return 0;
+ try{return take(rng,10000)<REFORGE_DROP_BPS?range.min+(range.max===range.min?0:take(rng,range.max-range.min+1)):0}catch{return null;}
 }

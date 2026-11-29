@@ -11,9 +11,17 @@ export function quoteCertifiedRegionalLoot(core,snapshot,summary,{accountId,enco
   pokemonLevel:snapshot.activePokemon.level,won:summary.outcome==='win'
  };
  const loot=core.rollRegionalLoot(input,gearRng.integer,stoneRng.integer);
- if(!loot||snapshot.tmLootVersion===undefined)return loot;
- if(snapshot.tmLootVersion!==1)return null;
- const rng=createPrivateBattleRandom(entropyKey,{accountId,encounterId,phase:'wild-battle-tm-drop'});
- const tm=core.rollRegionalMachine(input,rng.integer);
- return tm?{...loot,tmId:tm.tmId}:null;
+ if(!loot)return null;
+ let result=loot;
+ if(snapshot.tmLootVersion!==undefined){
+  if(snapshot.tmLootVersion!==1)return null;
+  const rng=createPrivateBattleRandom(entropyKey,{accountId,encounterId,phase:'wild-battle-tm-drop'});
+  const tm=core.rollRegionalMachine(input,rng.integer);if(!tm)return null;result={...result,tmId:tm.tmId};
+ }
+ if(snapshot.reforgeLootVersion!==undefined){
+  if(snapshot.reforgeLootVersion!==1)return null;
+  const fragments=core.rollRegionalReforgeFragments(input,createPrivateBattleRandom(entropyKey,{accountId,encounterId,phase:'wild-battle-reforge-drop'}).integer);
+  if(fragments===null)return null;result={...result,fragments};
+ }
+ return result;
 }

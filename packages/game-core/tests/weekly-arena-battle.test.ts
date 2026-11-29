@@ -34,6 +34,9 @@ describe('ARENA02B private canonical duel',()=>{
    expect(gymLegalTurnActions(p.battle,side).some(a=>a.kind==='switch')).toBe(false);
   }
   expect(prepareArenaFloorBattle(raw,monday,started.next,monday,id,1,4).status).toBe('outside-team');
+  const damaged={...started.next,run:{...started.next.run!,defeated:[2]}};
+  expect(prepareArenaFloorBattle(raw,monday,damaged,monday,id,1,2).status).toBe('defeated-member');
+  expect(prepareArenaFloorBattle(raw,monday,damaged,monday,id,1,3).status).toBe('ok');
   expect(prepareArenaFloorBattle(raw,monday,started.next,monday,id,2,1).status).toBe('locked-floor');
   expect(prepareArenaFloorBattle(raw,monday+ARENA_WEEK_MS,started.next,monday,id,1,1).status).toBe('stale-week');
   expect(prepareArenaFloorBattle(JSON.stringify({...s,team:[1,2,4]}),monday,started.next,monday,id,1,1).status).toBe('invalid-team');
@@ -74,3 +77,13 @@ describe('ARENA02B private canonical duel',()=>{
   }
  });
 });
+
+describe('Hard canonical opponents',()=>{it('resolves actual level 100 duels, Mega types and progressive bonus stats',()=>{
+ for(let floor=1;floor<=10;floor++){
+  const p=prepareArenaFloorBattle(JSON.stringify(make(100,true)),monday,progress(floor),monday,id,floor,1,'hard');
+  if(p.status!=='ok')throw Error('hard floor '+floor+': '+p.status);
+  const enemy=p.battle.leader.fighters[0].combatant;
+  expect(enemy.level).toBe(100);expect(enemy.megaForm).toBe(p.opponent.megaForm);expect(enemy.types).toEqual(p.opponent.types);
+  const result=resolvePreparedArenaDuel(p.battle,seed);expect(result.status).toBe('ok');
+ }
+});});

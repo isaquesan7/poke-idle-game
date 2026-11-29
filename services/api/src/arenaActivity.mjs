@@ -10,5 +10,5 @@ export async function arenaActivityBlocks(client,raw){
  const clock=await client.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms');
  const core=await loadCombatAdapter();
  const view=core.onlineArenaProgress(raw,Number(clock.rows[0].ms));
- return !view||!!view.run;
+ return !view||!!view.activeMode;
 }

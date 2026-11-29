@@ -21,11 +21,15 @@ describe('REF01 reinforcement and exclusive Arena set',()=>{
   expect(reforgeRoll('legendary',5,5000,true)).toEqual({outcome:'regress',rank:4});
   expect(reforgeRoll('legendary',5,10000,true)).toBeNull();
   expect(reforgeStats(gear[0]!.stats,6)).toEqual({hp:24,attack:24,defense:24,speed:24});
+  expect(reforgeStats({hp:4},1)).toEqual({hp:5});
+  for(let rank=0;rank<5;rank++)expect(reforgeStats({hp:1},rank+1).hp).toBeGreaterThan(reforgeStats({hp:1},rank).hp!);
+  expect(reforgeSalvage('uncommon',1)).toBe(27);
+  expect(reforgeSalvage('common',0)).toBe(5);
   expect(inspectOnlineGear({...common,enhancement:6})).toBeNull();
   expect(inspectOnlineGear({...gear[0],enhancement:6})).not.toBeNull();
   expect(inspectOnlineGear({...gear[0],enhancement:6,stats:{...gear[0]!.stats,hp:24}})).toBeNull();
   expect(inspectOnlineInventory({...inventory,reforgeFragments:-1})).toBeNull();
-  expect(reforgeSalvage('legendary',6,true)).toBe(240);
+  expect(reforgeSalvage('legendary',6,true)).toBe(7800);
  });
  it('rejects rank six for a genuine regional legendary and any forged Arena identity',()=>{
   const regional=inspectOnlineGear({id:'gear-regional-legendary',source:'drop',templateId:'cap',slot:'hat',rarity:'legendary',regionId:10,requiredLevel:regionalLootPolicy(10)!.requiredMin,stats:{hp:8,attack:8,defense:8,speed:8},enhancement:5})!;
@@ -60,12 +64,14 @@ describe('REF01 reinforcement and exclusive Arena set',()=>{
   expect(applyReforgeInventory({...before,reforgeFragments:0},[],command,0).status).toBe('insufficient-fragments');
   expect(applyReforgeInventory(before,[],{...command,roll:0},0).status).toBe('invalid');
   expect(applyReforgeInventory(before,[first.id],{kind:'salvage',itemId:first.id}).status).toBe('protected');
+  expect(applyReforgeInventory(before,[first.id],command,0).status).toBe('protected');
+  expect(reforgeInventoryProjection(before,[first.id])?.gear.some(g=>g.id===first.id)).toBe(false);
   const protectedResult=applyReforgeInventory(before,[],{kind:'favorite',itemId:first.id,favorite:true});
   if(protectedResult.status!=='ok')throw Error(protectedResult.status);
   expect(applyReforgeInventory(protectedResult.inventory,[],{kind:'salvage',itemId:first.id}).status).toBe('protected');
   const salvage=applyReforgeInventory(before,[],{kind:'salvage',itemId:first.id});
   if(salvage.status!=='ok'||salvage.kind!=='salvage')throw Error(salvage.status);
-  expect(salvage.gain).toBe(225);
+  expect(salvage.gain).toBe(3945);
   expect(salvage.inventory.gear.some(g=>g.id===first.id)).toBe(false);
   expect(before.gear[0]!.enhancement).toBe(5);
   expect(reforgeInventoryProjection(before,[])?.gear[0]?.rank).toBe(5);

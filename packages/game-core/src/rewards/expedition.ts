@@ -10,6 +10,11 @@ import {expeditionProgressFactor,expeditionRegionRates,scaledRegionalReward}
 
 export const EXPEDITION_CYCLE_MS=10000;
 export const MAX_EXPEDITION_CYCLES=2880;
+/** One fragment per 180 weighted eligible cycles (30 minutes at weight 1).
+ * Persist the remainder across claims, stops and regions; never count an
+ * ineligible cycle. Region changes cannot revalue previously earned progress. */
+export const EXPEDITION_FRAGMENT_PERIOD=180;
+export function expeditionFragmentWeight(regionId:number){return regionId<=3?1:regionId<=7?2:3;}
 export type ExpeditionBallKind='poke-ball'|'great-ball'|'ultra-ball';
 export type ExpeditionBallProgress=Record<ExpeditionBallKind,number>;
 export const EXPEDITION_BALL_PERIODS:Readonly<ExpeditionBallProgress>={
@@ -25,6 +30,7 @@ export interface ExpeditionContext {
   readonly pokemon:readonly LevelProgress[];
   readonly ballProgress?:Readonly<Partial<ExpeditionBallProgress>>;
   readonly masteryXpPercent?:number;
+  readonly fragmentProgress?:number;
   readonly masteryXpRemainder?:number;
 }
 export interface ExpeditionRewards {
@@ -39,6 +45,8 @@ export interface ExpeditionRewards {
   /** Mantido somente para ler caller antigo; sempre zero nesta versão. */
   readonly affinityGainPerMember:number;
   readonly masteryXpRemainder?:number;
+  readonly fragmentDrops?:number;
+  readonly fragmentProgress?:number;
 }
 const safe=(v:unknown):v is number=>
   typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
@@ -68,6 +76,9 @@ export function expeditionRewards(elapsedMs:number,context?:ExpeditionContext):E
   const percent=context.masteryXpPercent??0;
   let remainder=context.masteryXpRemainder??0;
   if(![0,2,5,10].includes(percent)||!safe(remainder)||remainder>=100||(!percent&&remainder!==0))throw new RangeError('Invalid expedition mastery');
+  const trackFragments=context.fragmentProgress!==undefined;
+  let fragmentProgress=context.fragmentProgress??0,fragmentDrops=0;
+  if(!safe(fragmentProgress)||fragmentProgress>=EXPEDITION_FRAGMENT_PERIOD)throw new RangeError('Invalid expedition fragment progress');
   const drops=emptyExpeditionBallProgress();
   const xpByMember=profiles.map(()=>0);
   let coins=0,trainerXp=0;
@@ -90,6 +101,7 @@ export function expeditionRewards(elapsedMs:number,context?:ExpeditionContext):E
     // Se o fator não entrega nenhuma moeda/XP após arredondamento, o ciclo
     // não deve alimentar a reposição de Pokébolas indefinidamente.
     if(leaderFactor>0&&(earnedCoins>0||earnedTrainerXp>0)){
+      if(trackFragments){fragmentProgress+=expeditionFragmentWeight(context.regionId);fragmentDrops+=Math.floor(fragmentProgress/EXPEDITION_FRAGMENT_PERIOD);fragmentProgress%=EXPEDITION_FRAGMENT_PERIOD;}
       const eligible:ExpeditionBallKind[]=['poke-ball'];
       if(context.regionId>=5)eligible.push('great-ball');
       if(context.regionId>=9)eligible.push('ultra-ball');
@@ -104,5 +116,5 @@ export function expeditionRewards(elapsedMs:number,context?:ExpeditionContext):E
   }
   return {cycles,coins,trainerXp,pokemonXpPerMember:xpByMember[0]??0,
     pokemonXpByMember:xpByMember,ballDrops:drops,ballProgress:progress,
-    affinityGainPerMember:0,...(percent?{masteryXpRemainder:remainder}:{})};
+    affinityGainPerMember:0,...(percent?{masteryXpRemainder:remainder}:{}),...(trackFragments?{fragmentDrops,fragmentProgress}:{})};
 }

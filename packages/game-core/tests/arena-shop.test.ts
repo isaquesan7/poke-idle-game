@@ -67,6 +67,21 @@ describe('ARENA05 private catalog and checkout',()=>{
   expect(next).toMatchObject({balance:160,gearRemaining:1});
   expect(next?.offers.find(o=>o.id==='tm26')?.remaining).toBe(1);
  });
+ it('sells four weekly bundles of 300 fragments without bag slots or shared gear limit',()=>{
+  const full=fixture();full.inventory.gear=Array.from({length:14},(_,i)=>createOnlineArenaGear('01234567-89ab-4cde-8fab-0123456789a'+i.toString(16),'arena-rare-cap'));
+  const purchased=ok(applyOnlineArenaPurchase(JSON.stringify(full),now,'reforge-fragments',id));
+  expect(purchased.purchase).toMatchObject({kind:'fragment',quantity:300,cost:25});expect(purchased.balance).toBe(575);expect(JSON.parse(purchased.raw).inventory.reforgeFragments).toBe(300);
+  let state=purchased;
+  expect(onlineArenaShopProjection(JSON.stringify(full),now)?.offers.find(o=>o.id==='reforge-fragments')?.remaining).toBe(4);
+  for(let i=1;i<=3;i++){expect(onlineArenaShopProjection(state.raw,now)?.offers.find(o=>o.id==='reforge-fragments')?.remaining).toBe(4-i);state=ok(applyOnlineArenaPurchase(state.raw,now,'reforge-fragments',id));}
+  expect(state.balance).toBe(500);expect(JSON.parse(state.raw).inventory.reforgeFragments).toBe(1200);
+  expect(onlineArenaShopProjection(state.raw,now)?.offers.find(o=>o.id==='reforge-fragments')?.remaining).toBe(0);
+  expect(applyOnlineArenaPurchase(state.raw,now,'reforge-fragments',id).status).toBe('weekly-limit');
+  expect(onlineArenaShopProjection(state.raw,now+ARENA_WEEK_MS)?.offers.find(o=>o.id==='reforge-fragments')?.remaining).toBe(4);
+  expect(onlineArenaShopProjection(purchased.raw,now)?.gearRemaining).toBe(1);
+  expect(applyOnlineArenaPurchase(state.raw,now+ARENA_WEEK_MS,'reforge-fragments',id).status).toBe('ok');
+  expect(applyOnlineArenaPurchase(JSON.stringify(fixture(0)),now,'reforge-fragments',id).status).toBe('insufficient-points');
+ });
  it('refuses insufficient points, invalid item, full bag and invalid gear level without changing balance',()=>{
   expect(applyOnlineArenaPurchase(JSON.stringify(fixture(0)),now,'fire-stone',id).status).toBe('insufficient-points');
   expect(applyOnlineArenaPurchase(JSON.stringify(fixture()),now,'master-ball',id).status).toBe('invalid');

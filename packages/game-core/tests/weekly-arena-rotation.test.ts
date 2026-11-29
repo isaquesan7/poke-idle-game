@@ -64,3 +64,11 @@ describe('ARENA02: weekly deterministic legal opponent schedule',()=>{
   }
  });
 });
+
+describe('Hard rotation',()=>{it('contains 10 fully evolved endgame opponents, actual Mega forms and compatible effects',()=>{
+ for(let week=0;week<8;week++){
+ const schedule=weeklyArenaRotation(monday+week*ARENA_WEEK_MS,'hard')!;expect(schedule.opponents).toHaveLength(10);
+ expect(schedule.opponents.filter(p=>p.megaForm)).toHaveLength(4);expect(schedule.opponents.at(-1)?.speciesId).toBe(150);
+ for(const p of schedule.opponents){expect(p.level).toBe(100);expect(p.effectTmId).toBeDefined();expect(p.tmIds).toContain(p.effectTmId);expect(compatibleMachineSpecies(p.effectTmId!)).toContain(p.speciesId);expect(p.moves.map(m=>m.name)).toContain(kantoMachine(p.effectTmId!)?.moveName);expect(p.moves.some(m=>m.category!=='status'&&m.power>0)).toBe(true);}
+ }
+});});

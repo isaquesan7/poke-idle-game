@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {KANTO_REGIONS,kantoRegionalSpeciesPool} from '../src/map/kantoRegions.js';
 import {LEGACY_ITEMS} from '../src/legacy/catalog.js';
-import {eligibleEvolutionStones,rollRegionalLoot,regionalLootPolicy,LOOT_AFFIX_COUNT} from '../src/inventory/regionalLoot.js';
+import {eligibleEvolutionStones,rollRegionalLoot,rollRegionalReforgeFragments,regionalLootPolicy,LOOT_AFFIX_COUNT} from '../src/inventory/regionalLoot.js';
 const input=(id:number)=>{
  const r=KANTO_REGIONS[id-1]!,wildLevel=r.levelMin;
  return {regionId:id,speciesId:kantoRegionalSpeciesPool(r,wildLevel)[0]!.speciesId,wildLevel,trainerLevel:r.trainerUnlockLevel,pokemonLevel:wildLevel,won:true};
@@ -57,3 +57,12 @@ describe('23F12D4A: region procedural loot, pure candidate',()=>{
   expect(rollRegionalLoot({...s,speciesId:150},low,low)).toBeNull();
  });
 });
+
+ describe('REF06 fragment drops',()=>{it('rolls independent small amounts on wins including high-level farming',()=>{
+ expect(rollRegionalReforgeFragments(input(1),sequence([2999,0]))).toBe(4);
+ expect(rollRegionalReforgeFragments(input(1),sequence([3000]))).toBe(0);
+ expect(rollRegionalReforgeFragments({...input(1),pokemonLevel:100},sequence([0,2]))).toBe(6);
+ expect(rollRegionalReforgeFragments(input(5),sequence([0,3]))).toBe(10);
+ expect(rollRegionalReforgeFragments(input(10),sequence([0,4]))).toBe(15);
+ expect(rollRegionalReforgeFragments({...input(10),won:false},()=>{throw Error('must not draw')})).toBe(0);
+ });});

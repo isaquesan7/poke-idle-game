@@ -52,7 +52,7 @@ export function onlineExpeditionProjection(raw:string,nowMs:number){
    const candidate=applyOnlineExpedition(raw,'claim',nowMs);
    if(!candidate)return null;
    const claim=JSON.parse(candidate).lastClaim;
-   preview={cycles:claim.cycles,coins:claim.coins,trainerXP:claim.trainerXP,pokemonXP:claim.pokemonXP,ballDrops:claim.ballDrops??{},pendingBallDrops:claim.pendingBallDrops??{}};
+   preview={cycles:claim.cycles,coins:claim.coins,trainerXP:claim.trainerXP,pokemonXP:claim.pokemonXP,ballDrops:claim.ballDrops??{},pendingBallDrops:claim.pendingBallDrops??{},fragmentDrops:claim.fragmentDrops??0};
   }
   expedition={regionId:e.regionId,startedAt:e.startedAt,lastClaimAt:e.lastClaimAt,leaderUid:leader.uid,cycles,preview};
  }
