@@ -23,8 +23,12 @@ describe('ARENA01B: weekly rewards independent of fixed-team runs',()=>{
   for(let floor=1;floor<=10;floor++){
    const q=settle(p,'run1',floor);p=q.next;total+=q.points;expect(q.rewardEligible).toBe(true);
   }
-  const loss=settle(p,'run1',11,'loss');p=loss.next;
-  expect(loss).toMatchObject({points:0,rewardEligible:false,next:{paidThrough:10,run:null}});
+  const loss=settle(p,'run1',11,'loss',11);p=loss.next;
+  expect(p.run?.defeated).toEqual([11]);expect(arenaWeeklyProjection(monday,p)?.nextFloor).toBe(11);
+  expect(quoteArenaFloor(monday,p,monday,'run1',11,11).status).toBe('defeated-member');
+  p=settle(p,'run1',11,'loss',22).next;
+  p=settle(p,'run1',11,'loss',33).next;
+  expect(loss).toMatchObject({points:0,rewardEligible:false,next:{paidThrough:10,run:{cleared:10}}});expect(p.run).toBeNull();
   p=start(p,'run2');
   expect(arenaWeeklyProjection(monday,p)).toMatchObject({paidThrough:10,nextFloor:1,earned:10});
   for(let floor=1;floor<=15;floor++){
@@ -32,7 +36,7 @@ describe('ARENA01B: weekly rewards independent of fixed-team runs',()=>{
    expect(q.rewardEligible).toBe(floor>10);
    if(floor<=10)expect(q.points).toBe(0);
   }
-  p=settle(p,'run2',16,'loss').next;
+  for(const uid of team)p=settle(p,'run2',16,'loss',uid).next;
   expect(p.paidThrough).toBe(15);
   p=start(p,'run3');
   for(let floor=1;floor<=40;floor++){
@@ -61,7 +65,16 @@ describe('ARENA01B: weekly rewards independent of fixed-team runs',()=>{
   const restarted=start(stopped.next,'new',[4,5,6]);
   expect(quoteArenaFloor(monday,restarted,monday,'run',1,1).status).toBe('stale-run');
   expect(quoteArenaFloor(monday,restarted,monday,'new',1,4)).toMatchObject({status:'ok',firstClear:false,points:0});
-  expect(settle(restarted,'new',1,'draw',4)).toMatchObject({points:0,rewardEligible:false,next:{run:null,paidThrough:1}});
+  expect(settle(restarted,'new',1,'draw',4)).toMatchObject({points:0,rewardEligible:false,next:{run:{cleared:0,defeated:[4]},paidThrough:1}});
+ });
+ it('continues after a loss, retries same floor with a survivor and saves the record',()=>{
+  let p=start(null,'survivors');for(let i=1;i<20;i++)p=settle(p,'survivors',i,'win',11).next;
+  p=settle(p,'survivors',20,'loss',11).next;expect(p.run?.defeated).toEqual([11]);
+  expect(arenaWeeklyProjection(monday,p)?.nextFloor).toBe(20);
+  p=settle(p,'survivors',20,'win',22).next;expect(p.run?.cleared).toBe(20);expect(p.run?.defeated).toEqual([11]);
+  p=settle(p,'survivors',21,'loss',22).next;p=settle(p,'survivors',21,'win',33).next;
+  const final=settle(p,'survivors',22,'loss',33);expect(final.next.run).toBeNull();expect(final.next.paidThrough).toBe(21);expect(final.runEnded).toBe(true);
+  expect(start(final.next,'again').run?.defeated).toEqual([]);
  });
  it('rejects invalid or future weekly state and never pays an expired run',()=>{
   expect(arenaWeeklyProjection(monday,{weekStartMs:next,paidThrough:0,run:null})).toBeNull();

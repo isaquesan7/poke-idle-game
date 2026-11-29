@@ -24,7 +24,7 @@ export function ArenaShop({view,revision,busy,onAction,onBack,onRefresh}:{view:A
   <section className={styles.hero}><div><div className={styles.kicker}>RECOMPENSAS · ARENA SEMANAL</div><h2>Loja da Arena</h2><p>Acumule seus Pontos de Arena ao longo das semanas. Escolha o item que deseja conquistar.</p><strong>Saldo: {view.balance} PA</strong><p>Equipamentos disponíveis nesta semana: {view.gearRemaining}/1</p></div><button type="button" className={styles.secondary} onClick={onBack}>Voltar à Arena</button></section>
   <section className={styles.panel}>
    <div className={css.tabs} aria-label="Categorias da loja">{categories.map(c=><button type="button" key={c.id} aria-pressed={category===c.id} className={category===c.id?styles.primary:styles.secondary} onClick={()=>{setCategory(c.id);setNotice('')}}>{c.name}</button>)}</div>
-   {category==='fragment'&&<p><i className="fa-solid fa-gem" aria-hidden="true"/> Pacote semanal de {view.offers.find(o=>o.kind==='fragment')?.quantity??300} fragmentos por {view.offers.find(o=>o.kind==='fragment')?.cost??40} PA. Não ocupa espaço na mochila.</p>}
+   {category==='fragment'&&<p><i className="fa-solid fa-gem" aria-hidden="true"/> Pacote semanal de {view.offers.find(o=>o.kind==='fragment')?.quantity??300} fragmentos por {view.offers.find(o=>o.kind==='fragment')?.cost??25} PA. Até quatro compras por semana, sem ocupar espaço na mochila.</p>}
    {category==='legendary'&&<p>Equipamentos exclusivos de atributos selecionáveis. Escolha quatro atributos distintos, +15 em cada um. Sem sorteio.</p>}
    {view.busy&&<p role="status">Encerre a tentativa ou atividade atual antes de comprar.</p>}
    {notice&&<p role="status">{notice}</p>}
@@ -35,7 +35,7 @@ export function ArenaShop({view,revision,busy,onAction,onBack,onRefresh}:{view:A
     <h3>{o.name}</h3>
     {o.gear&&<small>{slots[o.gear.slot]??o.gear.slot} · Nv. {o.gear.requiredLevel}</small>}
     {o.attributeSelection?<strong>4 atributos à sua escolha · +{o.attributeSelection.bonus} cada</strong>:o.gear&&<small>{Object.entries(o.gear.stats).map(([k,v])=>'+'+v+' '+(stats[k]??k)).join(' · ')}</small>}
-    <strong>{o.cost} PA</strong><small>Possui: {o.owned} · Restam: {o.remaining}</small>
+    <strong>{o.cost} PA</strong><small>Possui: {o.owned} · Restam: <b data-testid={'arena-stock-'+o.id}>{o.remaining}/{o.weeklyLimit}</b></small>
     {!o.canBuy&&<small>{reasons[o.reason??'']??'Indisponível'}</small>}
     <button type="button" className={styles.primary} disabled={busy} onClick={()=>{setChosen(o.id);setAttributes([]);setNotice('')}}>{o.attributeSelection?'Personalizar':'Ver oferta'}</button>
    </article>)}</div>
@@ -48,7 +48,7 @@ export function ArenaShop({view,revision,busy,onAction,onBack,onRefresh}:{view:A
     <div className={css.preview} data-testid="arena-attribute-preview"><strong>Atributos finais</strong>{attributes.map(a=><span key={a}>+{selection.bonus} {stats[a]??a}</span>)}</div>
    </>}
    {!selection&&offer.gear&&<p>{Object.entries(offer.gear.stats).map(([k,v])=>'+'+v+' '+(stats[k]??k)).join(' · ')}</p>}
-   <p>Preço: <strong>{offer.cost} PA</strong> · Saldo: {view.balance} PA</p><p>Saldo após compra: {Math.max(0,view.balance-offer.cost)} PA</p>
+   {offer.kind==='fragment'&&<p>Compras restantes nesta semana: <strong>{offer.remaining}/{offer.weeklyLimit}</strong></p>}<p>Preço: <strong>{offer.cost} PA</strong> · Saldo: {view.balance} PA</p><p>Saldo após compra: {Math.max(0,view.balance-offer.cost)} PA</p>
    {!offer.canBuy&&<p role="status">{reasons[offer.reason??'']??'Indisponível'}</p>}
    <div className={styles.evolutionConfirmActions}><button type="button" className={styles.secondary} onClick={close}>Cancelar</button><button type="button" className={styles.primary} disabled={blocked||!offer.canBuy||!!selection&&attributes.length!==selection.count} onClick={async()=>{const command:ArenaCommand={type:'purchase',offerId:offer.id,...(selection?{attributes:[...attributes]}:{})};if(await onAction(command,revision)){setNotice(offer.name+' adquirido com sucesso!');close()}}}>Confirmar compra</button></div>
   </RegionDialog>}

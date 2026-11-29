@@ -24,8 +24,11 @@ describe('ARENA03A private weekly wallet and first-clear progression',()=>{
   expect(after.roster[1].affinity).toBe(0);expect(after.wins).toBe(0);
   expect(applyCertifiedOnlineArenaResult(b.raw,monday,monday,'run-1',1,2,'win').status).toBe('locked-floor');
   const c=ok(applyCertifiedOnlineArenaResult(b.raw,monday,monday,'run-1',2,2,'loss'));
-  expect(c.balance).toBe(1);expect(c.progress.run).toBeNull();
-  const d=ok(startOnlineArenaRun(c.raw,monday,'run-2'));
+  expect(c.balance).toBe(1);expect(c.progress.run?.defeated).toEqual([2]);
+  expect(applyCertifiedOnlineArenaResult(c.raw,monday,monday,'run-1',2,2,'win').status).toBe('defeated-member');
+  const c2=ok(applyCertifiedOnlineArenaResult(c.raw,monday,monday,'run-1',2,1,'loss'));
+  const c3=ok(applyCertifiedOnlineArenaResult(c2.raw,monday,monday,'run-1',2,3,'loss'));expect(c3.progress.run).toBeNull();
+  const d=ok(startOnlineArenaRun(c3.raw,monday,'run-2'));
   const e=ok(applyCertifiedOnlineArenaResult(d.raw,monday,monday,'run-2',1,3,'win'));
   expect(e.balance).toBe(1);expect(e.rewardEligible).toBe(false);
   expect(e.reward).toEqual({coins:0,trainerXp:0,pokemonXp:0});

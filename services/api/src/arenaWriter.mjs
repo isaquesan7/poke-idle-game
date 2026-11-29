@@ -96,7 +96,7 @@ export async function writeArenaAction(pool,params){
   if(!challenge)await c.query('INSERT INTO game_action_receipts(account_id,action_id,kind,save_revision) VALUES($1,$2,$3,$4)',
    [accountId,actionId,kind,nextRevision]);
   const {raw,status,...details}=transition;
-  if(duel)Object.assign(duel,{points:details.points,rewardEligible:details.rewardEligible,reward:details.reward});
+  if(duel)Object.assign(duel,{points:details.points,rewardEligible:details.rewardEligible,reward:details.reward,defeated:details.defeated,runEnded:details.runEnded});
   const result={...details,...(duel?{duel}:{})};
   const updated=JSON.parse(raw);
   updated.lastArenaAction={actionId,command,revision:nextRevision,result};

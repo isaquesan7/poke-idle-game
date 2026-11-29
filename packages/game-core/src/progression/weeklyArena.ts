@@ -26,6 +26,8 @@ export interface ArenaRun {
  readonly id:string;
  readonly team:readonly number[];
  readonly cleared:number;
+ /** Only members defeated in this attempt. Absent on older active runs. */
+ readonly defeated?:readonly number[];
 }
 export interface ArenaWeeklyProgress {
  readonly weekStartMs:number;
@@ -41,7 +43,8 @@ function validProgress(prior:ArenaWeeklyProgress,weekStartMs:number){
  const run=prior.run;
  return run===null||!!run&&validId(run.id)&&validTeam(run.team)&&
   arenaEarnedPoints(run.cleared)!==null&&run.cleared<ARENA_FLOORS&&
-  run.cleared<=prior.paidThrough&&prior.paidThrough<ARENA_FLOORS;
+  run.cleared<=prior.paidThrough&&prior.paidThrough<ARENA_FLOORS&&
+  (run.defeated===undefined||Array.isArray(run.defeated)&&run.defeated.length<3&&new Set(run.defeated).size===run.defeated.length&&run.defeated.every(uid=>run.team.includes(uid)));
 }
 export function arenaWeeklyProjection(nowMs:number,prior:ArenaWeeklyProgress|null){
  const week=arenaWeek(nowMs);if(!week)return null;
@@ -60,7 +63,7 @@ export function startArenaRun(nowMs:number,prior:ArenaWeeklyProgress|null,id:str
  if(view.complete)return {status:'weekly-complete'} as const;
  if(view.run)return {status:'run-active'} as const;
  const next:ArenaWeeklyProgress={weekStartMs:view.startMs,paidThrough:view.paidThrough,
-  run:{id,team:[...team],cleared:0}};
+  run:{id,team:[...team],cleared:0,defeated:[]}};
  return {status:'ok',next} as const;
 }
 export function abandonArenaRun(nowMs:number,prior:ArenaWeeklyProgress|null,runId:string){
@@ -79,12 +82,14 @@ export function quoteArenaFloor(nowMs:number,prior:ArenaWeeklyProgress|null,week
  if(!view.run||view.run.id!==runId)return {status:'stale-run'} as const;
  if(floor!==view.nextFloor)return {status:'locked-floor'} as const;
  if(!view.run.team.includes(uid))return {status:'outside-team'} as const;
+ if(view.run.defeated?.includes(uid))return {status:'defeated-member'} as const;
  const firstClear=floor>view.paidThrough;
  return {status:'ok',floor,uid,firstClear,points:firstClear?arenaFloorPoints(floor)!:0} as const;
 }
 /** PRIVATE pure transition, not an HTTP command. Outcome must be derived from
  * a certified server battle and committed with XP, gold, points and receipt
- * under one lock. Loss/draw end the attempt; no rewards on a replayed floor. */
+ * under one lock. Loss/draw eliminate the selected member, not the team.
+ * Reattempt the same floor with a survivor; no rewards on replayed floors. */
 export function settleCertifiedArenaFloor(nowMs:number,prior:ArenaWeeklyProgress|null,weekStartMs:number,runId:string,floor:number,uid:number,outcome:'win'|'loss'|'draw'){
  const q=quoteArenaFloor(nowMs,prior,weekStartMs,runId,floor,uid);
  if(q.status!=='ok')return q;
@@ -92,8 +97,9 @@ export function settleCertifiedArenaFloor(nowMs:number,prior:ArenaWeeklyProgress
  const view=arenaWeeklyProjection(nowMs,prior)!;
  const won=outcome==='win',rewardEligible=won&&q.firstClear;
  const paidThrough=rewardEligible?floor:view.paidThrough;
- const run=won&&floor<ARENA_FLOORS?{...view.run!,cleared:floor}:null;
+ const defeated=[...(view.run!.defeated??[]),...(won?[]:[uid])];
+ const run=won?(floor<ARENA_FLOORS?{...view.run!,cleared:floor,defeated}:null):defeated.length<3?{...view.run!,defeated}:null;
  const next:ArenaWeeklyProgress={weekStartMs:view.startMs,paidThrough,run};
- return {status:'ok',outcome,floor,rewardEligible,points:rewardEligible?q.points:0,
+ return {status:'ok',outcome,floor,defeated,runEnded:run===null,rewardEligible,points:rewardEligible?q.points:0,
   earned:arenaEarnedPoints(paidThrough)!,next} as const;
 }

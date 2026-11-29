@@ -86,5 +86,11 @@ test('Arena private PostgreSQL writer: frozen trio, real duel, receipt and singl
   assert.equal(boughtState.raw.machineStock.tm26,1);
   assert.equal(boughtState.raw.coins,raw.coins);
   assert.equal((await apply({type:'purchase',offerId:'tm26'},6)).status,'weekly-limit');
+  for(let i=0;i<4;i++){
+   const before=await readArena(pool,accountId);assert.equal(before.shop.offers.find(o=>o.id==='reforge-fragments').remaining,4-i);
+   const bought=await apply({type:'purchase',offerId:'reforge-fragments'},6+i);assert.equal(bought.status,'applied');assert.equal(bought.result.purchase.quantity,300);
+  }
+  const sold=await readArena(pool,accountId);assert.equal(sold.balance,0);assert.equal(sold.shop.offers.find(o=>o.id==='reforge-fragments').remaining,0);
+  assert.equal((await apply({type:'purchase',offerId:'reforge-fragments'},10)).status,'weekly-limit');assert.equal((await read()).raw.inventory.reforgeFragments,1200);
  }finally{if(accountId)await pool.query('DELETE FROM game_accounts WHERE id=$1',[accountId]);await pool.end();}
 });

@@ -100,7 +100,7 @@ export function applyCertifiedOnlineArenaResult(raw:string,nowMs:number,weekStar
  const next=store(c,q.next,balance);
  if(!prepareRewardJournal(next))return {status:'invalid-save'} as const;
  return {status:'ok',raw:next,balance,progress:q.next,points:q.points,rewardEligible:q.rewardEligible,
-  reward,outcome:q.outcome} as const;
+  reward,outcome:q.outcome,defeated:q.defeated,runEnded:q.runEnded} as const;
 }
 
 /** Public-safe projection for future authenticated HTTP. Opponent stats,
@@ -114,7 +114,7 @@ export function onlineArenaPublicProjection(raw:string,nowMs:number){
   rotationVersion:rotation.version,
   team:team.flatMap((uid:number)=>{
    const p=c.source.roster.find((p:{uid:number})=>p.uid===uid);
-   return p?[{uid:p.uid,speciesId:p.pokemonId,level:p.level,...(p.megaForm?{megaForm:p.megaForm}:{})}]:[];
+   return p?[{uid:p.uid,speciesId:p.pokemonId,level:p.level,defeated:c.view.run?.defeated?.includes(uid)??false,...(p.megaForm?{megaForm:p.megaForm}:{})}]:[];
   }),
   opponents:rotation.opponents.map(p=>({floor:p.floor,speciesId:p.speciesId,name:p.name,level:p.level,
    guardian:p.guardian,types:p.types,tmIds:p.tmIds,points:arenaFloorPoints(p.floor),

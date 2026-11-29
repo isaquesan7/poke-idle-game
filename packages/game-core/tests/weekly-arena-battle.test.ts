@@ -34,6 +34,9 @@ describe('ARENA02B private canonical duel',()=>{
    expect(gymLegalTurnActions(p.battle,side).some(a=>a.kind==='switch')).toBe(false);
   }
   expect(prepareArenaFloorBattle(raw,monday,started.next,monday,id,1,4).status).toBe('outside-team');
+  const damaged={...started.next,run:{...started.next.run!,defeated:[2]}};
+  expect(prepareArenaFloorBattle(raw,monday,damaged,monday,id,1,2).status).toBe('defeated-member');
+  expect(prepareArenaFloorBattle(raw,monday,damaged,monday,id,1,3).status).toBe('ok');
   expect(prepareArenaFloorBattle(raw,monday,started.next,monday,id,2,1).status).toBe('locked-floor');
   expect(prepareArenaFloorBattle(raw,monday+ARENA_WEEK_MS,started.next,monday,id,1,1).status).toBe('stale-week');
   expect(prepareArenaFloorBattle(JSON.stringify({...s,team:[1,2,4]}),monday,started.next,monday,id,1,1).status).toBe('invalid-team');
