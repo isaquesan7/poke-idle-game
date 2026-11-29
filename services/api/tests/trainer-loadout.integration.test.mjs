@@ -101,7 +101,10 @@ test('D4C1: full bag retains certified drops; resolve once under the save lock',
   raw.trainer.level=40;raw.roster[0].level=80;
   const before=JSON.stringify(raw),paid=structuredClone(raw);paid.ballPocket.quantities['poke-ball']++;
   const input={encounterId,regionId:1,speciesId:4,outcome:'win',gear,stone:'fire-stone',ballId:'poke-ball'};
-  const placed=core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),input);
+  const withFragments=core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,fragments:1});
+   assert.equal(JSON.parse(withFragments.raw).inventory.reforgeFragments,1);assert.ok(withFragments.stored.some(i=>i.kind==='fragment'&&i.quantity===1));
+   assert.equal(core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),{...input,outcome:'loss',fragments:1}),null);
+   const placed=core.placeCertifiedRegionalLoot(before,JSON.stringify(paid),input);
   assert.ok(placed);assert.equal(placed.ballQuantity,1);assert.equal(placed.stored.length,1);assert.equal(placed.pending.length,2);
   const state=JSON.parse(placed.raw);assert.equal(state.coins,0);assert.equal(state.roster[0].level,80);assert.equal(state.ballPocket.quantities['poke-ball'],13);assert.equal(state.inventory.gear.length,14);
   assert.equal(core.onlineInventoryProjection(placed.raw).bag.used,15);

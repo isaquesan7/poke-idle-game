@@ -5,6 +5,7 @@ import {arenaShopCatalog,arenaShopOffer,ARENA_GEAR_WEEKLY_LIMIT,ARENA_SHOP_VERSI
 import {onlineArenaProgress} from '../progression/serverArenaProgress.js';
 import {arenaWeek} from '../progression/weeklyArena.js';
 import {onlineInventoryProjection} from '../inventory/serverInventory.js';
+import {REFORGE_FRAGMENT_CAP} from '../inventory/reforgeRules.js';
 import {createOnlineArenaGear} from '../inventory/onlineOwnership.js';
 import {inspectMachineStock,kantoMachine} from '../catalog/kantoMachines.js';
 const rec=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -31,11 +32,11 @@ function checked(raw:string,nowMs:number){
  const busy=arena.busy||!!arena.run;
  const offers=arenaShopCatalog().map(o=>{
   const tm=o.kind==='tm'?kantoMachine(o.itemId):null;
-  const owned=o.kind==='tm'?(tm?stock[tm.id]??0:0):o.kind==='stone'?(state.evolutionStones[o.itemId]??0):inventory.equipment.filter(g=>g.templateId===o.itemId&&g.rarity===o.rarity).length;
+  const owned=o.kind==='tm'?(tm?stock[tm.id]??0:0):o.kind==='stone'?(state.evolutionStones[o.itemId]??0):o.kind==='fragment'?inventory.reforge.fragments:inventory.equipment.filter(g=>g.templateId===o.itemId&&g.rarity===o.rarity).length;
   const remaining=Math.min(o.weeklyLimit-(counts[o.id]??0),o.kind==='gear'?ARENA_GEAR_WEEKLY_LIMIT-gearBought:o.weeklyLimit);
-  const bagOk=o.kind==='tm'||(o.kind==='stone'&&owned>0)||(inventory.bag.available??0)>0;
+  const bagOk=o.kind==='fragment'||o.kind==='tm'||(o.kind==='stone'&&owned>0)||(inventory.bag.available??0)>0;
   const levelOk=o.kind!=='gear'||state.trainer.level>=o.gear.requiredLevel;
-  const stackOk=o.kind==='gear'||owned<100000;
+  const stackOk=o.kind==='fragment'?owned+o.quantity<=REFORGE_FRAGMENT_CAP:o.kind==='gear'||owned<100000;
   const reason=busy?'busy':remaining<=0?'weekly-limit':!levelOk?'level':!bagOk?'bag-full':!stackOk?'stack-full':arena.balance<o.cost?'insufficient-points':null;
   return {...o,owned,remaining,canBuy:reason===null,reason};
  });
@@ -59,10 +60,11 @@ export function applyOnlineArenaPurchase(raw:string,nowMs:number,offerId:string,
  }else if(o.kind==='tm'){
   const tm=kantoMachine(o.itemId);if(!tm)return {status:'invalid'} as const;
   state.machineStock={...c.stock,[tm.id]:(c.stock[tm.id]??0)+1};
- }else state.evolutionStones[o.itemId]=(state.evolutionStones[o.itemId]??0)+1;
+ }else if(o.kind==='fragment')state.inventory.reforgeFragments=(state.inventory.reforgeFragments??0)+o.quantity;
+ else state.evolutionStones[o.itemId]=(state.evolutionStones[o.itemId]??0)+1;
  state.weeklyArena.balance=c.arena.balance-o.cost;
  state.arenaShop={version:1,weekStartMs:c.arena.startMs,counts:{...c.counts,[o.id]:(c.counts[o.id]??0)+1}};
  const next=JSON.stringify(state);
  if(!onlineArenaShopProjection(next,nowMs))return {status:'invalid-save'} as const;
- return {status:'ok',raw:next,balance:state.weeklyArena.balance,purchase:{offerId:o.id,itemId:o.itemId,kind:o.kind,quantity:1,cost:o.cost,instanceId,...(gear?{gear}:{})}} as const;
+ return {status:'ok',raw:next,balance:state.weeklyArena.balance,purchase:{offerId:o.id,itemId:o.itemId,kind:o.kind,quantity:o.kind==='fragment'?o.quantity:1,cost:o.cost,instanceId,...(gear?{gear}:{})}} as const;
 }

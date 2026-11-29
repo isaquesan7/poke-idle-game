@@ -17,6 +17,7 @@ const GEAR_TIERS=[{rarity:'rare',regionId:6,cost:100},{rarity:'epic',regionId:8,
 export type ArenaOffer=
  | {id:string;kind:'tm';itemId:string;name:string;rarity:LootRarity;cost:number;weeklyLimit:number}
  | {id:string;kind:'stone';itemId:string;name:string;cost:number;weeklyLimit:number}
+ | {id:string;kind:'fragment';itemId:'reforge-fragment';name:string;cost:number;weeklyLimit:number;quantity:number}
  | {id:string;kind:'gear';itemId:string;name:string;rarity:LootRarity;cost:number;weeklyLimit:number;gear:ProceduralGearRoll;attributeSelection:{count:4;options:readonly string[];bonus:number}|null};
 const tms:ArenaOffer[]=KANTO_MACHINES.flatMap<ArenaOffer>(tm=>{
  const rarity=machineRarity(tm.id);
@@ -24,6 +25,7 @@ const tms:ArenaOffer[]=KANTO_MACHINES.flatMap<ArenaOffer>(tm=>{
  return [{id:tm.id,kind:'tm',itemId:tm.id,name:tm.id.toUpperCase()+' · '+tm.moveName,rarity,cost:TM_PRICE[rarity],weeklyLimit:rarity==='epic'||rarity==='legendary'?1:3}];
 });
 const stones:ArenaOffer[]=KANTO_EVOLUTION_STONES.map(s=>({id:s.id,kind:'stone',itemId:s.id,name:s.name,cost:40,weeklyLimit:3}));
+const fragments:ArenaOffer={id:'reforge-fragments',kind:'fragment',itemId:'reforge-fragment',name:'50 Fragmentos de Reforja',cost:40,weeklyLimit:1,quantity:50};
 const gear:ArenaOffer[]=GEAR_TIERS.flatMap<ArenaOffer>(t=>(t.rarity==='legendary'?ARENA_LEGENDARY_TEMPLATES.map(m=>({...m,stats:{}})):LEGACY_ITEMS).map(model=>{
  const policy=regionalLootPolicy(t.regionId)!;
  const order=[...new Set([...Object.keys(model.stats),...STATS])].slice(0,LOOT_AFFIX_COUNT[t.rarity]);
@@ -33,7 +35,7 @@ const gear:ArenaOffer[]=GEAR_TIERS.flatMap<ArenaOffer>(t=>(t.rarity==='legendary
 }));
 export const ARENA_SHOP_VERSION=1;
 export const ARENA_GEAR_WEEKLY_LIMIT=1;
-export function arenaShopCatalog():readonly ArenaOffer[]{return [...tms,...stones,...gear].map(o=>o.kind==='gear'?{...o,gear:{...o.gear,stats:{...o.gear.stats}},attributeSelection:o.attributeSelection?{...o.attributeSelection,options:[...o.attributeSelection.options]}:null}:{...o});}
+export function arenaShopCatalog():readonly ArenaOffer[]{return [...tms,...stones,fragments,...gear].map(o=>o.kind==='gear'?{...o,gear:{...o.gear,stats:{...o.gear.stats}},attributeSelection:o.attributeSelection?{...o.attributeSelection,options:[...o.attributeSelection.options]}:null}:{...o});}
 export function arenaShopOffer(id:unknown):ArenaOffer|null{return arenaShopCatalog().find(o=>o.id===id)??null;}
 
 /** Only identities are selected by the player, never the bonus magnitude. */

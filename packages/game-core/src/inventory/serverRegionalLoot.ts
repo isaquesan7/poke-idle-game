@@ -5,6 +5,7 @@
 import {kantoMachine,inspectMachineStock} from '../catalog/kantoMachines.js';
 import type {KantoMachineId} from '../catalog/kantoMachines.js';
 import {machineRarity,regionalMachinePool} from './machineLoot.js';
+import {REFORGE_FRAGMENT_CAP,reforgeRegionalFragmentRange} from './reforgeRules.js';
 import {onlineInventoryProjection} from './serverInventory.js';
 import {inspectOnlineGear,createOnlineDropGear} from './onlineOwnership.js';
 import type {OnlineGearInstance} from './onlineOwnership.js';
@@ -20,6 +21,7 @@ export type RegionalLootItem=
  | {readonly kind:'stone';readonly itemId:KantoEvolutionStone;readonly quantity:1}
  | {readonly kind:'tm';readonly itemId:KantoMachineId;readonly quantity:1}
  | {readonly kind:'gear';readonly gear:OnlineGearInstance};
+export type RegionalStoredLootItem=RegionalLootItem|{readonly kind:'fragment';readonly itemId:'reforge-fragment';readonly quantity:number};
 export interface PendingRegionalLoot{
  readonly encounterId:string;readonly items:readonly RegionalLootItem[];
 }
@@ -76,13 +78,15 @@ function tryStore(state:any,item:RegionalLootItem):boolean|null{
 }
 export function placeCertifiedRegionalLoot(beforeRaw:string,paidRaw:string,input:{
  encounterId:string;regionId:number;speciesId:number;outcome:string;
- gear:ProceduralGearRoll|null;stone:KantoEvolutionStone|null;ballId:KantoBallId|null;tmId?:KantoMachineId|null;
+ gear:ProceduralGearRoll|null;stone:KantoEvolutionStone|null;ballId:KantoBallId|null;tmId?:KantoMachineId|null;fragments?:number;
 }){
  try{
   if(!UUID.test(input.encounterId)||!['win','loss','draw'].includes(input.outcome))return null;
   const before=JSON.parse(beforeRaw),state=JSON.parse(paidRaw);
   if(before.pendingRegionalLoot!=null||state.pendingRegionalLoot!=null||!onlineInventoryProjection(beforeRaw)||!onlineInventoryProjection(paidRaw))return null;
-  if(input.outcome!=='win'&&(input.gear||input.stone||input.ballId||input.tmId))return null;
+  const fragments=input.fragments??0,range=reforgeRegionalFragmentRange(input.regionId);
+  if(!Number.isSafeInteger(fragments)||fragments<0||fragments>0&&(!range||fragments<range.min||fragments>range.max))return null;
+  if(input.outcome!=='win'&&(input.gear||input.stone||input.ballId||input.tmId||fragments))return null;
   const items:RegionalLootItem[]=[];
   // The base payout already credited a ball. Reverse only this validated
   // increment, then re-place it using the shared capacity rule.
@@ -107,11 +111,12 @@ export function placeCertifiedRegionalLoot(beforeRaw:string,paidRaw:string,input
    const gear=createOnlineDropGear(input.encounterId,input.gear);if(!gear)return null;
    items.push({kind:'gear',gear});
   }
-  const stored:RegionalLootItem[]=[],pending:RegionalLootItem[]=[];
+  const stored:RegionalStoredLootItem[]=[],pending:RegionalLootItem[]=[];
   for(const item of items){
    const result=tryStore(state,item);if(result===null)return null;
    (result?stored:pending).push(item);
   }
+  if(fragments){const current=state.inventory.reforgeFragments??0;const credited=Math.min(fragments,REFORGE_FRAGMENT_CAP-current);if(credited>0){state.inventory.reforgeFragments=current+credited;stored.push({kind:'fragment',itemId:'reforge-fragment',quantity:credited});}}
   if(pending.length)state.pendingRegionalLoot={encounterId:input.encounterId,items:pending};
   const raw=JSON.stringify(state);
   if(!onlineInventoryProjection(raw))return null;

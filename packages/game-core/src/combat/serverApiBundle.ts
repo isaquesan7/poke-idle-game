@@ -50,7 +50,7 @@ export {onlinePokedexProjection,onlinePokedexDetail} from '../catalog/serverPoke
 export {onlineInventoryProjection,applyOnlineTrainerLoadout} from '../inventory/serverInventory.js';
 
 export {inspectOnlineInventory,createOnlineDropGear} from '../inventory/onlineOwnership.js';
-export {rollRegionalLoot} from '../inventory/regionalLoot.js';
+export {rollRegionalLoot,rollRegionalReforgeFragments} from '../inventory/regionalLoot.js';
 
 export {placeCertifiedRegionalLoot,inspectPendingRegionalLoot,resolvePendingRegionalLoot,discardOnlineGear} from '../inventory/serverRegionalLoot.js';
 

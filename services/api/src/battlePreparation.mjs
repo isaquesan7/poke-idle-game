@@ -96,7 +96,8 @@ export function buildBattleSnapshot(save,encounter,regionalPolicy,tmLoot=false){
 /** Only server code supplies the canonical regional validator. */
 export async function buildPersistedBattleSnapshot(save,encounter,tmLoot=machineHttpEnabled()){
   const core=await loadCombatAdapter();
-  const snapshot=buildBattleSnapshot(save,encounter,core.serverRegionalOpponent,tmLoot);
+  const candidate=buildBattleSnapshot(save,encounter,core.serverRegionalOpponent,tmLoot);
+  const snapshot=candidate?{...candidate,reforgeLootVersion:1}:null;
   return snapshot&&core.canonicalFrozenCombatants(snapshot)?snapshot:null;
 }
 /** All account/encounter identifiers originate from the server session/DB. */

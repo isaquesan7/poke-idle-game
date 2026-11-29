@@ -8,8 +8,8 @@ const stats:Record<string,string>={hp:'HP',attack:'Ataque',defense:'Defesa',spec
 const rarities:Record<string,string>={common:'Comum',uncommon:'Incomum',rare:'Raro',epic:'Épico',legendary:'Lendário'};
 const slots:Record<string,string>={hat:'Cabeça',jacket:'Torso',gloves:'Mãos',pants:'Pernas',shoes:'Pés',necklace:'Colar',ring1:'Anel I',ring2:'Anel II',earrings:'Brincos'};
 const reasons:Record<string,string>={busy:'Encerre a atividade atual',level:'Nível de treinador insuficiente','weekly-limit':'Limite semanal atingido','bag-full':'Mochila cheia','stack-full':'Limite de unidades atingido','insufficient-points':'Pontos insuficientes'};
-type Category='legendary'|'gear'|'tm'|'stone';
-const categories:{id:Category;name:string}[]=[{id:'legendary',name:'Lendários exclusivos'},{id:'gear',name:'Outros equipamentos'},{id:'tm',name:'TMs'},{id:'stone',name:'Pedras evolutivas'}];
+type Category='legendary'|'gear'|'tm'|'stone'|'fragment';
+const categories:{id:Category;name:string}[]=[{id:'legendary',name:'Lendários exclusivos'},{id:'gear',name:'Outros equipamentos'},{id:'tm',name:'TMs'},{id:'stone',name:'Pedras evolutivas'},{id:'fragment',name:'Fragmentos de Reforja'}];
 function Art({offer}:{offer:ArenaOffer}){
  return offer.kind==='gear'?<GearArt id={offer.itemId} rarity={offer.rarity} fallback="fa-shield-halved"/>:<i className={'fa-solid '+(offer.kind==='tm'?'fa-compact-disc':'fa-gem')} aria-hidden="true"/>;
 }
@@ -24,6 +24,7 @@ export function ArenaShop({view,revision,busy,onAction,onBack,onRefresh}:{view:A
   <section className={styles.hero}><div><div className={styles.kicker}>RECOMPENSAS · ARENA SEMANAL</div><h2>Loja da Arena</h2><p>Acumule seus Pontos de Arena ao longo das semanas. Escolha o item que deseja conquistar.</p><strong>Saldo: {view.balance} PA</strong><p>Equipamentos disponíveis nesta semana: {view.gearRemaining}/1</p></div><button type="button" className={styles.secondary} onClick={onBack}>Voltar à Arena</button></section>
   <section className={styles.panel}>
    <div className={css.tabs} aria-label="Categorias da loja">{categories.map(c=><button type="button" key={c.id} aria-pressed={category===c.id} className={category===c.id?styles.primary:styles.secondary} onClick={()=>{setCategory(c.id);setNotice('')}}>{c.name}</button>)}</div>
+   {category==='fragment'&&<p><i className="fa-solid fa-gem" aria-hidden="true"/> Pacote semanal de 50 fragmentos por 40 PA. Não ocupa espaço na mochila.</p>}
    {category==='legendary'&&<p>Equipamentos exclusivos de atributos selecionáveis. Escolha quatro atributos distintos, +15 em cada um. Sem sorteio.</p>}
    {view.busy&&<p role="status">Encerre a tentativa ou atividade atual antes de comprar.</p>}
    {notice&&<p role="status">{notice}</p>}
