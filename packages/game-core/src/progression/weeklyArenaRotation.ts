@@ -3,6 +3,9 @@
  * This is a balance proposal, not a battle writer. No environmental modifiers.
  */
 import {arenaWeek,ARENA_FLOORS,ARENA_WEEK_MS} from './weeklyArena.js';
+import type {ArenaMode} from './weeklyArena.js';
+import {kantoPokemonFormProfile} from '../catalog/kantoMegaForms.js';
+import type {KantoMegaFormId} from '../catalog/kantoMegaForms.js';
 import {KANTO_POKEDEX} from '../catalog/kantoSpecies.js';
 import type {KantoCatalogSpecies} from '../catalog/kantoSpecies.js';
 import {kantoCaptureStartingLevel} from '../catalog/kantoEvolution.js';
@@ -25,7 +28,8 @@ function mix(n:number){
  n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return (n^(n>>>16))>>>0;
 }
 const pick=<T>(values:readonly T[],seed:number)=>values[mix(seed)%values.length];
-export function arenaOpponentLevel(floor:number){
+export function arenaOpponentLevel(floor:number,mode:ArenaMode='normal'){
+ if(mode==='hard')return Number.isSafeInteger(floor)&&floor>=1&&floor<=10?100:null;
  if(!Number.isSafeInteger(floor)||floor<1||floor>ARENA_FLOORS)return null;
  const [min,max]=ranges[Math.floor((floor-1)/10)]!;
  return min+Math.floor(((floor-1)%10)*(max-min)/9);
@@ -85,11 +89,12 @@ function loadout(speciesId:number,level:number,floor:number,seed:number){
  const ranks=Object.fromEntries(Object.entries(maxRanks).map(([name,rank])=>[name,Math.floor(rank*scale)]));
  return {moves,tmIds:chosen.filter(x=>moves.some(m=>m.name===x.move.name)).map(x=>x.id),ranks};
 }
-export function weeklyArenaRotation(weekStartMs:number){
+export function weeklyArenaRotation(weekStartMs:number,mode:ArenaMode='normal'){
+ if(mode==='hard')return hardRotation(weekStartMs);
  if(arenaWeek(weekStartMs)?.startMs!==weekStartMs)return null;
  const week=Math.floor(weekStartMs/ARENA_WEEK_MS);
  const seedFor=(floor:number)=>mix(week^Math.imul(floor,0x9e3779b9)^ARENA_ROTATION_VERSION);
- const schedule=[];
+ const schedule:ArenaOpponent[]=[];
  // Choose the week's species within each band, then order by their base
  // strength. Validate the kit at every possible assigned level in that band,
  // avoiding a random weak basic species late in the rotation.
@@ -119,4 +124,27 @@ export function weeklyArenaRotation(weekStartMs:number){
   schedule.push({floor,level,guardian:floor%10===0,speciesId:id,name:p.name,types:p.types,...kit});
  }
  return {version:ARENA_ROTATION_VERSION,weekStartMs,opponents:schedule};
+}
+
+export interface ArenaOpponent {floor:number;level:number;guardian:boolean;speciesId:number;name:string;types:readonly string[];moves:KantoMove[];tmIds:KantoMachineId[];ranks:Record<string,number>;megaForm?:KantoMegaFormId;hard?:boolean;effectTmId?:KantoMachineId}
+function hardRotation(weekStartMs:number){
+ if(arenaWeek(weekStartMs)?.startMs!==weekStartMs)return null;
+ const week=Math.floor(weekStartMs/ARENA_WEEK_MS);
+ const birds=[144,145,146].sort((x,y)=>mix(week^x)-mix(week^y)||x-y);
+ const roster:readonly (readonly [number,KantoMegaFormId?])[]=[[149],[birds[0]!],[birds[1]!],[birds[2]!],[3,'venusaur-mega'],[9,'blastoise-mega'],[6,'charizard-mega-x'],[6,'charizard-mega-y'],[151],[150]];
+ const opponents:ArenaOpponent[]=[];
+ for(const [index,[id,megaForm]] of roster.entries()){
+  const floor=index+1,profile=kantoPokemonFormProfile(id,megaForm);if(!profile)return null;
+  const kit=loadout(id,100,40,mix(week^Math.imul(floor,0x9e3779b9)));if(!kit)return null;
+  // Prefer existing defensive/offensive support effects, not newly invented terrain.
+  const supportNames=['calm-mind','bulk-up','reflect','light-screen','toxic','protect','double-team'];
+  const support=compatibleSpeciesMachines(id).flatMap(tm=>{const move=executableMachineMove(tm.moveName);return move&&supportNames.includes(move.name)?[{id:tm.id,move}]:[]});
+  const effect=support.find(x=>kit.moves.some(m=>m.name===x.move.name))??support[0];
+  if(!effect)return null;
+  const moves=[effect.move,...kit.moves.filter(m=>m.name!==effect.move.name)].slice(0,4);
+  if(!moves.some(offensive)){const attack=kit.moves.find(offensive);if(!attack)return null;moves[moves.length-1]=attack;}
+  const tmIds=[...new Set([effect.id,...kit.tmIds.filter(id=>moves.some(m=>compatibleSpeciesMachines(profile.speciesId).some(t=>t.id===id&&t.moveName===m.name)))])];
+  opponents.push({floor,level:100,guardian:floor===10,speciesId:id,name:profile.name,types:profile.types,...(megaForm?{megaForm}:{}),hard:true,effectTmId:effect.id,moves,tmIds,ranks:gymOpponentRanks(id,100,moves)});
+ }
+ return {version:ARENA_ROTATION_VERSION,weekStartMs,opponents};
 }

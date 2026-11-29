@@ -3,9 +3,9 @@
  * lock the authoritative save, run and database clock, and certify this result.
  */
 import {quoteArenaFloor} from '../progression/weeklyArena.js';
-import type {ArenaWeeklyProgress} from '../progression/weeklyArena.js';
+import type {ArenaWeeklyProgress,ArenaMode} from '../progression/weeklyArena.js';
 import {weeklyArenaRotation,arenaTrainingFraction} from '../progression/weeklyArenaRotation.js';
-import {kantoSpecies} from '../catalog/kantoSpecies.js';
+import {kantoPokemonFormProfile} from '../catalog/kantoMegaForms.js';
 import {canonicalOnlineGymTrainerBonuses,canonicalOnlineOwnedCombatant} from './serverGymPreparation.js';
 import {gymPokemonTraining} from '../gyms/gymTactics.js';
 import {pokemonFinalStats} from '../stats/pokemon.js';
@@ -24,13 +24,15 @@ type Opponent=NonNullable<ReturnType<typeof weeklyArenaRotation>>['opponents'][n
  * No NPC equipment/title bonuses in this initial proposal.
  */
 function opponentCombatant(p:Opponent):Combatant|null{
- const species=kantoSpecies(p.speciesId);
+ const species=kantoPokemonFormProfile(p.speciesId,p.megaForm);
  if(!species||!p.moves[0])return null;
  const training=gymPokemonTraining(p.speciesId,p.level,p.moves);
- const fraction=arenaTrainingFraction(p.floor);
+ const fraction=p.hard?1:arenaTrainingFraction(p.floor);
  for(const stat of STATS)training[stat]=Math.floor(training[stat]*fraction);
- return {speciesId:p.speciesId,name:species.name,level:p.level,types:species.types,
-  stats:pokemonFinalStats(species.base,p.level,training,zeroStats(),100),
+ const stats=pokemonFinalStats(species.base,p.level,training,zeroStats(),100);
+ if(p.hard){for(const stat of STATS){const pct=stat==='hp'?8+p.floor*2:stat==='attack'||stat==='specialAttack'?4+p.floor:3+Math.floor(p.floor/2);stats[stat]=Math.floor(stats[stat]*(100+pct)/100);}}
+ return {speciesId:p.speciesId,name:species.name,level:p.level,types:species.types,...(p.megaForm?{megaForm:p.megaForm}:{}),
+  stats,
   affinity:100,moves:p.moves,move:p.moves[0],ranks:p.ranks,rank:p.ranks[p.moves[0].name]??0};
 }
 const inactiveReserves=(party:GymSideState):GymSideState=>({...party,fighters:[
@@ -39,8 +41,8 @@ const inactiveReserves=(party:GymSideState):GymSideState=>({...party,fighters:[
  * Only one of the frozen three UIDs may enter; the other two cannot switch in.
  */
 export function prepareArenaFloorBattle(raw:string,nowMs:number,prior:ArenaWeeklyProgress|null,
- weekStartMs:number,runId:string,floor:number,uid:number){
- const q=quoteArenaFloor(nowMs,prior,weekStartMs,runId,floor,uid);
+ weekStartMs:number,runId:string,floor:number,uid:number,mode:ArenaMode='normal'){
+ const q=quoteArenaFloor(nowMs,prior,weekStartMs,runId,floor,uid,mode);
  if(q.status!=='ok')return q;
  let source:unknown;try{source=JSON.parse(raw);}catch{return {status:'invalid-save'} as const;}
  if(!record(source)||!Array.isArray(source.team)||!Array.isArray(source.roster)||
@@ -52,7 +54,7 @@ export function prepareArenaFloorBattle(raw:string,nowMs:number,prior:ArenaWeekl
  const bonuses=canonicalOnlineGymTrainerBonuses(source);
  const owned=source.roster.find(p=>p.uid===uid);
  const player=bonuses?canonicalOnlineOwnedCombatant(source,owned,bonuses):null;
- const rotation=weeklyArenaRotation(weekStartMs),opponent=rotation?.opponents[floor-1];
+ const rotation=weeklyArenaRotation(weekStartMs,mode),opponent=rotation?.opponents[floor-1];
  const boss=opponent?opponentCombatant(opponent):null;
  if(!rotation||!opponent||!player||!boss)return {status:'invalid-combatants'} as const;
  // Reuse the exact engine's three-slot representation, with two KO slots.

@@ -19,10 +19,11 @@ const fighter=f=>({uid:f.uid,speciesId:f.combatant.speciesId,
 function validCommand(command){
  if(!object(command))return false;
  if(command.type==='purchase')return ['offerId,type','attributes,offerId,type'].includes(keys(command))&&typeof command.offerId==='string'&&command.offerId.length<=96&&(!Object.hasOwn(command,'attributes')||(Array.isArray(command.attributes)&&command.attributes.length===4&&new Set(command.attributes).size===4&&command.attributes.every(a=>['hp','attack','defense','specialAttack','specialDefense','speed'].includes(a))));
- if(command.type==='start')return keys(command)==='type';
- if(command.type==='abandon')return keys(command)==='runId,type'&&id(command.runId);
- return command.type==='challenge'&&keys(command)==='floor,runId,type,uid,weekStartMs'&&id(command.runId)&&
-  natural(command.weekStartMs)&&natural(command.floor)&&command.floor>=1&&command.floor<=40&&
+ if(command.mode!==undefined&&!['normal','hard'].includes(command.mode))return false;
+ if(command.type==='start')return ['type','mode,type'].includes(keys(command));
+ if(command.type==='abandon')return ['runId,type','mode,runId,type'].includes(keys(command))&&id(command.runId);
+ return command.type==='challenge'&&['floor,runId,type,uid,weekStartMs','floor,mode,runId,type,uid,weekStartMs'].includes(keys(command))&&id(command.runId)&&
+  natural(command.weekStartMs)&&natural(command.floor)&&command.floor>=1&&command.floor<=(command.mode==='hard'?10:40)&&
   natural(command.uid)&&command.uid>0;
 }
 export async function writeArenaAction(pool,params){
@@ -62,21 +63,22 @@ export async function writeArenaAction(pool,params){
    OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
   if(busy.rows[0].busy&&command.type!=='abandon')return await rollback(c,{status:'busy'});
   const core=await loadCombatAdapter();
-  const view=core.onlineArenaProgress(save.journal.raw,nowMs);
+  const mode=command.mode??'normal';
+  const view=core.onlineArenaProgress(save.journal.raw,nowMs,mode);
   if(!view)return await rollback(c,{status:'invalid-save'});
   let transition,duel=null;
   if(command.type==='start'){
-   transition=core.startOnlineArenaRun(save.journal.raw,nowMs,randomUUID());
+   transition=core.startOnlineArenaRun(save.journal.raw,nowMs,randomUUID(),mode);
   }else if(command.type==='purchase'){
    transition=core.applyOnlineArenaPurchase(save.journal.raw,nowMs,command.offerId,randomUUID(),command.attributes);
   }else if(command.type==='abandon'){
-   transition=core.abandonOnlineArenaRun(save.journal.raw,nowMs,command.runId);
+   transition=core.abandonOnlineArenaRun(save.journal.raw,nowMs,command.runId,mode);
   }else{
    if(view.busy)return await rollback(c,{status:'busy'});
    if(!view.teamEligible)return await rollback(c,{status:'invalid-team'});
-   const prior=source.weeklyArena?.progress??null;
+   const prior=(mode==='hard'?source.weeklyArena?.hardProgress:source.weeklyArena?.progress)??null;
    const prepared=core.prepareArenaFloorBattle(save.journal.raw,nowMs,prior,command.weekStartMs,
-    command.runId,command.floor,command.uid);
+    command.runId,command.floor,command.uid,mode);
    if(prepared.status!=='ok')return await rollback(c,{status:prepared.status});
    // Reserve unique action before drawing the server-owned entropy.
    await c.query('INSERT INTO game_action_receipts(account_id,action_id,kind,save_revision) VALUES($1,$2,$3,$4)',
@@ -86,8 +88,8 @@ export async function writeArenaAction(pool,params){
    const fight=core.resolvePreparedArenaDuel(prepared.battle,()=>rng.integer(2**32));
    if(fight.status!=='ok')return await rollback(c,{status:fight.status});
    transition=core.applyCertifiedOnlineArenaResult(save.journal.raw,nowMs,command.weekStartMs,
-    command.runId,command.floor,command.uid,fight.outcome);
-   duel={id:encounterId,weekStartMs:command.weekStartMs,runId:command.runId,floor:command.floor,
+    command.runId,command.floor,command.uid,fight.outcome,mode);
+   duel={id:encounterId,mode,weekStartMs:command.weekStartMs,runId:command.runId,floor:command.floor,
     uid:command.uid,rotationVersion:prepared.rotationVersion,outcome:fight.outcome,turns:fight.turns,
     player:fighter(fight.final.player.fighters[0]),opponent:fighter(fight.final.leader.fighters[0]),
     log:fight.log,frames:fight.frames};
@@ -100,7 +102,7 @@ export async function writeArenaAction(pool,params){
   const result={...details,...(duel?{duel}:{})};
   const updated=JSON.parse(raw);
   updated.lastArenaAction={actionId,command,revision:nextRevision,result};
-  if(duel)updated.lastArenaDuel=duel;
+  if(duel){if(mode==='hard')updated.lastHardArenaDuel=duel;else updated.lastArenaDuel=duel;}
   const next={...save,revision:nextRevision,journal:{...save.journal,revision:nextRevision,raw:JSON.stringify(updated)}};
   await c.query('UPDATE game_saves SET revision=$3,state=$2::jsonb,updated_at=now() WHERE account_id=$1',
    [accountId,JSON.stringify(next),nextRevision]);

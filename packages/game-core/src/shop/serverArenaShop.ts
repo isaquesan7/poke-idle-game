@@ -29,7 +29,7 @@ function checked(raw:string,nowMs:number){
   if(saved.weekStartMs===arena.startMs)counts={...saved.counts} as Record<string,number>;
  }
  const gearBought=Object.entries(counts).reduce((n,[id,count])=>n+(arenaShopOffer(id)?.kind==='gear'?count:0),0);
- const busy=arena.busy||!!arena.run;
+ const busy=arena.busy||!!arena.activeMode;
  const offers=arenaShopCatalog().map(o=>{
   const tm=o.kind==='tm'?kantoMachine(o.itemId):null;
   const owned=o.kind==='tm'?(tm?stock[tm.id]??0:0):o.kind==='stone'?(state.evolutionStones[o.itemId]??0):o.kind==='fragment'?inventory.reforge.fragments:inventory.equipment.filter(g=>g.templateId===o.itemId&&g.rarity===o.rarity).length;

@@ -3,3 +3,5 @@
 .panel{display:grid;gap:var(--space-4)}.panel h2,.panel h3{margin:0}.panel .progress,.panel .team,.panel .actions{margin:0}.panel .actions,.replayActions{display:flex;flex-wrap:wrap;gap:var(--space-3)}.replayActions{padding-top:var(--space-3)}.panel>button{justify-self:start}.result{display:grid;gap:var(--space-3)}@media(max-width:600px){.panel>button,.replayActions>button{width:100%}}
 
 .member[data-defeated=true]{opacity:.65;border-color:#ef4444;cursor:not-allowed}.member[data-defeated=true] img{filter:grayscale(1)}.ko{color:#f87171;font-size:.75rem}
+
+.modeTabs{display:flex;gap:12px;flex-wrap:wrap}.modeTabs button{flex:1}.hardNotice{padding:12px;border:1px solid #f87171;border-radius:8px;color:var(--color-text);background:#ef444418}
