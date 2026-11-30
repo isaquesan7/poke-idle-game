@@ -4,7 +4,7 @@ import {
   cachedSpecies, projectLegacyTrainer, STAT_LABELS
 } from './legacyProjection';
 import {
-  LEGACY_ITEMS, LEGACY_BADGES, LEGACY_TITLES, effectiveLegacyTitle, xpThreshold
+  LEGACY_ITEMS, LEGACY_BADGES, LEGACY_TITLES, effectiveLegacyTitle, legacyTitleProgress, xpThreshold
 } from '@kanto/game-core';
 import fixture from '../../../../../tests/fixtures/legacy-save-v01.json';
 
@@ -20,10 +20,10 @@ function ready(value: unknown, cache: string | null = null, nowMs = 0) {
 }
 
 describe('paridade da v0.1 e game-core (fixture de save realista)', () => {
-  it('mantém catálogo exato: 14 itens, 8 insígnias, 4 títulos', () => {
+  it('mantém 14 itens, 8 insígnias e expande títulos para 13', () => {
     expect(LEGACY_ITEMS).toHaveLength(14);
     expect(LEGACY_BADGES.map(b => b.wins)).toEqual([1,3,5,8,11,15,19,24]);
-    expect(LEGACY_TITLES.map(t => t.id)).toEqual(['aprendiz','veterano','explorador','mestre']);
+    expect(LEGACY_TITLES.map(t => t.id)).toEqual(['aprendiz','veterano','explorador','mestre','lutador-kanto','combatente-elite','mestre-batalhas','desbravador','cartografo','enciclopedia-kanto','desafiante-ginasios','especialista-ginasios','elite-kanto']);
   });
 
   it('reproduz os totais do treinador da v0.1 e distribui o bônus aditivo ao Bulbasaur', () => {
@@ -118,4 +118,13 @@ describe('paridade da v0.1 e game-core (fixture de save realista)', () => {
     expect(project(invalid).status).toBe('unavailable');
     expect(JSON.stringify(invalid)).toBe(original);
   });
+});
+
+it('novos títulos usam contadores permanentes e preservam o título ativo só quando desbloqueado',()=>{
+ expect(legacyTitleProgress('mestre-batalhas',999,151,8)).toMatchObject({unlocked:false,current:999,target:1000});
+ expect(effectiveLegacyTitle('mestre-batalhas',999,151,8).id).toBe('aprendiz');
+ expect(effectiveLegacyTitle('mestre-batalhas',1000,0,0).stats).toEqual({attack:10,hp:6});
+ expect(legacyTitleProgress('enciclopedia-kanto',0,151,0).unlocked).toBe(true);
+ expect(legacyTitleProgress('elite-kanto',0,0,5).unlocked).toBe(false);
+ expect(effectiveLegacyTitle('elite-kanto',0,0,6).id).toBe('elite-kanto');
 });

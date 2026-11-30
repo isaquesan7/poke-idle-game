@@ -63,9 +63,10 @@ export async function paySealedBattleRewards(pool,{
     const core=await loadCombatAdapter();
     if(typeof core.applyFrozenBattleRewardQuote!=='function')
       throw new Error('Canonical reward payout missing from server bundle');
+    const clock=await client.query('SELECT floor(extract(epoch from now())*1000)::bigint AS ms');
     const candidate=core.applyFrozenBattleRewardQuote(
       save.journal.raw,encounter.battle_snapshot,encounter.battle_preview,
-      encounter.battle_reward_quote);
+      encounter.battle_reward_quote,Number(clock.rows[0].ms));
     if(!candidate||typeof candidate.raw!=='string'||!candidate.paid)
       return await rollback(client,{status:'invalid-state'});
     const nextRevision=revision+1;

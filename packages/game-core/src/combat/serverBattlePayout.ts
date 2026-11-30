@@ -13,7 +13,7 @@ const natural=(n:unknown):n is number=>
 const stats=['hp','attack','defense','specialAttack','specialDefense','speed'];
 const count=(x:Record<string,unknown>,name:string)=>natural(x[name])?x[name] as number:null;
 
-export function applyFrozenBattleRewardQuote(raw:string,snapshot:unknown,preview:unknown,quote:unknown):
+export function applyFrozenBattleRewardQuote(raw:string,snapshot:unknown,preview:unknown,quote:unknown,serverNowMs?:number):
   {readonly raw:string;readonly paid:unknown}|null{
   if(typeof raw!=='string'||!quote||typeof quote!=='object'||Array.isArray(quote)
     ||!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))return null;
@@ -132,6 +132,7 @@ export function applyFrozenBattleRewardQuote(raw:string,snapshot:unknown,preview
   const p=grantXp('pokemon',{level:pokemon.level as number,xp:pokemon.xp as number},pokemonXp);
   trainer.level=t.level;trainer.xp=t.xp;
   pokemon.level=p.level;pokemon.xp=p.xp;pokemon.affinity=affinityNext;
+  if(serverNowMs!==undefined){if(!natural(serverNowMs))return null;pokemon.affinityLastUsedAt=serverNowMs;pokemon.affinityIdleDaysApplied=0;}
   const increment=input.battleRecordIncrement;
   if(increment!==null){
     const name=increment==='win'?'wins':increment==='draw'?'draws':

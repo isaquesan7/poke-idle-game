@@ -2,7 +2,7 @@
  * Sem alterar a regra de desbloqueio nem persistir a escolha localmente.
  */
 import {useEffect,useRef,useState} from 'react';
-import {LEGACY_TITLES,legacyTitleIsUnlocked} from '@kanto/game-core';
+import {LEGACY_TITLES,legacyTitleProgress} from '@kanto/game-core';
 import type {StatValues} from '@kanto/game-core';
 import {STATS} from '@kanto/game-core';
 import {STAT_LABELS} from '../features/trainer/legacyProjection';
@@ -23,6 +23,7 @@ export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSel
   const [open,setOpen]=useState(false);
   const root=useRef<HTMLDivElement>(null);
   const current=LEGACY_TITLES.find(x=>x.id===selectedId)??LEGACY_TITLES[0]!;
+  const unlockedCount=LEGACY_TITLES.filter(t=>legacyTitleProgress(t.id,wins,seenCount,badgeCount).unlocked).length;
   useEffect(()=>{
     if(!open)return;
     function outside(event:PointerEvent){
@@ -38,7 +39,7 @@ export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSel
         root.current?.querySelector<HTMLButtonElement>('[aria-expanded]')?.focus();
       }
     }}>
-    <span className={styles.label}>Escolha seu título</span>
+    <span className={styles.label}>Escolha seu título <small className={styles.titleCount}>{unlockedCount}/{LEGACY_TITLES.length} desbloqueados</small></span>
     <button type="button" className={styles.trigger} disabled={disabled}
       aria-label="Título ativo do treinador" aria-expanded={open}
       aria-controls="trainer-title-options" onClick={()=>setOpen(value=>!value)}>
@@ -48,9 +49,7 @@ export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSel
     {open&&<div className={styles.options} id="trainer-title-options"
       role="group" aria-label="Escolher título do treinador">
       {LEGACY_TITLES.map(title=>{
-        const unlocked=legacyTitleIsUnlocked(title.id,wins,seenCount,badgeCount);
-        const requirement=title.id==='veterano'?'4 vitórias':title.id==='explorador'?'10 espécies vistas':
-          title.id==='mestre'?'8 insígnias':'Inicial';
+        const {unlocked,requirement,current:progress,target}=legacyTitleProgress(title.id,wins,seenCount,badgeCount);
         return <button type="button" key={title.id}
           className={title.id===current.id?styles.optionActive:styles.option}
           aria-label={title.name+', bônus '+bonus(title.stats)+(unlocked?'':', bloqueado: '+requirement)}
@@ -65,6 +64,7 @@ export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSel
           <span className={styles.optionName}><i className={'fa-solid '+(unlocked?'fa-award':'fa-lock')} aria-hidden="true"/>
             {title.name}</span>
           <small>{unlocked?(title.id===current.id?'Em uso':'Disponível'):'Bloqueado · '+requirement}</small>
+          {!unlocked&&<span className={styles.titleProgress}><span className={styles.titleProgressTrack} aria-hidden="true"><span style={{width:(100*progress/target)+'%'}}/></span><small>{progress}/{target}</small></span>}
           <span className={styles.tooltip} aria-hidden="true">Bônus: {bonus(title.stats)}</span>
         </button>;
       })}

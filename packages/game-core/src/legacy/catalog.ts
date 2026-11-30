@@ -59,15 +59,36 @@ export const LEGACY_TITLES: readonly LegacyTitle[] = [
   { id: 'aprendiz', name: 'Aprendiz de Kanto', stats: { hp: 1 } },
   { id: 'veterano', name: 'Veterano da Arena', stats: { attack: 2 } },
   { id: 'explorador', name: 'Explorador de Kanto', stats: { speed: 2 } },
-  { id: 'mestre', name: 'Mestre de Ginásios', stats: KANTO_GYM_MASTER_TITLE_STATS }
+  { id: 'mestre', name: 'Mestre de Ginásios', stats: KANTO_GYM_MASTER_TITLE_STATS },
+  { id: 'lutador-kanto', name: 'Lutador de Kanto', stats: { attack: 4 } },
+  { id: 'combatente-elite', name: 'Combatente de Elite', stats: { attack: 6, hp: 3 } },
+  { id: 'mestre-batalhas', name: 'Mestre das Batalhas', stats: { attack: 10, hp: 6 } },
+  { id: 'desbravador', name: 'Desbravador de Kanto', stats: { speed: 4 } },
+  { id: 'cartografo', name: 'Cartógrafo Pokémon', stats: { speed: 6, specialDefense: 3 } },
+  { id: 'enciclopedia-kanto', name: 'Enciclopédia de Kanto', stats: { speed: 10, specialDefense: 6 } },
+  { id: 'desafiante-ginasios', name: 'Desafiante de Ginásios', stats: { defense: 4, hp: 4 } },
+  { id: 'especialista-ginasios', name: 'Especialista de Ginásios', stats: { defense: 6, specialDefense: 6 } },
+  { id: 'elite-kanto', name: 'Elite de Kanto', stats: { defense: 9, specialDefense: 9 } }
 ];
 
-/** Regras originais de desbloqueio; compartilhadas entre projeção e writer. */
+/** Permanent milestones of existing server-owned counters, no new achievement state. */
+const TITLE_REQUIREMENTS:Readonly<Record<string,{metric:'wins'|'seen'|'badges';target:number}>>={
+ veterano:{metric:'wins',target:4},explorador:{metric:'seen',target:10},mestre:{metric:'badges',target:8},
+ 'lutador-kanto':{metric:'wins',target:50},'combatente-elite':{metric:'wins',target:250},'mestre-batalhas':{metric:'wins',target:1000},
+ desbravador:{metric:'seen',target:30},cartografo:{metric:'seen',target:75},'enciclopedia-kanto':{metric:'seen',target:151},
+ 'desafiante-ginasios':{metric:'badges',target:2},'especialista-ginasios':{metric:'badges',target:4},'elite-kanto':{metric:'badges',target:6}
+};
+export function legacyTitleProgress(id:string,wins:number,seenCount:number,badgeCount:number){
+ if(id==='aprendiz')return {unlocked:true,requirement:'Inicial',current:1,target:1};
+ const rule=Object.hasOwn(TITLE_REQUIREMENTS,id)?TITLE_REQUIREMENTS[id]:undefined;
+ if(!rule)return {unlocked:false,requirement:'Indisponível',current:0,target:1};
+ const n=rule.metric==='wins'?wins:rule.metric==='seen'?seenCount:badgeCount;
+ const current=Math.min(rule.target,Math.max(0,Number.isSafeInteger(n)?n:0));
+ const unit=rule.metric==='wins'?'vitórias':rule.metric==='seen'?'espécies vistas':'insígnias';
+ return {unlocked:id==='mestre'?n===8:current===rule.target,requirement:rule.target+' '+unit,current,target:rule.target};
+}
 export function legacyTitleIsUnlocked(id:string,wins:number,seenCount:number,badgeCount:number):boolean {
-  return id==='aprendiz'
-    || id==='veterano' && wins>=4
-    || id==='explorador' && seenCount>=10
-    || id==='mestre' && badgeCount===8;
+ return legacyTitleProgress(id,wins,seenCount,badgeCount).unlocked;
 }
 
 /** Repete o guard de título que a v0.1 aplica ao renderizar (sem escrever save). */

@@ -464,6 +464,12 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const active = data?.roster.find(p => p.uid === data.team[0]) ?? data?.roster[0];
   // Treinar uma captura NÃO altera o líder da Arena. Cada instância mantém seu UID.
   const focused = data?.roster.find(p => p.uid === selectedUid) ?? active;
+  const affinityRemaining=focused&&expeditionNow!==null&&typeof focused.affinityLastUsedAt==='number'&&Number.isSafeInteger(focused.affinityLastUsedAt)?timeUntilAffinityLoss(focused.affinityLastUsedAt,expeditionNow,typeof focused.affinityIdleDaysApplied==='number'?focused.affinityIdleDaysApplied:0):null;
+  useEffect(()=>{
+    if(!online||tab!=='pokemon'||busy||!focused||focused.affinity<=0||affinityRemaining!==0)return;
+    const timer=window.setInterval(()=>{if(onlineLock.current)return;onlineLock.current=true;void refreshOnline().finally(()=>{onlineLock.current=false;});},5000);
+    return()=>window.clearInterval(timer);
+  },[online,tab,busy,focused?.uid,focused?.affinity,affinityRemaining===0]);
   const pokemonManual = manualValues(focused?.manual);
   const pokemonBudget = focused ? legacyPokemonManualBudget(focused.level) : 0;
   // XP exibido é o saldo dentro do nível atual, não o total histórico.
@@ -953,19 +959,16 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                           <span style={{width:focused.affinity+'%'}}/>
                         </div>
                         <small>Transferência de atributos: {(affinityRate(focused.affinity)*100).toFixed(1)}%</small>
-                        <small>Vitórias aumentam a afinidade; derrotas reduzem 3 pontos e empates reduzem 1. Após 48h sem batalhar, diminui 1 ponto por dia até zero.</small>
+                        <small>Vitórias aumentam a afinidade; derrotas reduzem 3 pontos e empates reduzem 1. Após 24h sem batalhar, diminui 5 pontos por dia até zero.</small>
                         <small data-testid="pokemon-affinity-next-loss">
                           <i className="fa-regular fa-clock" aria-hidden="true"/>{' '}
                           {focused.affinity<=0
                             ?'Afinidade mínima alcançada. Vença batalhas para recuperar o vínculo.'
-                            :typeof focused.affinityLastUsedAt==='number'
-                              &&Number.isSafeInteger(focused.affinityLastUsedAt)
-                              ?'Próxima redução por inatividade em '
-                                +formatExpeditionDuration(timeUntilAffinityLoss(
-                                  focused.affinityLastUsedAt,now,
-                                  typeof focused.affinityIdleDaysApplied==='number'
-                                    ?focused.affinityIdleDaysApplied:0))
-                              :'Tempo de inatividade será contado a partir da primeira sincronização.'}
+                            :affinityRemaining===null
+                              ?'Aguardando sincronização do horário de afinidade.'
+                              :affinityRemaining===0&&online
+                                ?'Redução por inatividade aguardando sincronização do servidor.'
+                                :'Próxima redução por inatividade em '+formatExpeditionDuration(affinityRemaining)}
                         </small>
                       </div>
                       <p className={styles.pokemonRole}>{data.team[0]===focused.uid?'Lidera as batalhas regionais.'

@@ -43,6 +43,7 @@ import {movesHttpEnabled,readMoves} from './movesHttp.mjs';
 import {upgradePokemonMove} from './pokemonMoveRankWriter.mjs';
 import {equipPokemonMoves} from './pokemonMoveEquipment.mjs';
 import {createFirstAdventure} from './initialAdventure.mjs';
+import {readSaveWithAffinity} from './affinitySync.mjs';
 import {applyTrainerInvestment} from './trainerInvestment.mjs';
 import {exportAccountData} from './accountPrivacy.mjs';
 import {setCollectionTeam} from './collectionTeam.mjs';
@@ -786,11 +787,9 @@ const server=createServer(async(req,res)=>{
     if(pathname==='/api/v1/save'&&req.method==='GET'){
       const account=await accountForSession(req);
       if(!account)return json(res,401,{error:'Não autenticado'});
-      const result=await pool.query(
-        'SELECT schema_version,revision,state FROM game_saves WHERE account_id=$1',
-        [account.id]);
-      if(!result.rowCount)return json(res,404,{error:'Nova conta ainda sem aventura criada'});
-      return json(res,200,result.rows[0]);
+      const result=await readSaveWithAffinity(pool,account.id);
+      if(!result)return json(res,404,{error:'Nova conta ainda sem aventura criada'});
+      return json(res,200,result);
     }
     if(pathname.startsWith('/api/v1/'))return json(res,404,{error:'Rota não disponível'});
     return json(res,404,{error:'Não encontrado'});

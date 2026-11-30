@@ -19,7 +19,7 @@ import {
   D064_DRAFT_STARTER_BALLS,KANTO_REGION_WINS_CAP,
   battleTrainerXp,beginnerBattleXp,kantoCaptureStartingLevel,
   battleProgressFactor,scaledRegionalReward,emptyExpeditionBallProgress,
-  affinityIdlePenaltyDays
+  affinityIdlePenaltyDays,AFFINITY_IDLE_LOSS_PER_DAY
 } from '@kanto/game-core';
 import {runGymSessionCommand} from './gymSession';
 import type {GymSessionCommand} from './gymSession';
@@ -430,7 +430,7 @@ function settleAffinityIdle(game:Record<string,unknown>,nowMs:number):boolean{
     const elapsed=affinityIdlePenaltyDays(value.affinityLastUsedAt as number,nowMs);
     const missing=Math.max(0,elapsed-applied);
     if(missing>0){
-      value.affinity=Math.max(0,(value.affinity as number)-missing);
+      value.affinity=Math.max(0,(value.affinity as number)-missing*AFFINITY_IDLE_LOSS_PER_DAY);
       value.affinityIdleDaysApplied=elapsed;
       changed=true;
     }

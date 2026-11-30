@@ -72,3 +72,5 @@ export {prepareArenaFloorBattle,resolvePreparedArenaDuel} from './serverArenaBat
 export {onlineArenaShopProjection,applyOnlineArenaPurchase} from '../shop/serverArenaShop.js';
 
 export {onlineReforgeProjection,applyOnlineReforge} from '../inventory/serverInventory.js';
+
+export {reconcileOnlineAffinity,AFFINITY_IDLE_DAY_MS,AFFINITY_IDLE_GRACE_DAYS} from '../affinity/affinityDynamics.js';
