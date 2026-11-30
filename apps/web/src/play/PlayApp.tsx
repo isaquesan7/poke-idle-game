@@ -1,3 +1,4 @@
+import {ItemArt} from './ItemArt';
 import {RegionDialog} from '../regions/RegionDialog';
 import {PokeballSymbol,PokeballArt} from './PokeballArt';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -173,7 +174,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const [busy, setBusy] = useState(false);
   const [reforgeProgress,setReforgeProgress]=useState<number|null>(null);
   const [selectedUid, setSelectedUid] = useState<number | null>(null);
-  const [evolutionConfirm,setEvolutionConfirm]=useState<{uid:number;from:number;to:number;requirement:string;stone:boolean;revision:number}|null>(null);
+  const [evolutionConfirm,setEvolutionConfirm]=useState<{uid:number;from:number;to:number;requirement:string;stone:boolean;stoneId?:string|undefined;revision:number}|null>(null);
   const [evolutionScene,setEvolutionScene]=useState<{uid:number;from:number;to:number;confirmed:boolean}|null>(null);
   /** Apenas navegação local: não grava no save nem altera o Pokémon ativo. */
   const [pokemonSection,setPokemonSection]=useState<PokemonSection>('profile');
@@ -838,7 +839,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                 <div className={styles.metrics}>
                   <article className={styles.metric} data-tone="trainer"><small><i className="fa-solid fa-user" aria-hidden="true"/> Treinador</small><strong>Lv. {view.level}</strong><span>{view.xpNext === null ? 'Nível máximo' : view.xp + ' / ' + view.xpNext + ' XP'}</span></article>
                   <article className={styles.metric} data-tone="pokemon"><small><i className="fa-solid fa-dragon" aria-hidden="true"/> Parceiro</small><strong>Lv. {active.level}</strong><span>{view.active.name}</span></article>
-                  <article className={styles.metric} data-tone="gold"><small><i className="fa-solid fa-coins" aria-hidden="true"/> Moedas</small><strong>{data.coins}</strong><span>Saldo da jornada</span></article>
+                  <article className={styles.metric} data-tone="gold"><small><ItemArt id="gold-coin"/> Moedas</small><strong>{data.coins}</strong><span>Saldo da jornada</span></article>
                   <article className={styles.metric} data-tone="collection"><small><i className="fa-solid fa-book-open" aria-hidden="true"/> Pokédex de Kanto</small><strong>{caughtSpeciesCount}/151</strong><span>{data.roster.length} indivíduos · {view.seenSpecies} vistos</span></article>
                 </div>
                 <div className={styles.twoColumn}>
@@ -1010,13 +1011,13 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                               : false;
                           return <div className={styles.evolutionOption} key={rule.to}>
                             <PokemonArt id={rule.to} name={target} />
-                            <div><strong>{target}</strong><small>Requisito: {requirement}</small>
+                            <div><strong>{target}</strong><small>{rule.trigger==='stone'&&<ItemArt id={rule.stone} size={28}/>} Requisito: {requirement}</small>
                               {rule.trigger==='trade'&&<small>Trocas indisponíveis na alfa.</small>}
                             </div>
                             <button type="button" className={styles.primary}
                               aria-label={'Evoluir para '+target}
                               disabled={busy||Boolean(expedition)||!available}
-                              onClick={()=>setEvolutionConfirm({uid:focused.uid,from:focused.pokemonId,to:rule.to,requirement,stone:rule.trigger==='stone',revision:save.snapshot.revision})}>Evoluir</button>
+                              onClick={()=>setEvolutionConfirm({uid:focused.uid,from:focused.pokemonId,to:rule.to,requirement,stone:rule.trigger==='stone',stoneId:rule.trigger==='stone'?rule.stone:undefined,revision:save.snapshot.revision})}>Evoluir</button>
                           </div>;
                         })}
                       </div>}
@@ -1033,7 +1034,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                     <div><PokemonArt id={evolutionConfirm.to} name={speciesName(evolutionConfirm.to)} large/><strong>{speciesName(evolutionConfirm.to)}</strong></div>
                   </div>
                   <p>Confirme a evolução deste Pokémon. A espécie será alterada permanentemente.</p>
-                  <p className={styles.evolutionConfirmRequirement}><i className={'fa-solid '+(evolutionConfirm.stone?'fa-gem':'fa-dna')} aria-hidden="true"/> {evolutionConfirm.stone?'Será consumida: ':'Requisito: '}{evolutionConfirm.requirement}</p>
+                  <p className={styles.evolutionConfirmRequirement}>{evolutionConfirm.stone&&evolutionConfirm.stoneId?<ItemArt id={evolutionConfirm.stoneId} size={32}/>:<i className="fa-solid fa-dna" aria-hidden="true"/>} {evolutionConfirm.stone?'Será consumida: ':'Requisito: '}{evolutionConfirm.requirement}</p>
                   {evolutionConfirm.revision!==save.snapshot.revision&&<p role="status">O progresso mudou. Feche e confirme novamente.</p>}
                   <div className={styles.evolutionConfirmActions}>
                     <button type="button" className={styles.secondary} onClick={()=>setEvolutionConfirm(null)}>Cancelar</button>

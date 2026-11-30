@@ -1,3 +1,4 @@
+import {ItemArt} from './ItemArt';
 import {PokeballArt,PokeballSymbol} from './PokeballArt';
 import {useEffect,useRef} from 'react';
 import type {ReactNode} from 'react';
@@ -170,11 +171,11 @@ export function ExpeditionScreen({
       </div>
       <div className={styles.rewardGrid}>
         {rewards.map(reward=><div key={reward.key} className={styles.reward}>
-          <div><i className={'fa-solid '+reward.icon} aria-hidden="true"/><small>{reward.label}</small></div>
+          <div>{reward.key==='coins'?<ItemArt id="gold-coin" size={28}/>:<i className={'fa-solid '+reward.icon} aria-hidden="true"/>}<small>{reward.label}</small></div>
           <strong>{reward.suffix}{pending?.[reward.key]??0}</strong>
         </div>)}
       </div>
-      {serverControlled&&<div className={styles.expeditionBalls} aria-label="Fragmentos da expedição"><strong><i className="fa-solid fa-gem" style={{color:'#eab308'}} aria-hidden="true"/> Fragmentos de Reforja acumulados</strong><div className={styles.ballPills}><span><i className="fa-solid fa-gem" aria-hidden="true"/> Fragmentos <b data-testid="expedition-fragments">+{pending?.fragmentDrops??0}</b></span></div><small>Até {effectiveRegion<=3?2:effectiveRegion<=7?4:6} por hora de ciclos elegíveis. O progresso parcial é conservado entre resgates e expedições.</small></div>}
+      {serverControlled&&<div className={styles.expeditionBalls} aria-label="Fragmentos da expedição"><strong><ItemArt id="reforge-fragment" size={28}/> Fragmentos de Reforja acumulados</strong><div className={styles.ballPills}><span><ItemArt id="reforge-fragment"/> Fragmentos <b data-testid="expedition-fragments">+{pending?.fragmentDrops??0}</b></span></div><small>Até {effectiveRegion<=3?2:effectiveRegion<=7?4:6} por hora de ciclos elegíveis. O progresso parcial é conservado entre resgates e expedições.</small></div>}
       <div className={styles.expeditionBalls} aria-label="Pokébolas da expedição">
         <strong><PokeballSymbol/> Pokébolas acumuladas</strong>
         <div className={styles.ballPills}>
