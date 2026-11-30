@@ -202,8 +202,9 @@ export async function payCertifiedWildTurns(pool,{
       snapshot,verified.summary,affinityRoll,ballRoll);
     if(!quote||quote.outcome!==verified.certificate.outcome)
       return await rollback(client,{status:'invalid-quote'});
+    const clock=await client.query('SELECT floor(extract(epoch from now())*1000)::bigint AS ms');
     const candidate=core.applyFrozenBattleRewardQuote(
-      save.journal.raw,snapshot,verified.summary,quote);
+      save.journal.raw,snapshot,verified.summary,quote,Number(clock.rows[0].ms));
     if(!candidate||typeof candidate.raw!=='string'||!candidate.paid||
        candidate.paid.outcome!==verified.certificate.outcome)
       return await rollback(client,{status:'invalid-state'});
