@@ -170,7 +170,7 @@ export function canonicalOnlineOwnedCombatant(source:RecordValue,p:unknown,bonus
       ...(moves.some(m=>m.name==='return'||m.name==='frustration')?{affinity:p.affinity}:{}),
       stats:applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(species.base,p.level,pokemonManual,
         bonuses.totals,p.affinity),mastery.statPercent),bonuses.arenaSet.bonus,
-        Array.isArray(source.team)&&integer(p.uid,1,Number.MAX_SAFE_INTEGER)&&source.team[0]===p.uid),
+        Array.isArray(source.team)&&integer(p.uid,1,Number.MAX_SAFE_INTEGER)&&source.team.includes(p.uid)),
       move:moves[0]!,moves,rank:ranks[moves[0]!.name]??0,ranks
     };
     return combatant;
