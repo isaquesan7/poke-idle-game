@@ -29,6 +29,7 @@ import {OnlineBattle} from './OnlineBattle';
 import { BallShopPreview } from './BallShopPreview';
 import {WarehouseScreen} from './WarehouseScreen';
 import { TrainerScreen } from './TrainerScreen';
+import {TitleUnlockNotice} from './TitleUnlockNotice';
 import {MasteryScreen} from './MasteryScreen';
 import {ArenaScreen} from './ArenaScreen';
 import {MegaSanctuary,MegaEvolution,MegaBag} from './MegaScreen';
@@ -777,6 +778,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
 
   return (
     <div className={styles.appShell} data-testid="play-root" data-motion="full" data-theme="kanto-adventure">
+      {data&&<TitleUnlockNotice key={online?name:"local"} wins={data.wins} seenCount={data.seen.length} badgeCount={data.badges.length}/>}
       <aside className={styles.sidebar}>
         <div className={styles.brand}><PokeballSymbol className={styles.brandBall}/>KANTO <strong>IDLE</strong><span className={styles.alpha}>ALPHA</span></div>
         <div className={styles.sidebarCaption}>SUA JORNADA</div>
