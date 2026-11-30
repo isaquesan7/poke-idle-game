@@ -17,3 +17,5 @@
 .species img{max-width:56px;max-height:56px;object-fit:contain}
 
 .disc[data-type] [data-item-art]{filter:drop-shadow(0 0 5px currentColor)}
+
+.bag{margin-top:0;padding-top:0;border-top:0}

@@ -63,7 +63,8 @@ function inspect(snapshot:ResearchSnapshot){
  const roster=new Map<number,ResearchPokemon>(),counts=new Map<number,number>();
  for(const p of snapshot.roster){
   if(!p||!positive(p.uid)||roster.has(p.uid)||!validKantoMegaEntitlement(p.pokemonId,p.megaForm,p.megaTrialForm))return null;
-  roster.set(p.uid,p);counts.set(p.pokemonId,(counts.get(p.pokemonId)??0)+1);
+  const family=kantoMasteryFamily(p.pokemonId);if(!family)return null;
+  roster.set(p.uid,p);counts.set(family.id,(counts.get(family.id)??0)+1);
  }
  const validUids=(ids:readonly number[])=>new Set(ids).size===ids.length&&ids.every(id=>positive(id)&&roster.has(id));
  if(snapshot.team.length>3||!validUids(snapshot.team)||!validUids(snapshot.favorites))return null;
@@ -73,7 +74,7 @@ function inspect(snapshot:ResearchSnapshot){
  return {roster,counts,protectedIds:new Set([...snapshot.team,...snapshot.favorites])};
 }
 /** Reject whole batch if any UID is missing/protected or would consume last
- * specimen of the exact species. No specimen can be sent to an already saturated family;
+ * specimen of its evolutionary family. No specimen can be sent to an already saturated family;
  * the final specimen may receive partial credit up to the cap.
  */
 export function quoteKantoResearch(snapshot:ResearchSnapshot,selected:unknown){
@@ -86,10 +87,10 @@ export function quoteKantoResearch(snapshot:ResearchSnapshot,selected:unknown){
   const p=state.roster.get(uid);
   if(!p)return {status:'missing-pokemon'} as const;
   if(state.protectedIds.has(uid)||p.megaForm!==undefined||p.megaTrialForm!==undefined)return {status:'protected'} as const;
-  const n=(removed.get(p.pokemonId)??0)+1;
-  if(n>=(state.counts.get(p.pokemonId)??0))return {status:'last-specimen'} as const;
-  removed.set(p.pokemonId,n);
   const familyId=kantoMasteryFamily(p.pokemonId)!.id,points=kantoResearchValue(p.pokemonId)!;
+  const n=(removed.get(familyId)??0)+1;
+  if(n>=(state.counts.get(familyId)??0))return {status:'last-specimen'} as const;
+  removed.set(familyId,n);
   const old=(snapshot.points[String(familyId)]??0)+(byFamily.get(familyId)??0);
   if(old>=KANTO_MASTERY_CAP)return {status:'mastered'} as const;
   const credit=Math.min(points,KANTO_MASTERY_CAP-old);

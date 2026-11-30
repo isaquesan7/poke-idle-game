@@ -35,10 +35,19 @@ describe('Kanto mastery policy',()=>{
   expect(quoteKantoResearch(s,[2,3]).status).toBe('protected');
   expect(quoteKantoResearch(s,[2,99]).status).toBe('missing-pokemon');
   expect(quoteKantoResearch(s,[2,2]).status).toBe('invalid-selection');
-  expect(quoteKantoResearch(s,[4,5]).status).toBe('last-specimen');
+  expect(quoteKantoResearch(s,[4,5]).status).toBe('ok');
   expect(quoteKantoResearch(s,[6]).status).toBe('last-specimen');
   expect(quoteKantoResearch({...s,busy:true},[2]).status).toBe('busy');
   expect(quoteKantoResearch({...s,points:{'26':1}},[2]).status).toBe('invalid-state');
+ });
+ it('allows unique evolutionary stages to be sent while retaining one family member',()=>{
+  const s:ResearchSnapshot={roster:[{uid:1,pokemonId:6},{uid:2,pokemonId:4},{uid:3,pokemonId:5},{uid:4,pokemonId:7},{uid:5,pokemonId:8},{uid:6,pokemonId:19}],team:[1],favorites:[],points:{},busy:false};
+  const q=quoteKantoResearch(s,[2,3]);expect(q.status).toBe('ok');
+  if(q.status==='ok')expect(q.families).toEqual([{id:4,before:0,after:6,credit:6,rank:1}]);
+  expect(quoteKantoResearch(s,[4,5]).status).toBe('last-specimen');
+  expect(quoteKantoResearch(s,[6]).status).toBe('last-specimen');
+  expect(quoteKantoResearch(s,[1]).status).toBe('protected');
+  expect(quoteKantoResearch({...s,favorites:[2]},[2]).status).toBe('protected');
  });
  it('caps final credit and prevents further conversions',()=>{
   const s={...fixture(),points:{'25':99}};
