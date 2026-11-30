@@ -633,6 +633,14 @@ try{
   assert.match(await cart.textContent(),/Boné de Kanto × 1/);
   assert.equal(await cart.locator('img[src="/assets/gear-cap.webp"]').count(),1);
   assert.match(await cart.textContent(),/Total: 1\.800 moedas/);
+  await cart.getByRole('button',{name:'Detalhes de Boné de Kanto',exact:true}).click();
+  const gearShopDetail=cartAlpha.getByRole('dialog',{name:'Boné de Kanto',exact:true});
+  await gearShopDetail.getByText('Nível exigido',{exact:true}).waitFor();
+  await gearShopDetail.getByRole('button',{name:'Fechar',exact:true}).click();
+  await cart.getByRole('button',{name:'Detalhes de Poké Ball',exact:true}).click();
+  const ballShopDetail=cartAlpha.getByRole('dialog',{name:'Poké Ball',exact:true});
+  await ballShopDetail.getByText('Multiplicador de captura',{exact:true}).waitFor();
+  await ballShopDetail.getByRole('button',{name:'Fechar',exact:true}).click();
   const cartPaid=await responseFor(cartAlpha,'/api/v1/shop/purchase',()=>cart.getByRole('button',{name:'Finalizar compra'}).click());
   assert.equal(cartPaid.purchase.cost,1800);assert.equal(cartPaid.purchase.items.length,2);
   assert.equal(cartPaid.revision,shopAfter.revision+1);
@@ -652,6 +660,10 @@ try{
   await cartAlpha.getByText('Adicione itens para comprar de uma vez.').waitFor();
   await cart.getByRole('button',{name:'Continuar comprando'}).click();await cart.waitFor({state:'hidden'});
   const afterExpansion=await shopRead();assert.equal(afterExpansion.coins,2000);assert.equal(afterExpansion.bagExpander.price,15000);assert.equal(afterExpansion.bagExpander.capacity,beforeExpansion.bagExpander.capacity+5);
+  await cartAlpha.getByRole('button',{name:'Pokébolas',exact:true}).click();
+  const directPaid=await responseFor(cartAlpha,'/api/v1/shop/purchase',()=>cartAlpha.getByTestId('shop-direct-poke-ball').click());
+  assert.equal(directPaid.purchase.cost,600);assert.equal((await shopRead()).coins,1400);
+  assert.equal(await cartAlpha.getByRole('dialog',{name:'Carrinho de compras'}).count(),0);
   assert.equal(await cartAlpha.getByRole('heading',{name:'Chances de encontrar Pokébolas'}).count(),0);
   await expand(cartAlpha,'Abrir mapa');
   await cartAlpha.getByRole('navigation',{name:'Navegação do jogo'}).getByRole('button',{name:'Ginásios',exact:true}).click();

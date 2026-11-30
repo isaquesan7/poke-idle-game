@@ -225,7 +225,11 @@ async function exercise(browser, label, viewport) {
   assert.equal(await page.getByRole('dialog',{name:'Boné de Kanto'}).evaluate(dialog=>dialog.parentElement?.parentElement===document.body),true);
   assert.ok(await page.getByRole('dialog',{name:'Boné de Kanto'}).evaluate(dialog=>
     Number(getComputedStyle(dialog.parentElement).zIndex)>9999),'Modal deve cobrir botões do jogo');
-  await page.getByRole('dialog',{name:'Boné de Kanto'}).getByText('HP +2').waitFor();
+  const equipmentDetail=page.getByRole('dialog',{name:'Boné de Kanto'});
+  await equipmentDetail.getByText('Atributos concedidos ao treinador',{exact:true}).waitFor();
+  const hpStat=equipmentDetail.getByTestId('equipment-detail-stat-hp');
+  await hpStat.getByText('HP',{exact:true}).waitFor();
+  await hpStat.getByText('+2',{exact:true}).waitFor();
   await page.getByRole('dialog',{name:'Boné de Kanto'}).getByRole('button',{name:'Cancelar'}).click();
   assert.equal((await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE)).revision,0);
   await page.getByRole('button',{name:'Perfil',exact:true}).click();

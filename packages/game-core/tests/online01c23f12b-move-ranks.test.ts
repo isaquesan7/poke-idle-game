@@ -43,3 +43,6 @@ describe('23F12B1 — canonical rank candidate',()=>{
   expect(validatedOnlineMoveRanks(5,16,h,{'hyper-beam':1})).toBeNull();
  });
 });
+
+import {kantoRankedMovePower} from '../src/combat/kantoBattle.js';
+it('reports the exact rounded combat power at each rank',()=>{expect(kantoRankedMovePower(35,0)).toBe(35);expect(kantoRankedMovePower(35,2)).toBe(39);expect(kantoRankedMovePower(35,3)).toBe(40);expect(kantoRankedMovePower(100,10)).toBe(150);});

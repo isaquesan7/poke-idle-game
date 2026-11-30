@@ -330,15 +330,14 @@ export function TrainerScreen({view,data,revision,busy,onInvest,onEquip,onTitle,
     </section>}
       {equipmentChoice&&<InventoryDialog title={equipmentChoice.name}
         onClose={()=>{setSelectedEquipment(null);setReforgeConfirm(null);}}>
-        <div className={styles.detailItem}>
-          <span className={styles.detailIcon}><GearArt id={equipmentEntries.find(item=>item.id===equipmentChoice.id)?.gearTemplateId??equipmentChoice.id} rarity={equipmentEntries.find(item=>item.id===equipmentChoice.id)?.rarity} fallback={SLOT_ICONS[equipmentChoice.slot]}/></span>
-          <div><strong>{SLOT_NAMES[equipmentChoice.slot]}</strong>
-            <p>{onlineInventory?'Equipamento individual do servidor.':'Equipamento de '+SLOT_NAMES[equipmentChoice.slot]+' do catálogo de testes.'}</p></div>
+        <div className={styles.equipmentHero}>
+          <span className={styles.equipmentHeroArt}><GearArt id={onlineChoice?.templateId??equipmentChoice.id} rarity={onlineChoice?.rarity} fallback={SLOT_ICONS[equipmentChoice.slot]}/></span>
+          <div className={styles.equipmentHeroInfo}><small>{SLOT_NAMES[equipmentChoice.slot]} · {onlineChoice?({common:'Comum',uncommon:'Incomum',rare:'Raro',epic:'Épico',legendary:'Lendário'}[onlineChoice.rarity]??onlineChoice.rarity):'Equipamento'}</small><strong>{equipmentChoice.name}</strong><span className={styles.equipmentStatus} data-equipped={equipmentEquipped}><Fa name={equipmentEquipped?'fa-circle-check':'fa-box'}/> {equipmentEquipped?'Equipado':'Não equipado'}</span>{onlineChoice&&<span className={styles.equipmentRank}><GearStars rank={onlineChoice.enhancement??0}/> <small>Reforja +{onlineChoice.enhancement??0}</small></span>}</div>
         </div>
-        <div className={styles.detailStats}>
-          <strong>Atributos</strong><p>{bonusLabel(onlineChoice?.effectiveStats??equipmentChoice.stats)||'Sem bônus adicional'}</p>
-          {onlineChoice&&<GearStars rank={onlineChoice.enhancement??0}/>}
-          <strong>Status</strong><p>{equipmentEquipped?'Equipado':'Não equipado'}</p>
+        <div className={styles.equipmentDetails}>
+          <h4>Atributos concedidos ao treinador</h4>
+          <div className={styles.equipmentStatGrid}>{STATS.filter(stat=>(onlineChoice?.effectiveStats??equipmentChoice.stats)[stat]).map(stat=><div key={stat} className={styles.equipmentStat} data-testid={'equipment-detail-stat-'+stat}><Fa name={STAT_ICONS[stat]}/><span>{STAT_LABELS[stat]}{onlineChoice&&(onlineChoice.effectiveStats[stat]??0)!==(onlineChoice.stats[stat]??0)&&<small>Base +{onlineChoice.stats[stat]??0} · Reforja +{(onlineChoice.effectiveStats[stat]??0)-(onlineChoice.stats[stat]??0)}</small>}</span><strong>+{(onlineChoice?.effectiveStats??equipmentChoice.stats)[stat]}</strong></div>)}</div>
+          {!STATS.some(stat=>(onlineChoice?.effectiveStats??equipmentChoice.stats)[stat])&&<p>Sem bônus adicional.</p>}
           {onlineChoice&&<><div className={styles.gearRequirement} data-locked={!onlineChoice.canEquip}><strong>Nível exigido do treinador: {onlineChoice.requiredLevel}</strong><p>Seu nível: {view.level}</p>{!onlineChoice.canEquip?<p role="status"><i className="fa-solid fa-lock" aria-hidden="true"/> Bloqueado por nível. Faltam {Math.max(0,onlineChoice.requiredLevel-view.level)} níveis para equipar.</p>:<p><i className="fa-solid fa-check" aria-hidden="true"/> Requisito de nível atendido.</p>}</div>{onlineInventory?.busy&&<p role="status">Encerre a batalha ou expedição antes de alterar equipamentos.</p>}{equipmentEquipped&&onlineInventory?.bag.available===0&&<p role="status">Libere um espaço na mochila para remover este item.</p>}{!equipmentEquipped&&equippedInSlot&&<p>Substitui {equippedInSlot.name} no slot {SLOT_NAMES[equipmentChoice.slot]}; o item anterior volta à mochila.</p>}</>}
         </div>
         <div className={styles.detailActions}>

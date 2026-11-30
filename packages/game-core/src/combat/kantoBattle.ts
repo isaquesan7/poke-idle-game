@@ -269,6 +269,9 @@ function validateCombatant(monster:Combatant,allowInternalBasic=false):void {
     })) throw new RangeError('Combatente inválido.');
 }
 
+/** Canonical ranked power used by combat and the learned-move display. */
+export function kantoRankedMovePower(basePower:number,rank:number){return Math.max(1,Math.round(basePower*(1+rank*.05)));}
+
 /** Cálculo do legado com dois rolls EXPLÍCITOS e reproduzíveis. */
 export function kantoDamage(
   attacker:Combatant,defender:Combatant,criticalRoll:number,varianceRoll:number,
@@ -293,7 +296,7 @@ export function kantoDamage(
     (physical?attacker.stats.attack:attacker.stats.specialAttack)*(physical?attackScale:1)
   ));
   const defense=Math.max(1,physical?defender.stats.defense:defender.stats.specialDefense);
-  const power=Math.max(1,Math.round(attacker.move.power*(1+attacker.rank*.05)));
+  const power=kantoRankedMovePower(attacker.move.power,attacker.rank);
   const base=Math.floor((((2*attacker.level/5+2)*power*attack/defense)/50)+2);
   // Básico é NEUTRO (sem STAB e sem imunidade/resistência por tipo).
   // Não aplicar essa exceção a Tackle, Scratch ou outros golpes Normais.

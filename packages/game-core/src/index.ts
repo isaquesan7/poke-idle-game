@@ -48,7 +48,7 @@ export type {
 
 export {
   KANTO_BATTLE_SPECIES, KANTO_WILD_POOL,
-  KANTO_BATTLE_MOVES, kantoTypeMultiplier, kantoDamage, simulateKantoBattle
+  KANTO_BATTLE_MOVES, kantoTypeMultiplier, kantoDamage, kantoRankedMovePower, simulateKantoBattle
 } from './combat/kantoBattle.js';
 export type {
   Combatant, KantoMove, KantoSpecies, KantoBattleResult, BattleOutcome,
