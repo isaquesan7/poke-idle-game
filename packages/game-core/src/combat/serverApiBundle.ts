@@ -73,4 +73,4 @@ export {onlineArenaShopProjection,applyOnlineArenaPurchase} from '../shop/server
 
 export {onlineReforgeProjection,applyOnlineReforge} from '../inventory/serverInventory.js';
 
-export {reconcileOnlineAffinity} from '../affinity/affinityDynamics.js';
+export {reconcileOnlineAffinity,AFFINITY_IDLE_DAY_MS,AFFINITY_IDLE_GRACE_DAYS} from '../affinity/affinityDynamics.js';

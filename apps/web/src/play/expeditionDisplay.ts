@@ -1,3 +1,4 @@
+import {AFFINITY_IDLE_DAY_MS,AFFINITY_IDLE_GRACE_DAYS} from '@kanto/game-core';
 /**
  * D064BH — apresentação de duração, sem alterar writer/recompensas.
  * Usa a data persistida da expedição, não a contagem de ciclos.
@@ -25,8 +26,7 @@ export function timeUntilAffinityLoss(lastUsedAt:number,nowMs:number,daysApplied
   if(!Number.isSafeInteger(lastUsedAt)||lastUsedAt<0
     ||!Number.isSafeInteger(nowMs)||nowMs<0
     ||!Number.isSafeInteger(daysApplied)||daysApplied<0)return 0;
-  const day=24*60*60*1000;
-  const next=lastUsedAt+(daysApplied+2)*day;
+  const next=lastUsedAt+(daysApplied+AFFINITY_IDLE_GRACE_DAYS)*AFFINITY_IDLE_DAY_MS;
   return Math.max(0,next-nowMs);
 }
 

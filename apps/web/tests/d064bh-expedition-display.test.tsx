@@ -118,9 +118,9 @@ describe('D064BH — cronômetro de expedição',()=>{
   });
   it('próxima perda de afinidade usa última atividade e dias já cobrados',()=>{
     const D=86_400_000;
-    expect(timeUntilAffinityLoss(started,started,0)).toBe(2*D);
-    expect(timeUntilAffinityLoss(started,started+D,0)).toBe(D);
-    expect(timeUntilAffinityLoss(started,started+2*D,1)).toBe(D);
+    expect(timeUntilAffinityLoss(started,started,0)).toBe(D);
+    expect(timeUntilAffinityLoss(started,started+D,0)).toBe(0);
+    expect(timeUntilAffinityLoss(started,started+D,1)).toBe(D);
     expect(timeUntilAffinityLoss(started,started+3*D,1)).toBe(0);
     expect(timeUntilAffinityLoss(-1,started,0)).toBe(0);
   });

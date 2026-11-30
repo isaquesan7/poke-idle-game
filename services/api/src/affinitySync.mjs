@@ -15,8 +15,9 @@ export async function readSaveWithAffinity(pool,accountId){
   const clock=await client.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms');
   const nowMs=Number(clock.rows[0].ms);
   const state=JSON.parse(save.journal.raw);
-  const day=86400000;
-  const due=Array.isArray(state.roster)&&state.roster.some(p=>p.affinity>0&&(!Number.isSafeInteger(p.affinityLastUsedAt)||p.affinityLastUsedAt<0||nowMs>=p.affinityLastUsedAt+(2+(Number.isSafeInteger(p.affinityIdleDaysApplied)&&p.affinityIdleDaysApplied>=0?p.affinityIdleDaysApplied:0))*day));
+  const core=await loadCombatAdapter();
+  const day=core.AFFINITY_IDLE_DAY_MS;
+  const due=Array.isArray(state.roster)&&state.roster.some(p=>p.affinity>0&&(!Number.isSafeInteger(p.affinityLastUsedAt)||p.affinityLastUsedAt<0||nowMs>=p.affinityLastUsedAt+(core.AFFINITY_IDLE_GRACE_DAYS+(Number.isSafeInteger(p.affinityIdleDaysApplied)&&p.affinityIdleDaysApplied>=0?p.affinityIdleDaysApplied:0))*day));
   if(!due){await client.query('COMMIT');return row;}
   const active=await client.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved') OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
   if(active.rows[0].busy||await arenaActivityBlocks(client,save.journal.raw)){await client.query('COMMIT');return row;}
@@ -27,7 +28,6 @@ export async function readSaveWithAffinity(pool,accountId){
     AND COALESCE(battle_turn_paid_at,battle_paid_at) IS NOT NULL
     GROUP BY battle_snapshot->'activePokemon'->>'uid'`,[accountId]);
   const lastPaid=Object.fromEntries(history.rows.filter(r=>r.uid!==null).map(r=>[r.uid,Number(r.ms)]));
-  const core=await loadCombatAdapter();
   const nextRaw=core.reconcileOnlineAffinity(save.journal.raw,nowMs,lastPaid);
   if(nextRaw===null||nextRaw===save.journal.raw){await client.query('COMMIT');return row;}
   const nextRevision=revision+1;

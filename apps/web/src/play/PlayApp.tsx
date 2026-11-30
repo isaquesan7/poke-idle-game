@@ -959,7 +959,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                           <span style={{width:focused.affinity+'%'}}/>
                         </div>
                         <small>Transferência de atributos: {(affinityRate(focused.affinity)*100).toFixed(1)}%</small>
-                        <small>Vitórias aumentam a afinidade; derrotas reduzem 3 pontos e empates reduzem 1. Após 48h sem batalhar, diminui 1 ponto por dia até zero.</small>
+                        <small>Vitórias aumentam a afinidade; derrotas reduzem 3 pontos e empates reduzem 1. Após 24h sem batalhar, diminui 5 pontos por dia até zero.</small>
                         <small data-testid="pokemon-affinity-next-loss">
                           <i className="fa-regular fa-clock" aria-hidden="true"/>{' '}
                           {focused.affinity<=0
