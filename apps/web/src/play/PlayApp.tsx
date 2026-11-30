@@ -512,10 +512,10 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const focusedStats = focused && focusedSpecies && view
     ? applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(
         focusedSpecies.base, focused.level, pokemonManual, view.totals, focused.affinity
-      ),masteryStatPercent(focused.pokemonId)),arenaSetBonus,focused.uid===data?.team[0]) : null;
+      ),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false) : null;
   const activeManual = manualValues(active?.manual);
   const activeSpecies=active?kantoPokemonFormProfile(active.pokemonId,online?active.megaForm:undefined):null;
-  const activeStats=active&&activeSpecies&&view?applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(activeSpecies.base,active.level,activeManual,view.totals,active.affinity),masteryStatPercent(active.pokemonId)),arenaSetBonus,active.uid===data?.team[0]):null;
+  const activeStats=active&&activeSpecies&&view?applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(activeSpecies.base,active.level,activeManual,view.totals,active.affinity),masteryStatPercent(active.pokemonId)),arenaSetBonus,data?.team.includes(active.uid)??false):null;
   const activeRemaining = active
     ? legacyPokemonManualBudget(active.level) -
       STATS.reduce((total,stat)=>total+activeManual[stat],0)
@@ -983,7 +983,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                     if(!focusedSpecies||!view)return null;
                     const previewManual={...pokemonManual};
                     for(const stat of STATS)previewManual[stat]+=(increments[stat]??0);
-                    return applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(focusedSpecies.base,focused.level,previewManual,view.totals,focused.affinity),masteryStatPercent(focused.pokemonId)),arenaSetBonus,focused.uid===data?.team[0]);
+                    return applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(focusedSpecies.base,focused.level,previewManual,view.totals,focused.affinity),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false);
                   }}
                   onConfirm={investPokemonBatch}
                   onReset={()=>{
