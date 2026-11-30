@@ -267,7 +267,7 @@ it('mastery affects only members of the mastered family, not Gym NPCs',()=>{
 });
 
 describe('REF02B canonical reinforcement and Arena set combat parity',()=>{
- it('uses effective affixes once, applies a flat tier only to the selected leader, and agrees with frozen Region stats',()=>{
+ it('uses effective affixes once, applies a flat tier to every selected team member, and agrees with frozen Region stats',()=>{
   const source=fixture();source.trainer.level=100;
   const gear=ARENA_LEGENDARY_TEMPLATES.map((t,i)=>createOnlineArenaGear('01234567-89ab-4cde-8fab-'+String(i+1).padStart(12,'0'),'arena-legendary-'+t.slot,['hp','attack','defense','speed'])!);
   source.inventory={version:1,extraBagSlots:10,gear:gear.map((g,i)=>i===0?{...g,enhancement:6}:g)};
@@ -281,17 +281,19 @@ describe('REF02B canonical reinforcement and Arena set combat parity',()=>{
    for(const [index,p] of source.roster.entries()){
     const base=pokemonMasteryStats(pokemonFinalStats(kantoPokemonFormProfile(p.pokemonId,undefined)!.base,p.level,p.manual,b.totals,p.affinity),0);
     const fighter=canonicalOnlineOwnedCombatant({...source},p,b)!;
-    for(const s of STATS)expect(fighter.stats[s]).toBe(base[s]+(index===0?tier:0));
+    for(const s of STATS)expect(fighter.stats[s]).toBe(base[s]+tier);
     expect(gym.player[index]?.combatant.stats).toEqual(fighter.stats);
    }
    const p=source.roster[0]!;
+   const outside=canonicalOnlineOwnedCombatant({...source,team:[2,3]},p,b)!;
+   for(const s of STATS)expect(outside.stats[s]).toBe(gym.player[0].combatant.stats[s]-tier);
    const snap={version:2,regionId:1,opponent:{speciesId:10,level:2},trainer:{...source.trainer,wins:source.wins,seen:source.seen,badges:source.badges,inventory:source.inventory},activePokemon:{uid:p.uid,speciesId:p.pokemonId,level:p.level,affinity:p.affinity,manual:p.manual,moveName:p.moveName,moveNames:p.equippedMoveNames,upgrades:p.upgrades}};
    expect(canonicalFrozenCombatants(snap)?.player.stats).toEqual(gym.player[0].combatant.stats);
    source.team=[2,1,3];
    const moved=canonicalOnlineGymPreparation(source)!;
    for(const s of STATS){
-    expect(moved.player[0].combatant.stats[s]).toBe(gym.player[1].combatant.stats[s]+tier);
-    expect(moved.player[1].combatant.stats[s]).toBe(gym.player[0].combatant.stats[s]-tier);
+    expect(moved.player[0].combatant.stats[s]).toBe(gym.player[1].combatant.stats[s]);
+    expect(moved.player[1].combatant.stats[s]).toBe(gym.player[0].combatant.stats[s]);
    }
    source.team=[1,2,3];
   }
