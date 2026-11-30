@@ -76,7 +76,7 @@ describe('REF01 reinforcement and exclusive Arena set',()=>{
   expect(before.gear[0]!.enhancement).toBe(5);
   expect(reforgeInventoryProjection(before,[])?.gear[0]?.rank).toBe(5);
  });
- it('counts distinct equipped exclusive pieces only and adds the tier only to the leader',()=>{
+ it('counts distinct equipped exclusive pieces only and adds the tier only to selected team members',()=>{
   const equipped=gear.map(g=>({itemId:g.id,slot:g.slot}));
   for(const [count,bonus] of [[0,0],[1,0],[2,0],[3,3],[4,3],[5,3],[6,6],[7,6],[8,6],[9,10]] as const){
    const set=arenaSetProjection(inventory,equipped.slice(0,count),100);
