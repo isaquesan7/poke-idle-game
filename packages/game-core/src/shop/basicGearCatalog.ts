@@ -6,7 +6,8 @@ import type {Stat,StatBonus} from '../stats/types.js';
 export const BASIC_GEAR_PRICE=1200;
 export const BAG_EXPANDER_SLOTS=5;
 // Candidate only: approve this economic policy before release.
-export const BAG_EXPANDER_PRICE=5000;
+export const BAG_EXPANDER_PRICE=10000;
+export const BAG_EXPANDER_PRICE_INCREMENT=5000;
 export const BAG_EXPANDER_MAX_EXTRA=85;
 export const BASIC_GEAR_CATALOG=LEGACY_ITEMS.map(model=>{
  const stat=Object.keys(model.stats)[0] as Stat;
@@ -15,7 +16,9 @@ export const BASIC_GEAR_CATALOG=LEGACY_ITEMS.map(model=>{
 });
 export function basicGearOffer(id:unknown){return BASIC_GEAR_CATALOG.find(i=>i.id===id)??null;}
 export function bagExpanderOffer(extraSlots:number,coins:number,busy:boolean){
- const withinLimit=Number.isSafeInteger(extraSlots)&&extraSlots>=0&&extraSlots+BAG_EXPANDER_SLOTS<=BAG_EXPANDER_MAX_EXTRA;
+ const validSlots=Number.isSafeInteger(extraSlots)&&extraSlots>=0&&extraSlots%BAG_EXPANDER_SLOTS===0;
+ const withinLimit=validSlots&&extraSlots+BAG_EXPANDER_SLOTS<=BAG_EXPANDER_MAX_EXTRA;
+ const price=BAG_EXPANDER_PRICE+BAG_EXPANDER_PRICE_INCREMENT*(validSlots?extraSlots/BAG_EXPANDER_SLOTS:0);
  return {id:'bag-expander',name:'Expansor de mochila',slots:BAG_EXPANDER_SLOTS,
-  available:withinLimit&&!busy&&coins>=BAG_EXPANDER_PRICE,price:BAG_EXPANDER_PRICE,currency:'coins' as const,withinLimit,maxExtra:BAG_EXPANDER_MAX_EXTRA};
+  available:withinLimit&&!busy&&coins>=price,price,currency:'coins' as const,withinLimit,maxExtra:BAG_EXPANDER_MAX_EXTRA};
 }
