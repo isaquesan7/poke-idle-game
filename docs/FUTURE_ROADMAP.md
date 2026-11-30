@@ -16,7 +16,7 @@ Registrado em 29/11/2026 por solicitação do proprietário.
 
 ## Restrições
 
-- Todas as sete propostas permanecem em espera; não iniciar implementação, protótipos, migrações, economia, assets ou testes específicos sem autorização.
+- Seis propostas permanecem em espera. Em 30/11/2026 o proprietário autorizou exclusivamente o planejamento de Arena PvP, registrado em [PVP_PLAN.md](PVP_PLAN.md); implementação, protótipos, migrações, economia, assets e testes específicos ainda dependem de autorização.
 - Missões: a ideia inicial é usar objetivos ligados às atividades existentes e renovação controlada pelo servidor; quantidades, recompensas e horários ainda não foram definidos.
 - Ranking, mercado e PvP exigirão regras próprias de integridade e balanceamento quando autorizados.
 - Priorizar a consolidação de Kanto. O roadmap não altera o estado do cadastro público nem os gates de lançamento já definidos.
