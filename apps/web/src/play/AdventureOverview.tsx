@@ -1,3 +1,4 @@
+import {ItemArt} from './ItemArt';
 import {PokeballSymbol} from './PokeballArt';
 import {useEffect,useRef,useState} from 'react';
 import type {ReactNode} from 'react';
@@ -28,7 +29,7 @@ export function AdventureTopbar({online,level,name,coins,now,onLogout,busy}:{onl
     <span>{name}</span><button type="button" disabled={busy} onClick={()=>{setOpen(false);onLogout()}}><Fa name="fa-right-from-bracket"/> Sair da conta</button>
    </div>
   </div>
-  <span className={styles.chip+' '+styles.coins} aria-label={'Moedas: '+coins}><Fa name="fa-coins"/> {coins.toLocaleString('pt-BR')}</span>
+  <span className={styles.chip+' '+styles.coins} aria-label={'Moedas: '+coins}><ItemArt id="gold-coin" size={26}/> {coins.toLocaleString('pt-BR')}</span>
   <time className={styles.chip} title="Horário local do dispositivo, somente informativo" aria-label="Horário local"><Fa name="fa-clock"/> {new Date(now).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</time>
  </header>
 }

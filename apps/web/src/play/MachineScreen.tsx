@@ -1,3 +1,4 @@
+import {ItemArt} from './ItemArt';
 import {useState} from 'react';
 import type {MachineView} from './onlinePlay';
 import {kantoSpecies} from '@kanto/game-core';
@@ -11,7 +12,7 @@ const title=(m:Machine)=>m.id.toUpperCase()+' — '+name(m.moveName);
 const rarities:Record<string,string>={common:'Comum',uncommon:'Incomum',rare:'Raro',epic:'Épico',legendary:'Lendário'};
 const speciesName=(id:number)=>kantoSpecies(id)?.name??'Pokémon';
 function Disc({machine}:{machine:Machine}){
- return <span className={css.disc} data-type={machine.move?.type??'unknown'} aria-hidden="true"><i className="fa-solid fa-compact-disc"/></span>;
+ return <span className={css.disc} data-type={machine.move?.type??'unknown'} aria-hidden="true"><ItemArt id={machine.id} size={40} fallback="fa-compact-disc"/></span>;
 }
 export function MachineEvolution({view,uid,revision,busy,onTeach}:{view:MachineView;uid:number;revision:number;busy:boolean;onTeach:(command:{uid:number;tmId:string},revision:number)=>Promise<boolean>}){
  const [filter,setFilter]=useState('all');
@@ -24,7 +25,7 @@ export function MachineEvolution({view,uid,revision,busy,onTeach}:{view:MachineV
  const visible=items.filter(({m,origin,canTeach})=>title(m).toLowerCase().includes(search.trim().toLowerCase())&&(filter==='all'||(filter==='available'?canTeach:filter==='learned'?!!origin:!origin)));
  const choice=confirm&&items.find(x=>x.m.id===confirm.id);
  return <section className={styles.panel} aria-label="Máquinas Técnicas" data-testid="tm-evolution">
-  <h2><i className="fa-solid fa-compact-disc" aria-hidden="true"/> Máquinas Técnicas (TMs)</h2>
+  <h2><ItemArt id="tm-disc"/> Máquinas Técnicas (TMs)</h2>
   <p>Ensine novos golpes a {speciesName(pokemon.speciesId)}. Cada ensino consome uma TM; o golpe aprendido fica disponível na aba Golpes.</p>
   <div className={css.filters}><label>Buscar TM<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ex.: TM35 ou Flamethrower"/></label><label>Filtro<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todas compatíveis</option><option value="available">Disponíveis para aprender</option><option value="learned">Aprendidas</option><option value="not-learned">Não aprendidas</option></select></label></div>
   <p>{items.length} TMs compatíveis · {items.filter(x=>x.origin).length} aprendidas</p>
@@ -46,7 +47,7 @@ export function MachineBag({view}:{view:MachineView}){
  const owned=view.machines.filter(m=>m.quantity>0);
  const machine=owned.find(m=>m.id===selected);
  return <section className={css.bag} aria-label="Bolso de TMs" data-testid="tm-bag">
-  <h3><i className="fa-solid fa-compact-disc" aria-hidden="true"/> Máquinas Técnicas</h3>
+  <h3><ItemArt id="tm-disc"/> Máquinas Técnicas</h3>
   <p>Bolso de TMs · {owned.length} tipos · {owned.reduce((n,m)=>n+m.quantity,0)} unidades. Ensine golpes em Pokémon → Evolução.</p>
   <div className={css.grid}>{owned.map(m=><button type="button" className={css.item+' '+css.bagItem} key={m.id} onClick={()=>setSelected(m.id)} aria-label={'Consultar '+title(m)}>
    <div className={css.identity}><Disc machine={m}/><div><strong>{title(m)}</strong><small>{m.rarity?rarities[m.rarity]:''} · Quantidade: {m.quantity}</small></div></div></button>)}</div>
