@@ -7,7 +7,7 @@ import {PokeballArt,isBallArtId} from './PokeballArt';
  * Tooltip é visual; nome, quantidade e descrição ficam acessíveis por teclado.
  */
 import {useEffect,useRef,useState} from 'react';
-import type {ReactNode,DragEvent} from 'react';
+import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import styles from './InventoryGrid.module.css';
 
@@ -36,10 +36,9 @@ interface Props {
   emptyLabel?:string;
   compact?:boolean;
   renderIcon?:(item:InventorySlotItem)=>ReactNode;
-  onDragItem?:(id:string,event:DragEvent<HTMLButtonElement>)=>void;
-  onDragEnd?:()=>void;
+  dragEnabled?:boolean;
 }
-export function InventoryGrid({title,items,capacity,onSelect,selectable,actionLabel,emptyLabel='Espaço vazio',compact=false,renderIcon,onDragItem,onDragEnd}:Props){
+export function InventoryGrid({title,items,capacity,onSelect,selectable,actionLabel,emptyLabel='Espaço vazio',compact=false,renderIcon,dragEnabled=false}:Props){
   // Nunca ocultar itens caso um save legado já exceda o limite de exibição.
   const [selected,setSelected]=useState<string|null>(null);
   const total=compact?items.length:Math.max(capacity,items.length);
@@ -61,7 +60,7 @@ export function InventoryGrid({title,items,capacity,onSelect,selectable,actionLa
     <div className={styles.grid}>
       {slots.map((item,index)=>item
         ? <button key={item.id} type="button" data-testid={'inventory-item-'+item.id}
-          draggable={!!onDragItem} onDragStart={onDragItem?event=>onDragItem(item.id,event):undefined} onDragEnd={onDragEnd}
+          data-transfer-id={dragEnabled?item.id:undefined}
           onClick={()=>{if(onSelect&&(!selectable||selectable(item))){setSelected(null);onSelect(item.id);}else setSelected(current=>current===item.id?null:item.id);}}
           className={selected===item.id?styles.slotSelected:styles.slotFilled}
           aria-label={actionLabel? actionLabel(item):item.name+', quantidade '+item.quantity+', '+item.description+(item.levelLocked?', bloqueado por nível':'')}

@@ -1112,14 +1112,25 @@ try{
   assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>transfer.getByRole('button',{name:'Guardar',exact:true}).click())).status,'applied');
   await storage.getByTestId('inventory-item-gear-ring1-ci').waitFor();
   const stored=await inventoryRead();assert.equal(stored.warehouse.used,1);assert.equal(stored.warehouse.gear[0].enhancement,1);assert.equal(stored.warehouse.gear[0].favorite,true);assert.equal(stored.equipment.some(i=>i.id==='gear-ring1-ci'),false);
-  // Wait for the preceding mutation/refresh to finish before initiating the next drag.
-  const storedTile=storage.locator('[data-testid="inventory-item-gear-ring1-ci"][draggable="true"]');
-  await storedTile.waitFor({state:'visible'});
-  const bagTarget=ringsPage.getByTestId('warehouse-drop-bag').getByRole('heading',{name:'Mochila',exact:true});
-  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',async()=>{
-   await storedTile.hover();await ringsPage.mouse.down();
-   try{await bagTarget.hover();await bagTarget.hover();}finally{await ringsPage.mouse.up();}
-  })).status,'applied');
+  // Verify actual pointer movement and both directions, with no synthetic drop.
+  const dragGear=async(source,dest,heading)=>{
+   const tile=source.locator('[data-transfer-id="gear-ring1-ci"]');await tile.waitFor({state:'visible'});
+   const target=dest.getByRole('heading',{name:heading});
+   await tile.scrollIntoViewIfNeeded();await target.scrollIntoViewIfNeeded();
+   const from=await tile.boundingBox(),to=await target.boundingBox();assert.ok(from&&to);
+   await ringsPage.mouse.move(from.x+from.width/2,from.y+from.height/2);
+   await ringsPage.mouse.down();
+   try{
+    await ringsPage.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});
+    assert.equal(await dest.getAttribute('data-drop-active'),'true');
+   }finally{await ringsPage.mouse.up();}
+  };
+  const bagZone=ringsPage.getByTestId('warehouse-drop-bag'),storageZone=ringsPage.getByTestId('warehouse-drop-storage');
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dragGear(storage,bagZone,'Mochila'))).status,'applied');
+  await carried.getByTestId('inventory-item-gear-ring1-ci').waitFor();
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dragGear(carried,storageZone,/Armazém ·/))).status,'applied');
+  await storage.getByTestId('inventory-item-gear-ring1-ci').waitFor();
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dragGear(storage,bagZone,'Mochila'))).status,'applied');
   await carried.getByTestId('inventory-item-gear-ring1-ci').waitFor();
   assert.equal((await inventoryRead()).warehouse.used,0);
   // Reproduce the owner's Nv.22 vs Nv.28 report in the disposable DB only.
