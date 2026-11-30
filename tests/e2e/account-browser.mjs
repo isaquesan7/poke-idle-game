@@ -1112,7 +1112,14 @@ try{
   assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>transfer.getByRole('button',{name:'Guardar',exact:true}).click())).status,'applied');
   await storage.getByTestId('inventory-item-gear-ring1-ci').waitFor();
   const stored=await inventoryRead();assert.equal(stored.warehouse.used,1);assert.equal(stored.warehouse.gear[0].enhancement,1);assert.equal(stored.warehouse.gear[0].favorite,true);assert.equal(stored.equipment.some(i=>i.id==='gear-ring1-ci'),false);
-  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>storage.getByTestId('inventory-item-gear-ring1-ci').dragTo(ringsPage.getByTestId('warehouse-drop-bag')))).status,'applied');
+  // Wait for the preceding mutation/refresh to finish before initiating the next drag.
+  const storedTile=storage.locator('[data-testid="inventory-item-gear-ring1-ci"][draggable="true"]');
+  await storedTile.waitFor({state:'visible'});
+  const bagTarget=ringsPage.getByTestId('warehouse-drop-bag').getByRole('heading',{name:'Mochila',exact:true});
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',async()=>{
+   await storedTile.hover();await ringsPage.mouse.down();
+   try{await bagTarget.hover();await bagTarget.hover();}finally{await ringsPage.mouse.up();}
+  })).status,'applied');
   await carried.getByTestId('inventory-item-gear-ring1-ci').waitFor();
   assert.equal((await inventoryRead()).warehouse.used,0);
   // Reproduce the owner's Nv.22 vs Nv.28 report in the disposable DB only.
