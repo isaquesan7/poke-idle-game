@@ -227,7 +227,7 @@ async function exercise(browser, label, viewport) {
     Number(getComputedStyle(dialog.parentElement).zIndex)>9999),'Modal deve cobrir botões do jogo');
   const equipmentDetail=page.getByRole('dialog',{name:'Boné de Kanto'});
   await equipmentDetail.getByText('Atributos concedidos ao treinador',{exact:true}).waitFor();
-  const hpStat=equipmentDetail.locator('div').filter({has:equipmentDetail.getByText('HP',{exact:true})}).filter({has:equipmentDetail.getByText('+2',{exact:true})}).last();
+  const hpStat=equipmentDetail.getByTestId('equipment-detail-stat-hp');
   await hpStat.getByText('HP',{exact:true}).waitFor();
   await hpStat.getByText('+2',{exact:true}).waitFor();
   await page.getByRole('dialog',{name:'Boné de Kanto'}).getByRole('button',{name:'Cancelar'}).click();
