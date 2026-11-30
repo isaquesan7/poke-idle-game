@@ -28,6 +28,7 @@ export interface OnlineInventory {
  readonly extraBagSlots:number;
  readonly reforgeFragments?:number;
  readonly warehouse?:OnlineWarehouse;
+ readonly arenaSetDiscovered?:true;
 }
 const rec=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const int=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -64,7 +65,8 @@ export function inspectOnlineGear(v:unknown):OnlineGearInstance|null{
  return {...metadata,id:v.id,source:'drop',templateId:model.id,slot:model.slot,rarity,regionId:v.regionId,requiredLevel:v.requiredLevel,stats:Object.fromEntries(entries) as StatBonus};
 }
 export function inspectOnlineInventory(v:unknown):OnlineInventory|null{
- if(!rec(v)||Object.keys(v).filter(k=>k!=='reforgeFragments'&&k!=='warehouse').sort().join(',')!=='extraBagSlots,gear,version'||v.version!==1||!int(v.extraBagSlots,0,1000)||!Array.isArray(v.gear)||v.gear.length>ONLINE_BASE_BAG_SLOTS+v.extraBagSlots+9)return null;
+ if(!rec(v)||Object.keys(v).filter(k=>k!=='reforgeFragments'&&k!=='warehouse'&&k!=='arenaSetDiscovered').sort().join(',')!=='extraBagSlots,gear,version'||v.version!==1||!int(v.extraBagSlots,0,1000)||!Array.isArray(v.gear)||v.gear.length>ONLINE_BASE_BAG_SLOTS+v.extraBagSlots+9)return null;
+ if('arenaSetDiscovered' in v&&v.arenaSetDiscovered!==true)return null;
  if('reforgeFragments' in v&&!int(v.reforgeFragments,0,REFORGE_FRAGMENT_CAP))return null;
  const gear:OnlineGearInstance[]=[],ids=new Set<string>();
  for(const raw of v.gear){const item=inspectOnlineGear(raw);if(!item||ids.has(item.id))return null;ids.add(item.id);gear.push(item);}
@@ -75,7 +77,8 @@ export function inspectOnlineInventory(v:unknown):OnlineInventory|null{
   const entries=Object.entries(w.stacks);if(entries.some(([id,q])=>!warehouseStackKind(id)||!int(q,1,WAREHOUSE_STACK_CAP))||stored.length+entries.length>WAREHOUSE_SLOTS)return null;
   warehouse={gear:stored,stacks:Object.fromEntries(entries) as Record<string,number>};
  }
- return {version:1,extraBagSlots:v.extraBagSlots,gear,...(warehouse?{warehouse}:{}),...(typeof v.reforgeFragments==='number'?{reforgeFragments:v.reforgeFragments}:{})};
+ const discovered=v.arenaSetDiscovered===true||[...gear,...(warehouse?.gear??[])].some(reforgeArenaExclusive);
+ return {version:1,extraBagSlots:v.extraBagSlots,gear,...(discovered?{arenaSetDiscovered:true as const}:{}),...(warehouse?{warehouse}:{}),...(typeof v.reforgeFragments==='number'?{reforgeFragments:v.reforgeFragments}:{})};
 }
 export function onlineGearForSlot(inventory:OnlineInventory,itemId:string,slot:string,trainerLevel:number){
  return inventory.gear.find(i=>i.id===itemId&&i.slot===slot&&i.requiredLevel<=trainerLevel)??null;
