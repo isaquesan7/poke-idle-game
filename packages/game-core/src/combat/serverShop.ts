@@ -22,7 +22,7 @@ export function onlineShopProjection(raw:string){
  const gearItems=BASIC_GEAR_CATALOG.map(item=>({...item,
   owned:inventory.equipment.filter(i=>i.templateId===item.id).length,
   canBuy:!busy&&(inventory.bag.available??0)>0&&state.coins>=item.unitPrice&&state.trainer.level>=item.requiredLevel}));
- return {coins:state.coins,priceVersion:KANTO_BALL_SHOP_PRICE_POLICY.version,busy,items,gearItems,bagExpander:bagExpanderOffer(inventory.bag.capacity-ONLINE_BASE_BAG_SLOTS)};
+ return {coins:state.coins,priceVersion:KANTO_BALL_SHOP_PRICE_POLICY.version,busy,items,gearItems,bagExpander:{...bagExpanderOffer(inventory.bag.capacity-ONLINE_BASE_BAG_SLOTS,state.coins,busy||!!state.weeklyArena?.progress?.run||!!state.weeklyArena?.hardProgress?.run),capacity:inventory.bag.capacity}};
 }
 export function applyOnlineShopPurchase(raw:string,actionId:string,ballId:string,quantity:number){
  const projection=onlineShopProjection(raw);
@@ -45,4 +45,16 @@ export function applyOnlineGearPurchase(raw:string,templateId:string,serverId:st
  const purchase={itemId:templateId,instanceId:gear.id,quantity:1,cost:offer.unitPrice,currency:'coins',gear};
  const next=JSON.stringify(state);if(!onlineInventoryProjection(next))return null;
  return {raw:next,purchase};
+}
+
+/** Expansion is immediately applied to the server-owned save, not a bag stack. */
+export function applyOnlineBagExpansion(raw:string){
+ const projection=onlineShopProjection(raw);
+ if(!projection?.bagExpander.available)return null;
+ const state=JSON.parse(raw),offer=projection.bagExpander;
+ state.coins-=offer.price;
+ state.inventory.extraBagSlots+=offer.slots;
+ const next=JSON.stringify(state),after=onlineInventoryProjection(next);
+ if(!after||after.bag.capacity!==offer.capacity+offer.slots)return null;
+ return {raw:next,purchase:{itemId:offer.id,quantity:1,cost:offer.price,currency:offer.currency,slots:offer.slots,capacity:after.bag.capacity}};
 }

@@ -579,12 +579,12 @@ try{
   checkpoint("shop");
   // Shop checkout through the real browser. Fund only in disposable PG fixture.
   const shopFixture=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
-  const shopRaw=JSON.parse(shopFixture.journal.raw);shopRaw.coins=5000;
+  const shopRaw=JSON.parse(shopFixture.journal.raw);shopRaw.coins=15000;
   const ownedBefore=shopRaw.ballPocket.quantities['poke-ball']??0;
   shopFixture.journal.raw=JSON.stringify(shopRaw);
   await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(shopFixture)]);
   await page.locator('#online-refresh').click();
-  await page.getByText('Saldo: 5.000 moedas',{exact:true}).waitFor();
+  await page.getByText('Saldo: 15.000 moedas',{exact:true}).waitFor();
   const shopRead=async()=>{const q=await page.request.get(origin+'/api/v1/shop/current');assert.equal(q.status(),200);return q.json();};
   const shopBefore=await shopRead();assert.equal(shopBefore.items.length,3);
   assert.equal((await page.request.post(origin+'/api/v1/shop/purchase',{data:{actionId:'shop-tamper-browser-01',ballId:'poke-ball',quantity:2,expectedRevision:shopBefore.revision,unitPrice:0},headers:{Origin:origin}})).status(),400);
@@ -594,10 +594,10 @@ try{
   await responseFor(page,'/api/v1/shop/purchase',()=>page.locator('[data-shop-buy="poke-ball"]').click());
   const purchaseArgs=(await shopRequest).postDataJSON();
   assert.equal((await page.request.post(origin+'/api/v1/shop/purchase',{data:purchaseArgs,headers:{Origin:origin}})).status(),409);
-  await page.getByText('Saldo: 3.800 moedas',{exact:true}).waitFor();
+  await page.getByText('Saldo: 13.800 moedas',{exact:true}).waitFor();
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.getByText('Saldo: 3.800 moedas',{exact:true}).waitFor();
-  const shopAfter=await shopRead();assert.equal(shopAfter.coins,3800);assert.equal(shopAfter.items.find(i=>i.id==='poke-ball').owned,ownedBefore+2);
+  await page.getByText('Saldo: 13.800 moedas',{exact:true}).waitFor();
+  const shopAfter=await shopRead();assert.equal(shopAfter.coins,13800);assert.equal(shopAfter.items.find(i=>i.id==='poke-ball').owned,ownedBefore+2);
 
   // Buy from both categories in one actual authenticated Alpha checkout.
   const cartAlpha=await context.newPage();
@@ -607,7 +607,7 @@ try{
   await cartAlpha.getByTestId('shop-buy-poke-ball').click();
   await cartAlpha.getByRole('button',{name:'Equipamentos',exact:true}).click();
   for(const id of ['cap','visor','coat','battle-jacket','gloves','gloves-tech','pants','shoes','necklace','ring-a','ring-b','ring-c','ring-d','earrings']){
-    const art=cartAlpha.getByTestId('shop-item-'+id).locator('img');
+    const art=cartAlpha.getByTestId('shop-item-'+id).locator('img[src="/assets/gear-'+id+'.webp"]');
     await art.waitFor();
     assert.equal(await art.getAttribute('src'),'/assets/gear-'+id+'.webp');
     await art.evaluate(el=>el.decode());
@@ -634,11 +634,21 @@ try{
   assert.equal(cartPaid.purchase.cost,1800);assert.equal(cartPaid.purchase.items.length,2);
   assert.equal(cartPaid.revision,shopAfter.revision+1);
   await cartAlpha.getByText('Adicione itens para comprar de uma vez.').waitFor();
-  assert.equal((await shopRead()).coins,2000);
+  assert.equal((await shopRead()).coins,12000);
   await cart.getByRole('button',{name:'Continuar comprando'}).click();
   await cart.waitFor({state:'hidden'});
   await cartAlpha.getByRole('button',{name:'Expansores',exact:true}).click();
   await cartAlpha.getByRole('heading',{name:'Expansor de mochila'}).waitFor();
+  const expanderCard=cartAlpha.getByTestId('shop-item-bag-expander');
+  const expanderArt=expanderCard.locator('img[src="/assets/bag-expander.webp"]');
+  await expanderArt.waitFor();await expanderArt.evaluate(el=>el.decode());
+  const beforeExpansion=await shopRead();assert.equal(beforeExpansion.bagExpander.price,10000);
+  await cartAlpha.getByTestId('shop-buy-bag-expander').click();await openCart.click();await cart.waitFor();
+  const expansionPaid=await responseFor(cartAlpha,'/api/v1/shop/purchase',()=>cart.getByRole('button',{name:'Finalizar compra'}).click());
+  assert.equal(expansionPaid.purchase.cost,10000);assert.equal(expansionPaid.purchase.items[0].capacity,beforeExpansion.bagExpander.capacity+5);
+  await cartAlpha.getByText('Adicione itens para comprar de uma vez.').waitFor();
+  await cart.getByRole('button',{name:'Continuar comprando'}).click();await cart.waitFor({state:'hidden'});
+  const afterExpansion=await shopRead();assert.equal(afterExpansion.coins,2000);assert.equal(afterExpansion.bagExpander.price,15000);assert.equal(afterExpansion.bagExpander.capacity,beforeExpansion.bagExpander.capacity+5);
   assert.equal(await cartAlpha.getByRole('heading',{name:'Chances de encontrar Pokébolas'}).count(),0);
   await expand(cartAlpha,'Abrir mapa');
   await cartAlpha.getByRole('navigation',{name:'Navegação do jogo'}).getByRole('button',{name:'Ginásios',exact:true}).click();
@@ -931,17 +941,17 @@ try{
   // Inventory browser journey: only the disposable test fixture acquires gear.
   const inventoryRead=async()=>{const q=await page.request.get(origin+'/api/v1/inventory/current');assert.equal(q.status(),200);return q.json();};
   const invBefore=await inventoryRead();
-  assert.equal(invBefore.bag.capacity,15);assert.ok(Array.isArray(invBefore.equipment));
+  assert.equal(invBefore.bag.capacity,20);assert.equal(invBefore.bag.capacity,afterExpansion.bagExpander.capacity);assert.ok(Array.isArray(invBefore.equipment));
   const seededSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
   const seededRaw=JSON.parse(seededSave.journal.raw);
-  seededRaw.inventory={version:1,gear:[{"id":"gear-cap","source":"drop","templateId":"cap","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"hp":2}},{"id":"gear-visor","source":"drop","templateId":"visor","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"speed":2}}],extraBagSlots:2};
+  seededRaw.inventory={version:1,gear:[{"id":"gear-cap","source":"drop","templateId":"cap","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"hp":2}},{"id":"gear-visor","source":"drop","templateId":"visor","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"speed":2}}],extraBagSlots:seededRaw.inventory.extraBagSlots};
   seededRaw.wins=Math.max(4,seededRaw.wins);
   seededSave.journal.raw=JSON.stringify(seededRaw);
   await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(seededSave)]);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('[data-inventory-item="gear-cap"]').waitFor();
-  const inv=await inventoryRead();assert.equal(inv.bag.capacity,17);
-  assert.equal(await page.locator('#inventory-bag > .inv-tile').count(),17);
+  const inv=await inventoryRead();assert.equal(inv.bag.capacity,20);
+  assert.equal(await page.locator('#inventory-bag > .inv-tile').count(),20);
   assert.equal(await page.locator('#inventory-bag [data-empty="true"]').count(),inv.bag.available);
   assert.equal(await page.locator('#inventory-slots [data-equipment-slot]').count(),9);
   assert.equal(await page.locator('#inventory-capacity-track').evaluate(el=>el.value),inv.bag.used);
