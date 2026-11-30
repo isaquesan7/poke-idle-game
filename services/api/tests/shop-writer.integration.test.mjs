@@ -48,7 +48,7 @@ test('23F9A: canonical shop price, unlock, inventory and atomic checkout',async(
 });
 
 
-test('D4D: basic gear checkout is fixed, atomic and capacity-aware; expander disabled',async()=>{
+test('D4D: basic gear checkout is fixed, atomic and capacity-aware; bag expansion via cart',async()=>{
  const db=new URL(process.env.DATABASE_URL);assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'55432');assert.equal(db.pathname,'/kanto_ci');assert.equal(db.username,'kanto_ci');
  const pool=new pg.Pool({connectionString:db.href});let id;
  try{
@@ -62,7 +62,7 @@ test('D4D: basic gear checkout is fixed, atomic and capacity-aware; expander dis
   const buy=(templateId,expectedRevision,extra={})=>purchaseShopGear(pool,{accountId:id,actionId:randomUUID(),expectedRevision,templateId,...extra});
   const offer=core.onlineShopProjection(save.journal.raw);assert.equal(offer.gearItems.length,14);assert.equal(new Set(offer.gearItems.map(i=>i.slot)).size,9);
   assert.ok(offer.gearItems.every(i=>i.rarity==='common'&&i.unitPrice===1200&&Object.values(i.stats).join(',')==='1'));
-  assert.deepEqual(offer.bagExpander,{id:'bag-expander',name:'Expansor de mochila',slots:5,available:false,price:null,currency:null,withinLimit:true});
+  assert.deepEqual(offer.bagExpander,{id:'bag-expander',name:'Expansor de mochila',slots:5,available:true,price:5000,currency:'coins',withinLimit:true,maxExtra:85,capacity:15});
   assert.equal((await buy('bag-expander',0)).status,'invalid');assert.equal((await buy('cap',0,{unitPrice:0})).status,'invalid');
   const actionId=randomUUID();const race=await Promise.all([buy('cap',0,{actionId}),buy('cap',0,{actionId})]);assert.deepEqual(race.map(x=>x.status).sort(),['duplicate','purchased']);
   const first=race.find(x=>x.status==='purchased').purchase;assert.equal(first.cost,1200);assert.equal(first.gear.source,'shop');assert.deepEqual(first.gear.stats,{hp:1});
@@ -71,8 +71,15 @@ test('D4D: basic gear checkout is fixed, atomic and capacity-aware; expander dis
   for(let rev=3;rev<16;rev++)assert.equal((await buy('visor',rev)).status,'purchased');
   const full=await read();assert.equal(full.revision,16);assert.equal(full.raw.coins,6000);assert.equal(full.raw.inventory.gear.length,15);assert.equal(core.onlineInventoryProjection(JSON.stringify(full.raw)).bag.available,0);
   assert.equal((await buy('coat',16)).status,'unavailable');assert.deepEqual(await read(),full);
-  assert.equal((await reserveEncounter(pool,{accountId:id,actionId:randomUUID(),expectedRevision:16,regionId:1})).status,'reserved');
-  assert.equal((await buy('coat',17)).status,'busy');
+  const cart=(items,expectedRevision=16,actionId=randomUUID())=>purchaseShopCart(pool,{accountId:id,actionId,expectedRevision,items});
+  assert.equal((await cart([{itemId:'bag-expander',quantity:2}])).status,'invalid');
+  assert.equal((await cart([{itemId:'bag-expander',quantity:1},{itemId:'coat',quantity:1}])).status,'unavailable');assert.deepEqual(await read(),full);
+  const expandId=randomUUID(),expands=await Promise.all([cart([{itemId:'bag-expander',quantity:1}],16,expandId),cart([{itemId:'bag-expander',quantity:1}],16,expandId)]);
+  assert.deepEqual(expands.map(x=>x.status).sort(),['duplicate','purchased']);
+  const expanded=await read();assert.equal(expanded.revision,17);assert.equal(expanded.raw.coins,1000);assert.equal(expanded.raw.inventory.extraBagSlots,5);assert.deepEqual(expanded.raw.inventory.gear,full.raw.inventory.gear);assert.equal(core.onlineInventoryProjection(JSON.stringify(expanded.raw)).bag.capacity,20);
+  assert.equal((await cart([{itemId:'bag-expander',quantity:1}],17)).status,'unavailable');
+  assert.equal((await reserveEncounter(pool,{accountId:id,actionId:randomUUID(),expectedRevision:17,regionId:1})).status,'reserved');
+  assert.equal((await buy('coat',18)).status,'busy');assert.equal((await cart([{itemId:'bag-expander',quantity:1}],18)).status,'busy');
  }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
 });
 

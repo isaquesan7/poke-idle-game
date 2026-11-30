@@ -74,7 +74,7 @@ export async function purchaseShopGear(pool,params){
 export async function purchaseShopCart(pool,params){
  if(!params||Object.keys(params).sort().join(',')!=='accountId,actionId,expectedRevision,items'||
   typeof params.accountId!=='string'||!UUID.test(params.accountId)||typeof params.actionId!=='string'||!ACTION.test(params.actionId)||
-  !Number.isSafeInteger(params.expectedRevision)||params.expectedRevision<0||!Array.isArray(params.items)||params.items.length<1||params.items.length>17||params.items.some(x=>!x||Object.keys(x).sort().join(',')!=='itemId,quantity'||typeof x.itemId!=='string'||!/^[a-z][a-z-]{1,40}$/.test(x.itemId)||!Number.isSafeInteger(x.quantity)||x.quantity<1||x.quantity>50)||new Set(params.items.map(x=>x.itemId)).size!==params.items.length)return {status:'invalid'};
+  !Number.isSafeInteger(params.expectedRevision)||params.expectedRevision<0||!Array.isArray(params.items)||params.items.length<1||params.items.length>18||params.items.some(x=>!x||Object.keys(x).sort().join(',')!=='itemId,quantity'||typeof x.itemId!=='string'||!/^[a-z][a-z-]{1,40}$/.test(x.itemId)||!Number.isSafeInteger(x.quantity)||x.quantity<1||x.quantity>50)||new Set(params.items.map(x=>x.itemId)).size!==params.items.length)return {status:'invalid'};
  const {accountId,actionId,expectedRevision,items}=params,c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -94,8 +94,13 @@ export async function purchaseShopCart(pool,params){
   // All purchases are evaluated against an in-memory candidate under one lock.
   // No intermediate save or receipt is persisted; any failure rolls back the entire cart.
   let raw=save.journal.raw;const purchases=[];
-  for(const {itemId,quantity} of items){
-   if(projection.items.some(i=>i.id===itemId)){
+  for(const {itemId,quantity} of [...items].sort((a,b)=>Number(b.itemId==='bag-expander')-Number(a.itemId==='bag-expander'))){
+   if(itemId==='bag-expander'){
+    if(quantity!==1)return await rollback(c,{status:'invalid'});
+    const next=core.applyOnlineBagExpansion(raw);
+    if(!next)return await rollback(c,{status:'unavailable'});
+    raw=next.raw;purchases.push(next.purchase);
+   }else if(projection.items.some(i=>i.id===itemId)){
     const next=core.applyOnlineShopPurchase(raw,randomUUID(),itemId,quantity);
     if(!next)return await rollback(c,{status:'unavailable'});
     raw=next;purchases.push(JSON.parse(raw).lastShopPurchase);
