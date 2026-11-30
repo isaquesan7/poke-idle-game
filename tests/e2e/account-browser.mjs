@@ -941,17 +941,17 @@ try{
   // Inventory browser journey: only the disposable test fixture acquires gear.
   const inventoryRead=async()=>{const q=await page.request.get(origin+'/api/v1/inventory/current');assert.equal(q.status(),200);return q.json();};
   const invBefore=await inventoryRead();
-  assert.equal(invBefore.bag.capacity,15);assert.ok(Array.isArray(invBefore.equipment));
+  assert.equal(invBefore.bag.capacity,20);assert.equal(invBefore.bag.capacity,afterExpansion.bagExpander.capacity);assert.ok(Array.isArray(invBefore.equipment));
   const seededSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
   const seededRaw=JSON.parse(seededSave.journal.raw);
-  seededRaw.inventory={version:1,gear:[{"id":"gear-cap","source":"drop","templateId":"cap","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"hp":2}},{"id":"gear-visor","source":"drop","templateId":"visor","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"speed":2}}],extraBagSlots:2};
+  seededRaw.inventory={version:1,gear:[{"id":"gear-cap","source":"drop","templateId":"cap","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"hp":2}},{"id":"gear-visor","source":"drop","templateId":"visor","slot":"hat","rarity":"common","regionId":1,"requiredLevel":1,"stats":{"speed":2}}],extraBagSlots:seededRaw.inventory.extraBagSlots};
   seededRaw.wins=Math.max(4,seededRaw.wins);
   seededSave.journal.raw=JSON.stringify(seededRaw);
   await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(seededSave)]);
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator('[data-inventory-item="gear-cap"]').waitFor();
-  const inv=await inventoryRead();assert.equal(inv.bag.capacity,17);
-  assert.equal(await page.locator('#inventory-bag > .inv-tile').count(),17);
+  const inv=await inventoryRead();assert.equal(inv.bag.capacity,20);
+  assert.equal(await page.locator('#inventory-bag > .inv-tile').count(),20);
   assert.equal(await page.locator('#inventory-bag [data-empty="true"]').count(),inv.bag.available);
   assert.equal(await page.locator('#inventory-slots [data-equipment-slot]').count(),9);
   assert.equal(await page.locator('#inventory-capacity-track').evaluate(el=>el.value),inv.bag.used);
