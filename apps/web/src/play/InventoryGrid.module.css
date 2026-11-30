@@ -60,3 +60,8 @@
 .levelTag[data-locked=true]{color:var(--color-danger);border-color:var(--color-danger)}
 
 .reforgeStars{position:absolute;top:3px;left:2px;right:2px;display:flex;justify-content:center;pointer-events:none}.reforgeStars span{font-size:clamp(.43rem,1.3vw,.65rem)}.favoriteMark{position:absolute;right:3px;top:15px;color:#f472b6;font-size:.65rem;pointer-events:none}
+
+.slotFilled[data-transfer-id],.slotSelected[data-transfer-id]{cursor:grab}.slotFilled[data-transfer-id]:active,.slotSelected[data-transfer-id]:active{cursor:grabbing}.quantity{pointer-events:none;background:var(--color-surface);border-radius:4px;padding:1px 3px;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis}
+
+/* Warehouse drag originates on the tile, never the nested asset. */
+.slotFilled[data-transfer-id] img,.slotSelected[data-transfer-id] img{pointer-events:none;user-select:none;-webkit-user-drag:none}

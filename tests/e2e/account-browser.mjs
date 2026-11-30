@@ -261,6 +261,9 @@ try{
   await alpha.getByRole('heading',{name:'Centro de Pesquisa',exact:true,level:1}).waitFor();
   await assertAccountBar(alpha);
   await alpha.getByTestId('mastery-pokemon-1').waitFor();
+  await alpha.getByTestId('mastery-family-4').click();
+  assert.equal(await alpha.getByTestId('mastery-family-4').getAttribute('aria-pressed'),'true');
+  await alpha.getByRole('button',{name:'Todas as famílias',exact:true}).click();
   assert.equal(await alpha.getByRole('checkbox',{name:'Selecionar Pokémon 1'}).isDisabled(),true);
   assert.equal(await alpha.getByRole('button',{name:'Enviar para pesquisa',exact:true}).isDisabled(),true);
   await alpha.getByRole('textbox',{name:'Buscar família ou espécie'}).fill('zz-no-result');
@@ -1109,8 +1112,25 @@ try{
   assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>transfer.getByRole('button',{name:'Guardar',exact:true}).click())).status,'applied');
   await storage.getByTestId('inventory-item-gear-ring1-ci').waitFor();
   const stored=await inventoryRead();assert.equal(stored.warehouse.used,1);assert.equal(stored.warehouse.gear[0].enhancement,1);assert.equal(stored.warehouse.gear[0].favorite,true);assert.equal(stored.equipment.some(i=>i.id==='gear-ring1-ci'),false);
-  await storage.getByTestId('inventory-item-gear-ring1-ci').click();
-  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>transfer.getByRole('button',{name:'Retirar',exact:true}).click())).status,'applied');
+  // Verify actual pointer movement and both directions, with no synthetic drop.
+  const dragGear=async(source,dest,heading)=>{
+   const tile=source.locator('[data-transfer-id="gear-ring1-ci"]');await tile.waitFor({state:'visible'});
+   const target=dest.getByRole('heading',{name:heading});
+   await tile.scrollIntoViewIfNeeded();await target.scrollIntoViewIfNeeded();
+   const from=await tile.boundingBox(),to=await target.boundingBox();assert.ok(from&&to);
+   await ringsPage.mouse.move(from.x+from.width/2,from.y+from.height/2);
+   await ringsPage.mouse.down();
+   try{
+    await ringsPage.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:12});
+    assert.equal(await dest.getAttribute('data-drop-active'),'true');
+   }finally{await ringsPage.mouse.up();}
+  };
+  const bagZone=ringsPage.getByTestId('warehouse-drop-bag'),storageZone=ringsPage.getByTestId('warehouse-drop-storage');
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dragGear(storage,bagZone,'Mochila'))).status,'applied');
+  await carried.getByTestId('inventory-item-gear-ring1-ci').waitFor();
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dragGear(carried,storageZone,/Armazém ·/))).status,'applied');
+  await storage.getByTestId('inventory-item-gear-ring1-ci').waitFor();
+  assert.equal((await responseFor(ringsPage,'/api/v1/inventory/loadout',()=>dragGear(storage,bagZone,'Mochila'))).status,'applied');
   await carried.getByTestId('inventory-item-gear-ring1-ci').waitFor();
   assert.equal((await inventoryRead()).warehouse.used,0);
   // Reproduce the owner's Nv.22 vs Nv.28 report in the disposable DB only.
@@ -1194,6 +1214,9 @@ try{
   const researchRead=async()=>{const q=await researchPage.request.get(origin+'/api/v1/mastery/current');assert.equal(q.status(),200);return q.json();};
   const researchBefore=await researchRead();
   assert.equal(researchBefore.busy,false);
+  const familyId=researchBefore.pokemon.find(p=>p.uid===duplicateUid).familyId;
+  await researchPage.getByTestId('mastery-family-'+familyId).click();
+  assert.equal(await researchPage.locator('[data-testid^="mastery-pokemon-"]').count(),researchBefore.pokemon.filter(p=>p.familyId===familyId).length);
   await responseFor(researchPage,'/api/v1/mastery/research',()=>researchPage.getByRole('button',{name:'Favoritar '+duplicateUid,exact:true}).click());
   await researchPage.getByRole('button',{name:'Remover favorito '+duplicateUid,exact:true}).waitFor();
   assert.equal(await selection.isDisabled(),true);
@@ -1251,7 +1274,9 @@ try{
   await tmPage.getByTestId('equipped-moves').getByText('flamethrower',{exact:true}).waitFor();
   await expand(tmPage,'Treinador');
   await tmNav.getByRole('button',{name:'Mochila',exact:true}).click();
-  await tmPage.getByTestId('tm-bag').getByRole('button',{name:'Consultar TM35 — Flamethrower'}).click();
+  const tmTile=tmPage.getByTestId('tm-bag').getByRole('button',{name:'Consultar TM35 — Flamethrower'});
+  assert.equal(await tmTile.locator('img[src="/assets/tm-disc.webp"]').count(),1);
+  await tmTile.click();
   const bagTm=tmPage.getByRole('dialog',{name:'TM35 — Flamethrower'});
   await bagTm.getByText('Pokémon compatíveis (46)',{exact:true}).waitFor();
   assert.equal(await bagTm.getByText('Squirtle',{exact:true}).count(),0);

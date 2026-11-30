@@ -34,14 +34,17 @@ interface Props {
   selectable?:(item:InventorySlotItem)=>boolean;
   actionLabel?:(item:InventorySlotItem)=>string;
   emptyLabel?:string;
+  compact?:boolean;
+  renderIcon?:(item:InventorySlotItem)=>ReactNode;
+  dragEnabled?:boolean;
 }
-export function InventoryGrid({title,items,capacity,onSelect,selectable,actionLabel,emptyLabel='Espaço vazio'}:Props){
+export function InventoryGrid({title,items,capacity,onSelect,selectable,actionLabel,emptyLabel='Espaço vazio',compact=false,renderIcon,dragEnabled=false}:Props){
   // Nunca ocultar itens caso um save legado já exceda o limite de exibição.
   const [selected,setSelected]=useState<string|null>(null);
-  const total=Math.max(capacity,items.length);
+  const total=compact?items.length:Math.max(capacity,items.length);
   const slots=Array.from({length:total},(_,i)=>items[i]??null);
   return <section className={styles.inventory} aria-label={title}>
-    <div className={styles.summary}>
+    {!compact&&<div className={styles.summary}>
       <span className={styles.counter}><i className="fa-solid fa-border-all" aria-hidden="true"/>
         <strong>{items.length} / {capacity}</strong><span>espaços ocupados</span>
       </span>
@@ -50,18 +53,20 @@ export function InventoryGrid({title,items,capacity,onSelect,selectable,actionLa
         aria-valuemax={capacity} aria-valuenow={Math.min(capacity,items.length)}>
         <span style={{width:Math.min(100,items.length/capacity*100)+'%'}}/>
       </div>
-    </div>
-    {items.length>capacity&&<p className={styles.overCapacity} role="status">
+    </div>}
+    {!compact&&items.length>capacity&&<p className={styles.overCapacity} role="status">
       Há itens acima da capacidade visual padrão. Nenhum item foi ocultado ou descartado.
     </p>}
     <div className={styles.grid}>
       {slots.map((item,index)=>item
         ? <button key={item.id} type="button" data-testid={'inventory-item-'+item.id}
+          data-transfer-id={dragEnabled?item.id:undefined}
           onClick={()=>{if(onSelect&&(!selectable||selectable(item))){setSelected(null);onSelect(item.id);}else setSelected(current=>current===item.id?null:item.id);}}
           className={selected===item.id?styles.slotSelected:styles.slotFilled}
           aria-label={actionLabel? actionLabel(item):item.name+', quantidade '+item.quantity+', '+item.description+(item.levelLocked?', bloqueado por nível':'')}
           title={item.name}>
-            <span className={styles.itemIcon}>{item.gearTemplateId?<GearArt id={item.gearTemplateId} rarity={item.rarity} fallback={item.icon}/>:isBallArtId(item.id)?<PokeballArt id={item.id}/>:<ItemArt id={item.id} fallback={item.icon} size={44}/>}</span>
+            <span className={styles.itemIcon}>{renderIcon?renderIcon(item):item.gearTemplateId?<GearArt id={item.gearTemplateId} rarity={item.rarity} fallback={item.icon}/>:isBallArtId(item.id)?<PokeballArt id={item.id}/>:<ItemArt id={item.id} fallback={item.icon} size={44}/>}</span>
+            {!item.gearTemplateId&&<span className={styles.quantity}>{item.quantity}</span>}
             {!!item.enhancement&&<span className={styles.reforgeStars}><GearStars rank={item.enhancement}/></span>}
             {item.favorite&&<span className={styles.favoriteMark} aria-label="Favorito" title="Protegido"><i className="fa-solid fa-heart"/></span>}
             {item.requiredLevel!==undefined&&<span className={styles.levelTag} data-locked={!!item.levelLocked} data-testid={'gear-level-'+item.id}>{item.levelLocked&&<i className="fa-solid fa-lock" aria-hidden="true"/>} Nv. {item.requiredLevel}</span>}

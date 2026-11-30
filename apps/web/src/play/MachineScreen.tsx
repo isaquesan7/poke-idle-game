@@ -1,3 +1,4 @@
+import {InventoryGrid} from './InventoryGrid';
 import {ItemArt} from './ItemArt';
 import {useState} from 'react';
 import type {MachineView} from './onlinePlay';
@@ -49,10 +50,10 @@ export function MachineBag({view}:{view:MachineView}){
  return <section className={css.bag} aria-label="Bolso de TMs" data-testid="tm-bag">
   <h3><ItemArt id="tm-disc"/> Máquinas Técnicas</h3>
   <p>Bolso de TMs · {owned.length} tipos · {owned.reduce((n,m)=>n+m.quantity,0)} unidades. Ensine golpes em Pokémon → Evolução.</p>
-  <div className={css.grid}>{owned.map(m=><button type="button" className={css.item+' '+css.bagItem} key={m.id} onClick={()=>setSelected(m.id)} aria-label={'Consultar '+title(m)}>
-   <div className={css.identity}><Disc machine={m}/><div><strong>{title(m)}</strong><small>{m.rarity?rarities[m.rarity]:''} · Quantidade: {m.quantity}</small></div></div></button>)}</div>
+  <InventoryGrid title="TMs na mochila" compact capacity={owned.length} items={owned.map(m=>({id:m.id,name:title(m),quantity:m.quantity,description:m.rarity?rarities[m.rarity]??'TM':'TM',icon:'fa-compact-disc'}))} onSelect={setSelected} actionLabel={i=>'Consultar '+i.name} renderIcon={i=>{const m=owned.find(m=>m.id===i.id);return m?<Disc machine={m}/>:null}}/>
   {!owned.length&&<p>Nenhuma TM na mochila.</p>}
   {machine&&<RegionDialog title={title(machine)} onClose={()=>setSelected(null)}>
+   <div className={css.identity}><Disc machine={machine}/><div><strong>{title(machine)}</strong><small>{machine.rarity?rarities[machine.rarity]:''}{machine.move?' · '+name(machine.move.type):''}</small></div></div>
    <p>Quantidade: {machine.quantity}. Ensine esta técnica na tela de Evolução de um Pokémon compatível.</p>
    <h3>Pokémon compatíveis ({machine.compatibleSpeciesIds.length})</h3>
    <div className={css.speciesGrid}>{machine.compatibleSpeciesIds.map(id=><div className={css.species} key={id}><PokemonArt id={id} name={speciesName(id)}/><small>{speciesName(id)}</small></div>)}</div>

@@ -869,7 +869,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                 </div>
               </>
             )}
-            {tab==='trainer'&&online&&trainerSection==='mastery'&&(onlineViews?.mastery?<MasteryScreen key={onlineViews.mastery.revision} view={onlineViews.mastery} busy={busy} onCommand={(command,revision)=>onlineExtra('mastery/research',{command},revision)}/>:<section className={styles.panel}>Centro de Pesquisa indisponível. <button className={styles.secondary} onClick={()=>void refreshOnline()}>Atualizar</button></section>)}
+            {tab==='trainer'&&online&&trainerSection==='mastery'&&(onlineViews?.mastery?<MasteryScreen view={onlineViews.mastery} busy={busy} onCommand={(command,revision)=>onlineExtra('mastery/research',{command},revision)}/>:<section className={styles.panel}>Centro de Pesquisa indisponível. <button className={styles.secondary} onClick={()=>void refreshOnline()}>Atualizar</button></section>)}
             {tab==='trainer'&&online&&trainerSection==='warehouse'&&inventory&&<WarehouseScreen inventory={inventory} machines={machineView??null} busy={busy||!!inventory.busy||!!(onlineViews?.arena?.activeMode||onlineViews?.arena?.run)} onTransfer={(command,revision)=>onlineExtra('inventory/loadout',{command},revision)}/>}
             {tab === 'trainer' && trainerSection!=='mastery' && trainerSection!=='warehouse' && <TrainerScreen view={view} data={data} {...(online?{controlledSection:trainerSection}:{})}
               revision={save.snapshot.revision} busy={busy||!!inventory?.busy}
@@ -877,8 +877,8 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
               onInvest={investTrainerBatch}
               onEquip={(slot,itemId)=>dispatch({type:'trainer',value:{type:'equip',slot,itemId}})}
               onTitle={titleId=>dispatch({type:'trainer',value:{type:'title',titleId}})}/> }
-            {tab==='trainer'&&trainerSection==='bag'&&machineView&&<section className={styles.panel}><MachineBag view={machineView}/></section>}
-            {tab==='trainer'&&trainerSection==='bag'&&megaView&&<MegaBag view={megaView} onEvolution={uid=>{openPokemon(uid);setPokemonSection('evolution')}}/>}
+            {tab==='trainer'&&trainerSection==='bag'&&machineView&&<section className={styles.panel+' '+styles.bagPocketSection}><MachineBag view={machineView}/></section>}
+            {tab==='trainer'&&trainerSection==='bag'&&megaView&&<div className={styles.bagPocketSection}><MegaBag view={megaView} onEvolution={uid=>{openPokemon(uid);setPokemonSection('evolution')}}/></div>}
             {tab==='arena'&&online&&(onlineViews?.arena?<ArenaScreen view={onlineViews.arena} busy={busy} onAction={(command,revision)=>onlineExtra(command.type==='start'?'arena/start':command.type==='challenge'?'arena/challenge':command.type==='purchase'?'arena/purchase':'arena/abandon',{command},revision)} onRefresh={()=>void refreshOnline()} onCollection={()=>setTab('collection')}/>:<section className={styles.panel}>Arena indisponível. <button className={styles.secondary} onClick={()=>void refreshOnline()}>Atualizar</button></section>)}
             {tab==='mega'&&online&&(megaView?<MegaSanctuary view={megaView} roster={data.roster} busy={busy} onChallenge={(command,revision)=>onlineExtra('mega/challenge',{command},revision)} onEvolution={uid=>{openPokemon(uid);setPokemonSection('evolution')}}/>:<section className={styles.panel}>Não foi possível carregar os requisitos do Santuário Mega. <button className={styles.secondary} onClick={()=>void refreshOnline()}>Atualizar</button> <button className={styles.secondary} onClick={()=>setTab('regions')}>Voltar às regiões</button></section>)}
             {tab === 'pokemon' && (
