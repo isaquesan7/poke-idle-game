@@ -269,7 +269,7 @@ export function TrainerScreen({view,data,revision,busy,onInvest,onEquip,onTitle,
             <span><small>TÍTULO ATIVO</small><strong>{view.title.name}</strong></span>
           </div>
           <TitlePicker selectedId={view.title.id} disabled={busy||submitting}
-            wins={totalWins} seenCount={seenCount} badgeCount={badgeCount} onSelect={onTitle}/>
+            wins={totalWins} seenCount={seenCount} badgeCount={badgeCount} onlineTitles={onlineInventory?.titles} onSelect={onTitle}/>
           <p className={styles.hint}>As insígnias conquistadas concedem bônus permanentes ao treinador.</p>
           <div className={styles.badgeHeading}>Insígnias ({view.badges.length}/8)</div>
           <div className={styles.badges}>
