@@ -78,3 +78,5 @@ export {reconcileOnlineAffinity,AFFINITY_IDLE_DAY_MS,AFFINITY_IDLE_GRACE_DAYS} f
 export {prepareRankedBattle,resolvePreparedRankedBattle,prepareRankedTeam} from './serverRankedBattle.js';
 
 export {rankedRatingChange,rankedDivision,rankedSeason,rankedMatchEligible,RANKED_INITIAL_RATING,RANKED_LIMITS} from '../progression/rankedRating.js';
+
+export {rankedSeasonReward,rankedAchievements,RANKED_ACHIEVEMENTS} from '../progression/rankedRewards.js';
