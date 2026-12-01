@@ -79,4 +79,4 @@ export {prepareRankedBattle,resolvePreparedRankedBattle,prepareRankedTeam} from 
 
 export {rankedRatingChange,rankedDivision,rankedSeason,rankedMatchEligible,RANKED_INITIAL_RATING,RANKED_LIMITS} from '../progression/rankedRating.js';
 
-export {rankedSeasonReward,rankedAchievements,RANKED_ACHIEVEMENTS} from '../progression/rankedRewards.js';
+export {applyRankedSeasonReward,rankedSeasonReward,rankedAchievements,RANKED_ACHIEVEMENTS} from '../progression/rankedRewards.js';
