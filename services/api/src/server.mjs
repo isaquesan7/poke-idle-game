@@ -6,7 +6,7 @@ import {claimRankedReward,readRankedRewards} from './rankedRewards.mjs';
 import {createServer} from 'node:http';
 import {createProxyReceiver} from './proxyKeyring.mjs';
 import {productionReleaseState} from './releaseActivation.mjs';
-import {HOMOLOGATION_OWNER} from './homologation.mjs';
+import {homologationAccountAllowed} from './homologation.mjs';
 import {loadWildEntropyKeyringFromEnv} from './wildEntropyKeyring.mjs';
 import {createHash} from 'node:crypto';
 import {enqueueAccountMail,mailKeyring} from './accountMailOutbox.mjs';
@@ -175,7 +175,7 @@ async function accountForSession(req){
      WHERE s.token_sha256=$1 AND s.revoked_at IS NULL
        AND s.expires_at>now() AND a.disabled_at IS NULL LIMIT 1`,[digest]);
   const account=result.rows[0]??null;
-  return release.privateHomologation&&account?.email!==HOMOLOGATION_OWNER?null:account;
+  return release.privateHomologation&&!homologationAccountAllowed(account?.email)?null:account;
 }
 function rejectCors(res){
   // Não permitir CORS. A futura página / consumirá /api no MESMO host.
@@ -337,7 +337,7 @@ const server=createServer(async(req,res)=>{
         identifier:quotaSubject(req),limit:30}))return;
       if(!await enforceThrottle(req,res,{scope:'login-email',
         identifier:cleanEmail,limit:6}))return;
-      if(release.privateHomologation&&cleanEmail!==HOMOLOGATION_OWNER)
+      if(release.privateHomologation&&!homologationAccountAllowed(cleanEmail))
         return json(res,401,{error:'Credenciais inválidas'});
       const users=await pool.query(
         'SELECT id,password_hash,email_verified_at FROM game_accounts WHERE email=$1 AND disabled_at IS NULL',
