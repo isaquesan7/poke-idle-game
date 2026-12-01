@@ -2757,3 +2757,5 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 
 - PVP05C — #351 integrada em 46dd802; quatro workflows SUCCESS HEAD 079b861 (46716112700/722/723/13073). Sem deploy.
 - PVP05D — candidata: seção Recompensas em Ranqueadas, consulta de temporadas encerradas e resgate com revisão, atualização do save e mensagens de status; rota claim no grupo ranked exclusivamente CI, sem alterações no gate. Títulos equipáveis e avisos ainda pendentes; validar CI e jornada HTTP/browser com SQL028–030 descartáveis antes de ativação. Cadastro OFF.
+
+- PVP05E — candidata títulos competitivos: cinco bônus diretos, seleção única, conquista sincronizada de standings no save sob lock e gate CI; preparadores de equipe e região e UI de seleção/atributos/avisos. Ainda requer CI, teste de ponta a ponta de desbloqueio/equipar/combate e revisão de persistência. Sem ativação SQL ou deploy. Cadastro OFF.

@@ -29,6 +29,7 @@ import {OnlineBattle} from './OnlineBattle';
 import { BallShopPreview } from './BallShopPreview';
 import {WarehouseScreen} from './WarehouseScreen';
 import { TrainerScreen } from './TrainerScreen';
+import {applyRankedTitleStats} from '@kanto/game-core';
 import {TitleUnlockNotice} from './TitleUnlockNotice';
 import {MasteryScreen} from './MasteryScreen';
 import {RankedScreen} from './RankedScreen';
@@ -463,7 +464,8 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const projected = data ? projectLegacyTrainer(data, BATTLE_SPECIES_CACHE, now) : null;
   const baseView = projected?.status === 'ready' ? projected.value : null;
   const inventory=onlineViews?.inventory;
-  const view=online?(baseView&&inventory?{...baseView,totals:inventory.totals}:null):baseView;
+  const equippedTitle=inventory?.titles.find(t=>t.active);
+  const view=online?(baseView&&inventory?{...baseView,totals:inventory.totals,title:equippedTitle?{...baseView.title,...equippedTitle}:baseView.title}:null):baseView;
   const active = data?.roster.find(p => p.uid === data.team[0]) ?? data?.roster[0];
   // Treinar uma captura NÃO altera o líder da Arena. Cada instância mantém seu UID.
   const focused = data?.roster.find(p => p.uid === selectedUid) ?? active;
@@ -512,13 +514,14 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const masteryStatPercent=(speciesId:number)=>masteryFor(speciesId)?.current.statPercent??0;
   const masteredSpecies=onlineViews?.mastery?.families.filter(f=>f.current.rank===5).flatMap(f=>f.speciesIds)??[];
   const arenaSetBonus=online?inventory?.arenaSet?.bonus??0:0;
+  const titleStats=(stats:ReturnType<typeof pokemonFinalStats>,uid:number)=>applyRankedTitleStats(stats,equippedTitle?.id,inventory?.titles.filter(t=>t.unlocked).map(t=>t.id),Boolean(data?.team.includes(uid)));
   const focusedStats = focused && focusedSpecies && view
-    ? applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(
+    ? titleStats(applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(
         focusedSpecies.base, focused.level, pokemonManual, view.totals, focused.affinity
-      ),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false) : null;
+      ),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false),focused.uid) : null;
   const activeManual = manualValues(active?.manual);
   const activeSpecies=active?kantoPokemonFormProfile(active.pokemonId,online?active.megaForm:undefined):null;
-  const activeStats=active&&activeSpecies&&view?applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(activeSpecies.base,active.level,activeManual,view.totals,active.affinity),masteryStatPercent(active.pokemonId)),arenaSetBonus,data?.team.includes(active.uid)??false):null;
+  const activeStats=active&&activeSpecies&&view?titleStats(applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(activeSpecies.base,active.level,activeManual,view.totals,active.affinity),masteryStatPercent(active.pokemonId)),arenaSetBonus,data?.team.includes(active.uid)??false),active.uid):null;
   const activeRemaining = active
     ? legacyPokemonManualBudget(active.level) -
       STATS.reduce((total,stat)=>total+activeManual[stat],0)
@@ -788,7 +791,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
 
   return (
     <div className={styles.appShell} data-testid="play-root" data-motion="full" data-theme="kanto-adventure">
-      {data&&<TitleUnlockNotice key={online?name:"local"} wins={typeof data.wins==="number"&&Number.isSafeInteger(data.wins)?data.wins:0} seenCount={Array.isArray(data.seen)?data.seen.length:0} badgeCount={data.badges.length}/>}
+      {data&&<TitleUnlockNotice key={online?name:"local"} wins={typeof data.wins==="number"&&Number.isSafeInteger(data.wins)?data.wins:0} seenCount={Array.isArray(data.seen)?data.seen.length:0} badgeCount={data.badges.length} onlineTitles={inventory?.titles}/>}
       <aside className={styles.sidebar}>
         <div className={styles.brand}><PokeballSymbol className={styles.brandBall}/>KANTO <strong>IDLE</strong><span className={styles.alpha}>ALPHA</span></div>
         <div className={styles.sidebarCaption}>SUA JORNADA</div>
@@ -996,7 +999,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                     if(!focusedSpecies||!view)return null;
                     const previewManual={...pokemonManual};
                     for(const stat of STATS)previewManual[stat]+=(increments[stat]??0);
-                    return applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(focusedSpecies.base,focused.level,previewManual,view.totals,focused.affinity),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false);
+                    return titleStats(applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(focusedSpecies.base,focused.level,previewManual,view.totals,focused.affinity),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false),focused.uid);
                   }}
                   onConfirm={investPokemonBatch}
                   onReset={()=>{

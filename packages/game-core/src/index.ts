@@ -226,3 +226,5 @@ export {KANTO_MEGA_REQUIREMENTS,onlineMegaProjection,quoteOnlineMegaTrial,applyO
 
 
 export {applyArenaSetStats,ARENA_SET_TIERS} from './stats/arenaSet.js';
+
+export {RANKED_TITLE_STATS,rankedTitleBonus,applyRankedTitleStats} from './progression/rankedTitleStats.js';
