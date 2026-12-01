@@ -14,10 +14,11 @@ function summary(row,accountId){
   opponentId:initiated?row.defender_id:row.challenger_id,
   opponentName:initiated?row.defender_name:row.challenger_name,
   outcome:initiated?row.outcome:invert(row.outcome),createdAt:row.created_at,
+  season:row.season,points:initiated?row.challenger_delta:row.defender_delta,rating:initiated?row.challenger_rating:row.defender_rating,
   revengeOf:row.revenge_of,unread:!initiated&&!row.defender_read_at,
   canRevenge:!initiated&&row.outcome==='win'&&!row.revenge_of&&!row.revenge_used};
 }
-const columns='m.id,m.challenger_id,m.defender_id,m.challenger_name,m.defender_name,m.outcome,m.created_at,m.revenge_of,m.defender_read_at,EXISTS(SELECT 1 FROM game_ranked_matches r WHERE r.revenge_of=m.id) AS revenge_used';
+const columns='m.id,m.challenger_id,m.defender_id,m.challenger_name,m.defender_name,m.outcome,m.created_at,m.revenge_of,m.defender_read_at,m.season,m.challenger_delta,m.defender_delta,m.challenger_rating,m.defender_rating,EXISTS(SELECT 1 FROM game_ranked_matches r WHERE r.revenge_of=m.id) AS revenge_used';
 function snapshot(row){
  const revision=Number(row.revision),save=row.state;
  if(!natural(revision)||row.schema_version!==2||save?.schemaVersion!==2||save.revision!==revision||
@@ -31,7 +32,7 @@ const visualState=s=>({round:s.turn,player:{activeIndex:s.player.activeIndex,fig
  leader:{activeIndex:s.leader.activeIndex,fighters:s.leader.fighters.map(publicFighter)},outcome:s.outcome});
 /** Both users must have verified, enabled accounts and complete competitive teams.
  * Direct opponent selection is PRIVATE only pending matchmaking/anti-farm gates.
- * No save mutations, PvE locks, rewards or rating. Offline defense is supported.
+ * No save mutations, PvE locks or item rewards. Offline defense is supported.
  */
 export async function challengeRanked(pool,params){
  if(!params||Object.keys(params).sort().join(',')!=='accountId,actionId,opponentId,revengeOf'||
@@ -67,15 +68,35 @@ export async function challengeRanked(pool,params){
   const core=await loadCombatAdapter(),start=core.prepareRankedBattle(first,second);
   if(!start)return await rollback(c,{status:'invalid-team'});
   // Resolve entirely inside the transaction; no seed or private save is persisted.
+  const clock=(await c.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms')).rows[0];
+  const now=Number(clock.ms),season=core.rankedSeason(now).id;
+  const dayStart=Math.floor(now/86400000)*86400000;
+  const counts=(await c.query(`SELECT count(*) FILTER (WHERE challenger_id=$1)::int AS daily,
+   count(*) FILTER (WHERE (challenger_id=$1 AND defender_id=$2) OR (challenger_id=$2 AND defender_id=$1))::int AS pair
+   FROM game_ranked_matches WHERE created_at>=to_timestamp($3::double precision/1000)
+    AND (challenger_id=$1 OR defender_id=$1)`,[accountId,opponentId,dayStart])).rows[0];
+  if(counts.daily>=core.RANKED_LIMITS.dailyChallenges||counts.pair>=core.RANKED_LIMITS.pairMatchesPerUtcDay)
+   return await rollback(c,{status:'daily-limit'});
+  await c.query('INSERT INTO game_ranked_standings(season,account_id) SELECT $1,unnest($2::uuid[]) ON CONFLICT DO NOTHING',[season,[accountId,opponentId]]);
+  const standings=(await c.query('SELECT account_id,rating FROM game_ranked_standings WHERE season=$1 AND account_id=ANY($2::uuid[]) ORDER BY account_id FOR UPDATE',[season,[accountId,opponentId]])).rows;
+  const ar=standings.find(s=>s.account_id===accountId).rating,br=standings.find(s=>s.account_id===opponentId).rating;
+  const strength=side=>side.fighters.reduce((sum,f)=>sum+Object.values(f.combatant.stats).reduce((a,b)=>a+b,0),0);
+  // The revenge uses the same fairness window, never bypasses the daily cap.
+  if(!core.rankedMatchEligible(ar,br,strength(start.player),strength(start.leader)))
+   return await rollback(c,{status:'outside-matchmaking'});
   const fight=core.resolvePreparedRankedBattle(start,()=>randomInt(2**32));
   if(fight.status!=='ok')return await rollback(c,{status:fight.status});
   const replay={version:1,initial:visualState(start),final:visualState(fight.final),
     turns:fight.turns,log:fight.log,frames:fight.frames,snapshots:fight.snapshots.map(visualState)};
+  const change=core.rankedRatingChange(ar,br,fight.outcome);
   const id=randomUUID();
   const inserted=await c.query(`INSERT INTO game_ranked_matches(id,challenger_id,defender_id,action_id,
-   challenger_name,defender_name,challenger_revision,defender_revision,revenge_of,outcome,replay)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb) RETURNING *`,
-   [id,accountId,opponentId,actionId,a.trainer_name,b.trainer_name,a.revision,b.revision,revengeOf,fight.outcome,JSON.stringify(replay)]);
+   challenger_name,defender_name,challenger_revision,defender_revision,revenge_of,outcome,replay,season,challenger_delta,defender_delta,challenger_rating,defender_rating,created_at)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,$16,to_timestamp($17::double precision/1000)) RETURNING *`,
+   [id,accountId,opponentId,actionId,a.trainer_name,b.trainer_name,a.revision,b.revision,revengeOf,fight.outcome,JSON.stringify(replay),season,change.challengerDelta,change.defenderDelta,change.challengerRating,change.defenderRating,now]);
+  for(const [id,rating,outcome] of [[accountId,change.challengerRating,fight.outcome],[opponentId,change.defenderRating,invert(fight.outcome)]]){
+   await c.query('UPDATE game_ranked_standings SET rating=$3,wins=wins+$4,losses=losses+$5,draws=draws+$6 WHERE season=$1 AND account_id=$2',[season,id,rating,Number(outcome==='win'),Number(outcome==='loss'),Number(outcome==='draw')]);
+  }
   await c.query('COMMIT');
   return {status:'applied',match:summary(inserted.rows[0],accountId)};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
@@ -100,4 +121,21 @@ export async function acknowledgeRankedChallenge(pool,accountId,matchId){
  if(!uuid(accountId)||!uuid(matchId))return {status:'invalid'};
  const result=await pool.query('UPDATE game_ranked_matches SET defender_read_at=COALESCE(defender_read_at,clock_timestamp()) WHERE defender_id=$1 AND id=$2 RETURNING id',[accountId,matchId]);
  return {status:result.rowCount?'ok':'missing'};
+}
+
+export async function readRankedLadder(pool,accountId,limit=50){
+ if(!uuid(accountId)||!Number.isSafeInteger(limit)||limit<1||limit>100)return {status:'invalid'};
+ const core=await loadCombatAdapter();
+ const clock=(await pool.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms')).rows[0];
+ const season=core.rankedSeason(Number(clock.ms));
+ const rows=await pool.query(`WITH ranked AS (
+ SELECT s.account_id,p.trainer_name,s.rating,s.wins,s.losses,s.draws,
+ row_number() OVER(ORDER BY s.rating DESC,s.wins DESC,s.account_id) AS place
+ FROM game_ranked_standings s JOIN game_accounts a ON a.id=s.account_id
+ JOIN game_profiles p ON p.account_id=s.account_id
+ WHERE s.season=$1 AND a.disabled_at IS NULL AND a.email_verified_at IS NOT NULL)
+ SELECT * FROM ranked WHERE place<=$2 OR account_id=$3 ORDER BY place`,[season.id,limit,accountId]);
+ const map=r=>({accountId:r.account_id,name:r.trainer_name,rating:r.rating,wins:r.wins,losses:r.losses,draws:r.draws,place:Number(r.place),division:core.rankedDivision(r.rating).id});
+ const own=rows.rows.find(r=>r.account_id===accountId.toLowerCase());
+ return {status:'ok',season,standings:rows.rows.filter(r=>Number(r.place)<=limit).map(map),self:own?map(own):{rating:core.RANKED_INITIAL_RATING,wins:0,losses:0,draws:0,place:null,division:core.rankedDivision(core.RANKED_INITIAL_RATING).id}};
 }
