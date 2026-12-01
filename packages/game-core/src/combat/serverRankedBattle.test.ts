@@ -1,3 +1,6 @@
+import {prepareRewardJournal} from '../legacy/rewardEvents.js';
+import {applyOnlineTrainerLoadout} from '../inventory/serverInventory.js';
+import {onlineMasteryProjection,applyOnlineResearch} from '../progression/serverMastery.js';
 import {describe,it,expect} from 'vitest';
 import {prepareRankedBattle,prepareRankedTeam,resolvePreparedRankedBattle} from './serverRankedBattle.js';
 import {canonicalOnlineGymPreparation} from './serverGymPreparation.js';
@@ -62,5 +65,29 @@ describe('PVP02 private ranked automatic engine',()=>{
    expect(resolvePreparedRankedBattle(a,r=>seed(n,r))).toMatchObject({status:'ok',outcome:'win'});
    expect(resolvePreparedRankedBattle(b,r=>seed(n,r))).toMatchObject({status:'ok',outcome:'loss'});
   }
+ });
+});
+
+describe('PVP03 competitive team persistence',()=>{
+ const raw=()=>{
+  const a=fixture();
+  return {...a,name:'Test',coins:0,losses:0,roster:a.roster.map(p=>({...p,xp:0})),ballPocket:{version:1,quantities:{}},evolutionStones:{}};
+ };
+ it('only accepts distinct owned UIDs, preserves adventure and supports incomplete setup',()=>{
+  const a=raw(),before=JSON.stringify(a);
+  expect(prepareRewardJournal(before)).not.toBeNull();
+  for(const uids of [[4,4],[99],[1,2,3,4],['1']])expect(applyOnlineTrainerLoadout(before,{kind:'competitive-team',uids}).status).not.toBe('ok');
+  const result=applyOnlineTrainerLoadout(before,{kind:'competitive-team',uids:[2,4]});
+  expect(result.status).toBe('ok');
+  if(result.status!=='ok')throw Error(result.status);
+  expect(JSON.parse(result.raw)).toEqual({...a,competitiveTeam:[2,4]});
+  expect(prepareRankedTeam(JSON.parse(result.raw))).toBeNull();
+  expect(applyOnlineTrainerLoadout(result.raw,{kind:'competitive-team',uids:[]}).status).toBe('ok');
+  expect(prepareRewardJournal(JSON.stringify({...a,competitiveTeam:[99]}))).toBeNull();
+ });
+ it('protects competitive-only member from research',()=>{
+  const a=raw(),before=JSON.stringify(a);
+  expect(onlineMasteryProjection(before)?.pokemon.find(p=>p.uid===4)?.blocked).toBe('team');
+  expect(applyOnlineResearch(before,{kind:'send',uids:[4]},1000).status).not.toBe('ok');
  });
 });

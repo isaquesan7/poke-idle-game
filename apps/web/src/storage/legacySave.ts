@@ -17,6 +17,7 @@ export interface LegacySave {
   readonly trainer: { readonly level: number; readonly [key: string]: unknown };
   readonly roster: readonly LegacyPokemon[];
   readonly team: readonly number[];
+  readonly competitiveTeam?: readonly number[];
   readonly badges: readonly string[];
   readonly [key: string]: unknown;
 }
@@ -54,6 +55,7 @@ export function parseLegacySave(raw: string | null): LegacySaveResult {
     && isNatural(p.affinity) && p.affinity <= 100)) {
     return { status: 'invalid' };
   }
+  if (value.competitiveTeam !== undefined && (!Array.isArray(value.competitiveTeam) || value.competitiveTeam.length > 3 || new Set(value.competitiveTeam).size !== value.competitiveTeam.length || !value.competitiveTeam.every(id => isNatural(id) && id > 0 && (value.roster as LegacyPokemon[]).some(p => p.uid === id)))) return { status: 'invalid' };
   return { status: 'valid', raw, save: value as unknown as LegacySave };
 }
 

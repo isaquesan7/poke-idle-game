@@ -129,6 +129,14 @@ function parseState(raw: string): ValidState | null {
     if (!positive(uid) || !uids.has(uid) || team.has(uid)) return null;
     team.add(uid);
   }
+  if (source.competitiveTeam !== undefined) {
+    if (!Array.isArray(source.competitiveTeam) || source.competitiveTeam.length > 3) return null;
+    const competitive = new Set<number>();
+    for (const uid of source.competitiveTeam as unknown[]) {
+      if (!positive(uid) || !uids.has(uid) || competitive.has(uid)) return null;
+      competitive.add(uid);
+    }
+  }
   if (record(source.expedition)) {
     const exp = source.expedition;
     if (!natural(exp.startedAt) || !natural(exp.lastClaimAt)
