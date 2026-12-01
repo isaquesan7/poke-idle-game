@@ -4,7 +4,7 @@ import type {StatBonus} from '@kanto/game-core';
 import {STAT_LABELS} from '../features/trainer/legacyProjection';
 import styles from './TitleUnlockNotice.module.css';
 
-export function TitleUnlockNotice({wins,seenCount,badgeCount,onlineTitles}:{wins:number;seenCount:number;badgeCount:number;onlineTitles?:readonly {id:string;name:string;stats:StatBonus;unlocked:boolean;directPokemon?:boolean}[]}){
+export function TitleUnlockNotice({wins,seenCount,badgeCount,onlineTitles}:{wins:number;seenCount:number;badgeCount:number;onlineTitles?:readonly {id:string;name:string;stats:StatBonus;unlocked:boolean;directPokemon?:boolean}[]|undefined}){
  const known=useRef<Set<string>|null>(null);
  const [queue,setQueue]=useState<string[]>([]);
  useEffect(()=>{
