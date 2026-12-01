@@ -1,0 +1,64 @@
+import {useEffect,useRef,useState} from 'react';
+import {kantoPokemonFormProfile} from '@kanto/game-core';
+import {PokemonArt} from './JourneyShell';
+import {readRankedView,rankedChallenge,rankedReplay,rankedAck} from './onlinePlay';
+import type {RankedView,RankedReplay,RankedMatch,RankedMember,RankedVisual} from './onlinePlay';
+import styles from './PlayApp.module.css';
+import css from './RankedScreen.module.css';
+const divisions:Record<string,string>={bronze:'Bronze',silver:'Prata',gold:'Ouro',platinum:'Platina',diamond:'Diamante',master:'Mestre',champion:'Campeão'};
+const outcome={win:'Vitória',loss:'Derrota',draw:'Empate'};
+const points=(n:number)=>(n>0?'+':'')+n+' pts';
+function Art({p}:{p:RankedMember}){return <PokemonArt id={kantoPokemonFormProfile(p.speciesId,p.megaForm)?.artId??p.speciesId} name={p.name}/>;}
+function Replay({value,onClose}:{value:RankedReplay;onClose:()=>void}){
+ const {replay,match,perspective}=value;
+ const [step,setStep]=useState(0),[playing,setPlaying]=useState(true);
+ const total=replay.snapshots.length;
+ useEffect(()=>{if(!playing||step>=total)return;const timer=window.setTimeout(()=>setStep(s=>Math.min(total,s+1)),650);return()=>window.clearTimeout(timer);},[playing,step,total]);
+ const state:RankedVisual=step===0?replay.initial:step>=total?replay.final:replay.snapshots[step-1]??replay.initial;
+ const party=(side:'player'|'leader',label:string)=><div className={css.party}><h3>{label}</h3>{state[side].fighters.map((p,i)=><div key={p.uid} className={css.fighter} data-active={i===state[side].activeIndex} data-ko={p.hp===0}><Art p={p}/><strong>{p.name} · Nv. {p.level}</strong><small>HP {p.hp}/{p.maxHp}</small><progress value={p.hp} max={p.maxHp}/><small>SP {p.sp}/{p.maxSp}</small><progress value={p.sp} max={p.maxSp}/>{p.hp===0&&<small>Nocauteado</small>}</div>)}</div>;
+ return <section className={styles.panel} data-testid="ranked-replay"><div className={css.heading}><h2>Batalha contra {match.opponentName}</h2><button className={styles.secondary} onClick={onClose}>Voltar às Ranqueadas</button></div>
+ <div className={css.parties}>{party(perspective,'Sua equipe')}{party(perspective==='player'?'leader':'player',match.opponentName)}</div>
+ <p>Rodada {state.round} · evento {step}/{total}</p>
+ <div className={css.actions}><button className={styles.secondary} onClick={()=>setPlaying(v=>!v)} disabled={step>=total}>{playing?'Pausar':'Continuar'}</button><button className={styles.secondary} onClick={()=>{setStep(0);setPlaying(true);}}>Reiniciar</button><button className={styles.secondary} onClick={()=>{setStep(total);setPlaying(false);}}>Ir ao resultado</button></div>
+ <div className={css.log} aria-label="Diário da batalha">{replay.log.slice(0,step).slice(-8).map((line,i)=><p key={i}>{line.replace(/\bplayer\b/g,perspective==='player'?'Sua equipe':match.opponentName).replace(/\bleader\b/g,perspective==='leader'?'Sua equipe':match.opponentName)}</p>)}</div>
+ {step>=total&&<h2 className={css.result} data-result={match.outcome}>{outcome[match.outcome]} · {points(match.points)}</h2>}</section>;
+}
+export function RankedScreen({onCollection}:{onCollection:()=>void}){
+ const [view,setView]=useState<RankedView|null>(null),[section,setSection]=useState<'challenge'|'ranking'|'history'>('challenge'),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[replay,setReplay]=useState<RankedReplay|null>(null);
+ const lock=useRef(false);
+ const pending=useRef<{opponentId:string;revengeOf:string|null;actionId:string}|null>(null);
+ const refresh=async()=>{const next=await readRankedView();setView(next);return next;};
+ useEffect(()=>{let alive=true;void readRankedView().then(v=>{if(alive)setView(v);});return()=>{alive=false;};},[]);
+ async function openReplay(match:RankedMatch){
+  if(lock.current)return;lock.current=true;setBusy(true);setMessage('');
+  try{const r=await rankedReplay(match.id);if(!r){setMessage('Batalha indisponível.');return;}setReplay(r);if(match.unread)await rankedAck(match.id);await refresh();}
+  catch{setMessage('Não foi possível carregar a batalha.');}finally{lock.current=false;setBusy(false);}
+ }
+ async function challenge(opponentId:string,revengeOf:string|null){
+  if(lock.current)return;lock.current=true;setBusy(true);setMessage('');
+  const old=pending.current;
+  const request=old?.opponentId===opponentId&&old.revengeOf===revengeOf?old:{opponentId,revengeOf,actionId:crypto.randomUUID()};
+  pending.current=request;
+  try{const result=await rankedChallenge(opponentId,revengeOf,request.actionId);if(result.status==='applied'||result.status==='replay'){
+    pending.current=null;const match=result.match;if(match){const r=await rankedReplay(match.id);if(r)setReplay(r);else setMessage('Batalha registrada. Consulte o histórico.');}setSection('history');
+   }else{pending.current=null;setMessage(({ 'daily-limit':'Limite diário atingido.','outside-matchmaking':'Adversário fora da faixa competitiva.','revenge-unavailable':'Revanche indisponível.','invalid-team':'Uma das equipes está incompleta.'} as Record<string,string>)[result.status]??'Desafio recusado pelo servidor.');}
+   await refresh();
+  }catch{setMessage('Resultado não confirmado. Consulte o histórico ou repita o mesmo desafio.');await refresh();}finally{lock.current=false;setBusy(false);}
+ }
+ if(replay)return <Replay key={replay.match.id} value={replay} onClose={()=>setReplay(null)}/>;
+ if(!view)return <section className={styles.panel}><h2>Ranqueadas</h2><p>Carregando ou indisponível.</p><button className={styles.secondary} onClick={()=>void refresh()}>Atualizar</button></section>;
+ const {ladder,history,opponents}=view,own=ladder.self;
+ return <div className={css.screen} data-testid="ranked-screen">
+ <section className={styles.panel}><div className={css.heading}><div><div className={styles.kicker}>COMPETIÇÃO · TEMPORADA {ladder.season.id}</div><h2>Ranqueadas</h2></div><button className={styles.secondary} disabled={busy} onClick={()=>void refresh()}>Atualizar</button></div>
+ <div className={css.metrics}><div><small>Divisão</small><strong data-division={own.division}>{divisions[own.division]??own.division}</strong><span>{own.rating.toLocaleString('pt-BR')} pontos</span></div><div><small>Posição</small><strong>{own.place===null?'—':'#'+own.place}</strong><span>Ranking global</span></div><div><small>Temporada</small><strong>{own.wins} V · {own.losses} D</strong><span>{own.draws} empates</span></div><div><small>Desafios restantes hoje</small><strong>{opponents.remaining}</strong><span>Reinício diário UTC</span></div></div>
+ <p>Temporada termina em {new Date(ladder.season.endMs).toLocaleString('pt-BR')} · Combate automático 3×3.</p>
+ <button className={styles.secondary} onClick={onCollection}>Editar Equipe Competitiva</button>
+ {history.unread>0&&<p role="status" className={css.notice}>{history.unread} desafio(s) recebido(s) ainda não lido(s).</p>}
+ </section>
+ <div className={css.actions} aria-label="Seções das Ranqueadas">{(['challenge','ranking','history'] as const).map((key,i)=><button key={key} aria-pressed={section===key} className={section===key?styles.primary:styles.secondary} onClick={()=>setSection(key)}>{['Desafiar','Ranking','Histórico'][i]}{key==='history'&&history.unread>0?' ('+history.unread+')':''}</button>)}</div>
+ {message&&<p role="status" className={styles.message}>{message}</p>}
+ {section==='challenge'&&<section className={styles.panel}><h2>Adversários disponíveis</h2>{!opponents.teamEligible?<p>Escale três Pokémon na Equipe Competitiva para participar.</p>:!opponents.opponents.length?<p>Nenhum adversário elegível no momento.</p>:<div className={css.opponents}>{opponents.opponents.map(p=><article className={css.opponent} key={p.accountId}><div><strong>{p.name}</strong><small>{divisions[p.division]} · {p.rating} pts</small></div><div className={css.preview}>{p.team.map((m,i)=><div key={i}><Art p={m}/><small>Nv. {m.level}</small></div>)}</div><button className={styles.primary} disabled={busy||opponents.remaining===0} onClick={()=>void challenge(p.accountId,null)}>Desafiar</button></article>)}</div>}</section>}
+ {section==='ranking'&&<section className={styles.panel}><h2>Ranking da temporada</h2><div className={css.history}>{ladder.standings.map(p=><article className={css.entry} key={p.accountId}><strong>#{p.place} · {p.name}</strong><span>{divisions[p.division]}</span><strong>{p.rating} pts</strong><small>{p.wins} V / {p.losses} D / {p.draws} E</small></article>)}{!ladder.standings.length&&<p>Ainda não há partidas nesta temporada.</p>}</div></section>}
+ {section==='history'&&<section className={styles.panel}><h2>Histórico de batalhas</h2><div className={css.history}>{history.matches.map(m=><article className={css.entry} key={m.id}><div><strong>{m.opponentName}</strong><small>{m.direction==='received'?'Desafio recebido':'Desafio iniciado'}{m.revengeOf?' · Revanche':''}{m.unread?' · Novo':''}</small><small>{new Date(m.createdAt).toLocaleString('pt-BR')}</small></div><strong data-result={m.outcome}>{outcome[m.outcome]} · {points(m.points)}</strong><div className={css.actions}><button className={styles.secondary} disabled={busy} onClick={()=>void openReplay(m)}>Ver batalha</button>{m.canRevenge&&<button className={styles.primary} disabled={busy||!opponents.teamEligible||!opponents.remaining} onClick={()=>void challenge(m.opponentId,m.id)}>Revanche</button>}</div></article>)}{!history.matches.length&&<p>Nenhuma batalha registrada.</p>}</div></section>}
+ </div>;
+}
