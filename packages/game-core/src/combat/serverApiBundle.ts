@@ -76,3 +76,5 @@ export {onlineReforgeProjection,applyOnlineReforge} from '../inventory/serverInv
 export {reconcileOnlineAffinity,AFFINITY_IDLE_DAY_MS,AFFINITY_IDLE_GRACE_DAYS} from '../affinity/affinityDynamics.js';
 
 export {prepareRankedBattle,resolvePreparedRankedBattle,prepareRankedTeam} from './serverRankedBattle.js';
+
+export {rankedRatingChange,rankedDivision,rankedSeason,rankedMatchEligible,RANKED_INITIAL_RATING,RANKED_LIMITS} from '../progression/rankedRating.js';
