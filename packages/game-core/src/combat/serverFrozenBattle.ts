@@ -1,3 +1,4 @@
+import {applyRankedTitleStats} from '../progression/rankedTitleStats.js';
 /**
  * ONLINE-01C-11 — offline pure adapter for a frozen SERVER-OWNED snapshot.
  * No database writes, transport, grants, captures, or client-supplied combatants.
@@ -34,7 +35,7 @@ export interface ServerBattleSnapshotV1 {
   readonly opponent:{readonly speciesId:number;readonly level:number};
   readonly trainer:{readonly level:number;readonly manual:Readonly<StatValues>;
     readonly equipped:Readonly<Partial<Record<EquipmentSlot,string>>>;
-    readonly title:string;readonly wins:number;readonly seen:readonly number[];
+    readonly title:string;readonly rankedTitles?:readonly string[];readonly wins:number;readonly seen:readonly number[];
     readonly badges:readonly string[];readonly inventory:OnlineInventory};
   readonly activePokemon:{
     readonly uid:number;readonly speciesId:number;readonly level:number;
@@ -140,7 +141,7 @@ export function canonicalFrozenCombatants(snapshot:unknown):
   if(!inspectOnlineInventory(trainer.inventory))return null;
   const bonuses=canonicalOnlineGymTrainerBonuses({version:1,mode:'normal',
     trainer:{level:trainer.level,manual:trainer.manual,equipped:trainer.equipped,title:trainer.title},
-    wins:trainer.wins,seen:trainer.seen,badges:trainer.badges,inventory:trainer.inventory});
+    wins:trainer.wins,seen:trainer.seen,badges:trainer.badges,inventory:trainer.inventory,rankedTitles:trainer.rankedTitles});
   if(!bonuses)return null;
   const trainerStats=bonuses.totals;
   const mastery=masteryBonusFromPoints(s.masteryPoints,player.speciesId);
@@ -150,8 +151,8 @@ export function canonicalFrozenCombatants(snapshot:unknown):
     ...(own.formId?{megaForm:own.formId}:{}),
     ...(equipped.some(m=>m.name==='return'||m.name==='frustration')?{affinity:player.affinity}:{}),
     // A regional snapshot always freezes team[0] from the server-owned save.
-    stats:applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(own.base,player.level,player.manual,
-      trainerStats,player.affinity),mastery.statPercent),bonuses.arenaSet.bonus,true),
+    stats:applyRankedTitleStats(applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(own.base,player.level,player.manual,
+      trainerStats,player.affinity),mastery.statPercent),bonuses.arenaSet.bonus,true),bonuses.activeTitle,trainer.rankedTitles,true),
     move:selected,moves:equipped,rank:equippedRanks[selected.name]??0,
     ...(Object.keys(ranks).length?{ranks:equippedRanks}:{})
   };
