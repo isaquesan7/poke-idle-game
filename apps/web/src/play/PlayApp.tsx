@@ -181,6 +181,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const [pokemonSection,setPokemonSection]=useState<PokemonSection>('profile');
   const [trainerSection,setTrainerSection]=useState<TrainerSection>('profile');
   const [collectionQuery, setCollectionQuery] = useState('');
+  const [collectionTeam,setCollectionTeam]=useState<'adventure'|'competitive'>('adventure');
   const [collectionFilter, setCollectionFilter] = useState<CollectionFilter>('all');
   const [collectionSort, setCollectionSort] = useState<CollectionSort>('recent');
   const [feedback, setFeedback] = useState('');
@@ -524,8 +525,16 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const seenDexIds: number[] = Array.isArray(data?.seen)
     ? data.seen.filter((id): id is number=>typeof id==='number'&&Number.isSafeInteger(id))
     : [];
+  const competitiveSelected=online&&collectionTeam==='competitive';
+  const displayedTeam=competitiveSelected?(data?.competitiveTeam??[]):(data?.team??[]);
+  const teamEditingBlocked=busy||Boolean(expedition);
+  const editCollectionTeam=(type:'add-team'|'remove-team'|'set-active',uid:number)=>{
+    if(!competitiveSelected){dispatch({type:'pokemon',value:{type,uid}});return;}
+    const uids=type==='add-team'?[...displayedTeam,uid]:type==='remove-team'?displayedTeam.filter(id=>id!==uid):[uid,...displayedTeam.filter(id=>id!==uid)];
+    void onlineExtra('inventory/loadout',{command:{kind:'competitive-team',uids}});
+  };
   const rosterFiltered = data?.roster.filter(p=>{
-    const inTeam=data.team.includes(p.uid);
+    const inTeam=displayedTeam.includes(p.uid);
     if (collectionFilter==='team'&&!inTeam) return false;
     if (collectionFilter==='reserve'&&inTeam) return false;
     const query=collectionQuery.trim().toLocaleLowerCase('pt-BR');
@@ -1187,21 +1196,25 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                   <div className={styles.collectionSummaryGroup}>
                     <div className={styles.collectionSummary}><strong>{data.roster.length}</strong><small>Capturados</small></div>
                     <div className={styles.collectionSummary}><strong>{caughtSpeciesCount}</strong><small>Espécies</small></div>
-                    <div className={styles.collectionSummary}><strong>{data.team.length}<span>/3</span></strong><small>Na equipe</small></div>
+                    <div className={styles.collectionSummary}><strong>{displayedTeam.length}<span>/3</span></strong><small>Na equipe</small></div>
                   </div>
                 </section>
                 <section className={styles.panel}>
                   <div className={styles.panelHeading}>
-                    <h2><i className="fa-solid fa-users" aria-hidden="true"/> Equipe atual</h2>
+                    <h2><i className="fa-solid fa-users" aria-hidden="true"/> {competitiveSelected?'Equipe Competitiva':'Equipe atual'}</h2>
                     {expedition && <span className={styles.teamLocked}>Equipe bloqueada: expedição ativa</span>}
                   </div>
-                  <div className={styles.teamSlots} aria-label="Equipe atual, até 3 Pokémon">
+                  {online&&<div className={styles.collectionFilters} aria-label="Selecionar modalidade da equipe">
+                      <button type="button" className={!competitiveSelected?styles.collectionFilterActive:styles.collectionFilter} aria-pressed={!competitiveSelected} onClick={()=>{setCollectionTeam('adventure');setCollectionFilter('all');}}>Equipe de Aventura</button>
+                      <button type="button" className={competitiveSelected?styles.collectionFilterActive:styles.collectionFilter} aria-pressed={competitiveSelected} onClick={()=>{setCollectionTeam('competitive');setCollectionFilter('all');}}>Equipe Competitiva</button>
+                    </div>}
+                    <div className={styles.teamSlots} aria-label="Equipe atual, até 3 Pokémon">
                     {[0,1,2].map(position=>{
-                      const uid=data.team[position];
+                      const uid=displayedTeam[position];
                       const pokemon=data.roster.find(p=>p.uid===uid);
                       return (
                         <article key={position} data-testid={'team-slot-'+position} className={pokemon?styles.teamSlot:styles.teamSlotEmpty}>
-                          <span className={styles.slotCaption}><i className={'fa-solid '+(position===0?'fa-crown':'fa-shield')} aria-hidden="true"/> {position===0?'Líder · Regiões':'Slot '+(position+1)}</span>
+                          <span className={styles.slotCaption}><i className={'fa-solid '+(position===0?'fa-crown':'fa-shield')} aria-hidden="true"/> {position===0?(competitiveSelected?'Líder · Ranqueadas':'Líder · Regiões'):'Slot '+(position+1)}</span>
                           {pokemon ? <>
                             <PokemonArt id={kantoPokemonFormProfile(pokemon.pokemonId,online?pokemon.megaForm:undefined)?.artId??pokemon.pokemonId} name={kantoPokemonFormProfile(pokemon.pokemonId,online?pokemon.megaForm:undefined)?.name??speciesName(pokemon.pokemonId)} />
                             <strong>{kantoPokemonFormProfile(pokemon.pokemonId,online?pokemon.megaForm:undefined)?.name??speciesName(pokemon.pokemonId)}</strong>
@@ -1213,14 +1226,14 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                                 onClick={()=>openPokemon(pokemon.uid)}>
                                 <i className="fa-solid fa-chart-simple" aria-hidden="true"/> Treinar</button>
                               <button type="button" className={styles.secondary}
-                                disabled={busy || Boolean(expedition) || data.team.length<=1}
+                                disabled={teamEditingBlocked || (!competitiveSelected&&displayedTeam.length<=1)}
                                 aria-label={'Remover UID '+pokemon.uid+' pelo slot da equipe'}
-                                onClick={()=>dispatch({type:'pokemon',value:{type:'remove-team',uid:pokemon.uid}})}>
+                                onClick={()=>editCollectionTeam('remove-team',pokemon.uid)}>
                                 <i className="fa-solid fa-user-minus" aria-hidden="true"/> Retirar</button>
                               {position>0&&<button type="button" className={styles.textButton}
-                                disabled={busy || Boolean(expedition)}
+                                disabled={teamEditingBlocked}
                                 aria-label={'Tornar líder UID '+pokemon.uid}
-                                onClick={()=>dispatch({type:'pokemon',value:{type:'set-active',uid:pokemon.uid}})}>
+                                onClick={()=>editCollectionTeam('set-active',pokemon.uid)}>
                                 <i className="fa-solid fa-crown" aria-hidden="true"/> Tornar líder</button>}
                             </div>
                           </> : <span className={styles.slotPlaceholder}><i className="fa-solid fa-plus" aria-hidden="true"/> Vazio</span>}
@@ -1228,7 +1241,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                       );
                     })}
                   </div>
-                  <p className={styles.disclaimer}>Máximo de 3 Pokémon. A equipe precisa manter pelo menos 1 integrante. Durante uma expedição não é possível adicionar, remover ou trocar o líder.</p>
+                  <p className={styles.disclaimer}>{competitiveSelected?'Escolha três Pokémon para as futuras Ranqueadas. A composição é independente da aventura e pode ficar incompleta durante a montagem.':'Máximo de 3 Pokémon. A equipe precisa manter pelo menos 1 integrante. Durante uma expedição não é possível adicionar, remover ou trocar o líder.'}</p>
                 </section>
                 <section className={styles.panel+' '+styles.collectionAllPanel}>
                   <div className={styles.collectionToolbar}>
@@ -1248,7 +1261,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                           className={collectionFilter===filter?styles.collectionFilterActive:styles.collectionFilter}
                           onClick={()=>setCollectionFilter(filter)}>
                           {filter==='all'?'Todos':filter==='team'?'Na equipe':'Reserva'}
-                          <span>{filter==='all'?data.roster.length:filter==='team'?data.team.length:data.roster.length-data.team.length}</span>
+                          <span>{filter==='all'?data.roster.length:filter==='team'?displayedTeam.length:data.roster.length-displayedTeam.length}</span>
                         </button>
                       ))}
                     </div>
@@ -1264,8 +1277,8 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                   </div>
                   <div className={styles.collectionGrid+' '+styles.collectionScroll} tabIndex={0} aria-label="Lista de todos os Pokémon">
                     {rosterFiltered.map(pokemon=>{
-                      const inTeam=data.team.includes(pokemon.uid);
-                      const leader=data.team[0]===pokemon.uid;
+                      const inTeam=displayedTeam.includes(pokemon.uid);
+                      const leader=displayedTeam[0]===pokemon.uid;
                       const formProfile=kantoPokemonFormProfile(pokemon.pokemonId,online?pokemon.megaForm:undefined);
                       const dex=formProfile?.name??speciesName(pokemon.pokemonId);
                       return (
@@ -1291,21 +1304,21 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                             {inTeam ? (
                               <button type="button" className={styles.secondary}
                                 aria-label={'Remover UID '+pokemon.uid+' da equipe'}
-                                disabled={busy || Boolean(expedition) || data.team.length<=1}
-                                onClick={()=>dispatch({type:'pokemon',value:{type:'remove-team',uid:pokemon.uid}})}>
+                                disabled={teamEditingBlocked || (!competitiveSelected&&displayedTeam.length<=1)}
+                                onClick={()=>editCollectionTeam('remove-team',pokemon.uid)}>
                                 <i className="fa-solid fa-user-minus" aria-hidden="true"/> Retirar</button>
                             ) : (
                               <button type="button" className={styles.primary}
                                 aria-label={'Adicionar UID '+pokemon.uid+' à equipe'}
-                                disabled={busy || Boolean(expedition) || data.team.length>=3}
-                                onClick={()=>dispatch({type:'pokemon',value:{type:'add-team',uid:pokemon.uid}})}>
+                                disabled={teamEditingBlocked || displayedTeam.length>=3}
+                                onClick={()=>editCollectionTeam('add-team',pokemon.uid)}>
                                 <i className="fa-solid fa-user-plus" aria-hidden="true"/> Escalar</button>
                             )}
                             {inTeam&&!leader&&(
                               <button type="button" className={styles.textButton}
                                 aria-label={'Tornar líder UID '+pokemon.uid+' pela coleção'}
-                                disabled={busy || Boolean(expedition)}
-                                onClick={()=>dispatch({type:'pokemon',value:{type:'set-active',uid:pokemon.uid}})}>
+                                disabled={teamEditingBlocked}
+                                onClick={()=>editCollectionTeam('set-active',pokemon.uid)}>
                                 <i className="fa-solid fa-crown" aria-hidden="true"/> Definir líder</button>
                             )}
                           </div>
