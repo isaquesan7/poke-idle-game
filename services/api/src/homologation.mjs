@@ -1,8 +1,20 @@
-/** Private owner-only homologation, bound to the already isolated Railway deployment.
+/** Private invite-only homologation, bound to the already isolated Railway deployment.
  * Public release and CI authorization remain independent.
  */
 import {evaluateReleaseConfig} from './releaseConfigPreflight.mjs';
 export const HOMOLOGATION_OWNER='owner@homologacao.invalid';
+export const HOMOLOGATION_GUESTS=Object.freeze([
+ 'teste1@homologacao.invalid','teste2@homologacao.invalid'
+]);
+export function homologationAccountAllowed(email){
+ return email===HOMOLOGATION_OWNER||HOMOLOGATION_GUESTS.includes(email);
+}
+export function assertHomologationAccounts(rows){
+ const owner=rows.find(row=>row.email===HOMOLOGATION_OWNER);
+ if(rows.length<1||rows.length>3||new Set(rows.map(row=>row.email)).size!==rows.length||
+    !owner||owner.disabled_at||rows.some(row=>!homologationAccountAllowed(row.email)||!row.email_verified_at||!row.account_id))
+   throw Error('Private homologation requires owner and only the two invited accounts');
+}
 const identity=Object.freeze({
  project:'5e70b6da-2aaa-4d6b-add7-3c69ac44b986',
  environment:'41df5039-d980-437a-ab9c-66b827695c67',
@@ -32,8 +44,6 @@ export function assertHomologationRuntime(env=process.env){
 }
 export async function assertHomologationOwner(pool){
  const result=await pool.query(`SELECT a.email,a.email_verified_at,a.disabled_at,p.account_id
- FROM game_accounts a LEFT JOIN game_profiles p ON p.account_id=a.id LIMIT 2`);
- if(result.rows.length!==1||result.rows[0].email!==HOMOLOGATION_OWNER||
-   !result.rows[0].email_verified_at||result.rows[0].disabled_at||!result.rows[0].account_id)
-   throw Error('Private homologation requires exactly one provisioned owner account');
+ FROM game_accounts a LEFT JOIN game_profiles p ON p.account_id=a.id LIMIT 4`);
+ assertHomologationAccounts(result.rows);
 }
