@@ -53,6 +53,18 @@ export function applyOnlineTrainerLoadout(raw:string,command:unknown){
  if(!record(command)||typeof command.kind!=='string')return {status:'invalid'} as const;
  const keys=Object.keys(command).sort().join(',');
  if(command.kind==='warehouse-deposit'||command.kind==='warehouse-withdraw')return applyOnlineWarehouse(raw,command);
+ if(command.kind==='competitive-team'){
+  if(keys!=='kind,uids'||!Array.isArray(command.uids)||command.uids.length>3||
+    !command.uids.every(id=>typeof id==='number'&&Number.isSafeInteger(id)&&id>0)||
+    new Set(command.uids).size!==command.uids.length)return {status:'invalid'} as const;
+  const c=checked(raw);if(!c)return {status:'invalid-save'} as const;
+  if(c.busy)return {status:'busy'} as const;
+  if(!command.uids.every(id=>c.state.roster.some((p:{uid:number})=>p.uid===id)))return {status:'unavailable'} as const;
+  c.state.competitiveTeam=[...command.uids];
+  const next=JSON.stringify(c.state);
+  if(!prepareRewardJournal(next))return {status:'invalid-save'} as const;
+  return {status:'ok',raw:next,totals:c.bonuses.totals} as const;
+ }
  if(command.kind==='equipment'){
   if(keys!=='itemId,kind,slot'||!SLOTS.includes(command.slot as EquipmentSlot)||!(command.itemId===null||typeof command.itemId==='string'))return {status:'invalid'} as const;
  }else if(command.kind==='title'){
