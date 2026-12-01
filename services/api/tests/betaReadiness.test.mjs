@@ -263,9 +263,9 @@ test('release Web allows all reviewed game routes only with production opt-in',(
  assert.equal(webOnlineRoute('/api/v1/unknown',env),null);
 });
 
-import {HOMOLOGATION_OWNER,assertHomologationApiScope} from '../src/homologation.mjs';
+import {HOMOLOGATION_OWNER,HOMOLOGATION_GUESTS,homologationAccountAllowed,assertHomologationAccounts,assertHomologationApiScope} from '../src/homologation.mjs';
 import {privateHomologationRole} from '../src/onlineRoutePolicy.mjs';
-test('private homologation: isolated deployment only, one owner, real migration checks and never public registration',async()=>{
+test('private homologation: isolated deployment only, owner and invited guests, real migration checks and never public registration',async()=>{
  const {env:releaseEnv,rows}=await activationFixture();
  const env={...releaseEnv,ONLINE_RELEASE_MODE:undefined,ONLINE_RELEASE_REVIEW_JSON:undefined,ONLINE_PUBLIC_SAVES_ENABLED:'false',ONLINE_REGISTRATION_ENABLED:'false',
  ONLINE_HOMOLOGATION_ENABLED:'true',RAILWAY_PROJECT_ID:'5e70b6da-2aaa-4d6b-add7-3c69ac44b986',RAILWAY_ENVIRONMENT_ID:'41df5039-d980-437a-ab9c-66b827695c67',RAILWAY_SERVICE_ID:'523ef5c2-4a8c-41da-9d3b-37733cd8f9aa',RAILWAY_ENVIRONMENT_NAME:'homologacao',ACCOUNT_MAIL_MODE:'off',RESEND_API_KEY:undefined,MAIL_FROM:undefined};
@@ -276,8 +276,22 @@ test('private homologation: isolated deployment only, one owner, real migration 
  for(const patch of [{RAILWAY_PROJECT_ID:'other'},{RAILWAY_ENVIRONMENT_NAME:'production'},{RAILWAY_SERVICE_ID:'other'},{NODE_ENV:'test'},{ONLINE_REGISTRATION_ENABLED:'true'},{ONLINE_PUBLIC_SAVES_ENABLED:'true'},{ONLINE_RELEASE_MODE:'reviewed'},{ONLINE_SHOP_CI_ONLY:'true'},{DATABASE_URL:'postgresql://fixture:fixture@other.railway.internal:5432/game'},{ONLINE_SIGNED_QUOTA_MODE:undefined},{ACCOUNT_MAIL_MODE:'resend'}])
   await assert.rejects(productionReleaseState(pool,{...env,...patch},{now}));
  owner.email='other@example.test';
- await assert.rejects(productionReleaseState(pool,env,{now}),/exactly one/);
+ await assert.rejects(productionReleaseState(pool,env,{now}),/only the two invited accounts/);
  owner.email=HOMOLOGATION_OWNER;
+ const guestRows=HOMOLOGATION_GUESTS.map((email,i)=>({email,email_verified_at:now,disabled_at:null,account_id:'guest-'+i}));
+ assert.doesNotThrow(()=>assertHomologationAccounts([owner,...guestRows]));
+ assert.doesNotThrow(()=>assertHomologationAccounts([owner,guestRows[0]]));
+ assert.doesNotThrow(()=>assertHomologationAccounts([owner,{...guestRows[0],disabled_at:now}]));
+ assert.throws(()=>assertHomologationAccounts(guestRows));
+ assert.throws(()=>assertHomologationAccounts([owner,...guestRows,{...guestRows[0],email:'intruder@example.test'}]));
+ assert.throws(()=>assertHomologationAccounts([owner,{...guestRows[0],email_verified_at:null}]));
+ assert.throws(()=>assertHomologationAccounts([owner,{...guestRows[0],account_id:null}]));
+ assert.throws(()=>assertHomologationAccounts([owner,guestRows[0],guestRows[0]]));
+ assert.equal(homologationAccountAllowed(HOMOLOGATION_OWNER),true);
+ for(const email of HOMOLOGATION_GUESTS)assert.equal(homologationAccountAllowed(email),true);
+ for(const email of [null,undefined,'other@example.test','teste3@homologacao.invalid','TESTE1@homologacao.invalid'])assert.equal(homologationAccountAllowed(email),false);
+ const groupPool={query:async(sql)=>sql.includes('game_accounts')?{rows:[owner,...guestRows]}:pool.query(sql)};
+ assert.deepEqual(await productionReleaseState(groupPool,env,{now}),{savesEnabled:true,registrationEnabled:false,privateHomologation:true});
  rows[0].checksum='0'.repeat(64);
  await assert.rejects(productionReleaseState(pool,env,{now}),/migrations not applied/);
  assert.throws(()=>assertHomologationApiScope({...env,RAILWAY_ENVIRONMENT_NAME:'production'}));
