@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
+import {readSaveWithAffinity} from '../src/affinitySync.mjs';
+import {changeTrainerLoadout} from '../src/trainerLoadoutWriter.mjs';
+import {readTrainerLoadout} from '../src/trainerLoadoutHttp.mjs';
+import {loadCombatAdapter} from '../src/battlePreview.mjs';
+import {buildPersistedBattleSnapshot} from '../src/battlePreparation.mjs';
 import {claimRankedReward,readRankedRewards} from '../src/rankedRewards.mjs';
 import {firstSave} from '../src/initialAdventure.mjs';
 import {challengeRanked,readRankedHistory,readRankedReplay,acknowledgeRankedChallenge,readRankedLadder,readRankedOpponents} from '../src/rankedMatches.mjs';
@@ -89,6 +94,70 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
   assert.equal(raw.coins,old.coins+10000);
   assert.equal(raw.inventory.reforgeFragments,(old.inventory.reforgeFragments??0)+200);
   assert.equal((await readRankedRewards(pool,a)).seasons[0].claimed,true);
+
+  // PVP06: synchronize earned titles through the real locked save reader,
+  // then equip through the same transactional writer used by the HTTP route.
+  const selectTitle=(accountId,expectedRevision,titleId,actionId=randomUUID())=>
+   changeTrainerLoadout(pool,{accountId,expectedRevision,actionId,command:{kind:'title',titleId}});
+  assert.equal((await selectTitle(a,1,'ranked-duelist')).status,'unavailable');
+  const flags=['ONLINE_REGISTRATION_ENABLED','ONLINE_RANKED_CI_ONLY'];
+  const previousFlags=flags.map(key=>process.env[key]);
+  assert.equal(process.env.NODE_ENV,'test');
+  try{
+   for(const key of flags)process.env[key]='true';
+   const reads=await Promise.all([readSaveWithAffinity(pool,a),readSaveWithAffinity(pool,a)]);
+   assert.deepEqual(reads[0].state,reads[1].state);
+   assert.equal(Number(reads[0].revision),2);
+   const unlocked=JSON.parse(reads[0].state.journal.raw);
+   assert.deepEqual(unlocked.rankedTitles,['ranked-duelist']);
+   assert.equal(unlocked.trainer.title,'aprendiz');
+   assert.equal((await readSaveWithAffinity(pool,a)).state.revision,2);
+   assert.equal((await readSaveWithAffinity(pool,other)).state.revision,0);
+   assert.equal((await selectTitle(other,0,'ranked-duelist')).status,'unavailable');
+   const projection=await readTrainerLoadout(pool,a);
+   assert.equal(projection.status,'ok');
+   assert.equal(projection.titles.find(t=>t.id==='ranked-duelist').active,false);
+   assert.equal(projection.titles.find(t=>t.id==='ranked-duelist').directPokemon,true);
+   assert.equal(projection.titles.some(t=>t.id==='ranked-legend'),false);
+   assert.equal((await selectTitle(a,1,'ranked-duelist')).status,'stale');
+   const actionId=randomUUID();
+   const selections=await Promise.all([selectTitle(a,2,'ranked-duelist',actionId),selectTitle(a,2,'ranked-duelist',actionId)]);
+   assert.deepEqual(selections.map(s=>s.status).sort(),['applied','duplicate']);
+   const selected=await readSaveWithAffinity(pool,a);
+   assert.equal(Number(selected.revision),3);
+   const equipped=JSON.parse(selected.state.journal.raw);
+   assert.equal(equipped.trainer.title,'ranked-duelist');
+   assert.deepEqual(equipped.rankedTitles,['ranked-duelist']);
+   assert.deepEqual(equipped.team,unlocked.team);
+   assert.deepEqual(equipped.competitiveTeam,unlocked.competitiveTeam);
+   assert.deepEqual(equipped.roster,unlocked.roster);
+   const selectedProjection=await readTrainerLoadout(pool,a);
+   assert.deepEqual(selectedProjection.titles.filter(t=>t.active).map(t=>t.id),['ranked-duelist']);
+   const core=await loadCombatAdapter();
+   const baseTrio=core.prepareRankedTeam(unlocked),titledTrio=core.prepareRankedTeam(equipped);
+   assert.ok(baseTrio&&titledTrio);
+   assert.equal(titledTrio.length,3);
+   for(let i=0;i<3;i++){
+    assert.equal(titledTrio[i].uid,baseTrio[i].uid);
+    assert.equal(titledTrio[i].combatant.stats.attack,baseTrio[i].combatant.stats.attack+2);
+   }
+   const encounter={regionId:1,speciesId:16,level:3};
+   const oldSnapshot=await buildPersistedBattleSnapshot(reads[0].state,encounter,false);
+   const newSnapshot=await buildPersistedBattleSnapshot(selected.state,encounter,false);
+   assert.ok(oldSnapshot&&newSnapshot);
+   assert.equal(newSnapshot.trainer.title,'ranked-duelist');
+   assert.deepEqual(newSnapshot.trainer.rankedTitles,['ranked-duelist']);
+   const oldPair=core.canonicalFrozenCombatants(oldSnapshot),newPair=core.canonicalFrozenCombatants(newSnapshot);
+   assert.ok(oldPair&&newPair);
+   assert.equal(newPair.player.stats.attack,oldPair.player.stats.attack+2);
+   assert.deepEqual(newPair.wild,oldPair.wild);
+   assert.equal(core.canonicalFrozenCombatants({...newSnapshot,trainer:{...newSnapshot.trainer,rankedTitles:[]}}),null);
+   assert.deepEqual(core.canonicalFrozenCombatants(oldSnapshot),oldPair);
+   assert.deepEqual((await readRankedReplay(pool,b,id)).replay,replay.replay);
+  }finally{
+   flags.forEach((key,i)=>{if(previousFlags[i]===undefined)delete process.env[key];else process.env[key]=previousFlags[i];});
+  }
+
  }finally{
   if(ids.length)await pool.query('DELETE FROM game_accounts WHERE id=ANY($1::uuid[])',[ids]);
   await pool.query('DROP TABLE IF EXISTS game_ranked_reward_claims,game_ranked_matches,game_ranked_standings');await pool.end();
