@@ -12,6 +12,7 @@ function bonus(stats:Partial<StatValues>){
   return STATS.filter(stat=>stats[stat]).map(stat=>STAT_LABELS[stat]+' +'+stats[stat]).join(' · ');
 }
 interface Props{
+ onlineTitles?:readonly {id:string;name:string;stats:Partial<StatValues>;unlocked:boolean;directPokemon?:boolean}[];
  selectedId:string;
  disabled:boolean;
  wins:number;
@@ -19,10 +20,10 @@ interface Props{
  badgeCount:number;
  onSelect:(titleId:string)=>void;
 }
-export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSelect}:Props){
+export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSelect,onlineTitles}:Props){
   const [open,setOpen]=useState(false);
   const root=useRef<HTMLDivElement>(null);
-  const unlockedTitles=LEGACY_TITLES.filter(t=>legacyTitleProgress(t.id,wins,seenCount,badgeCount).unlocked);
+  const unlockedTitles:readonly {id:string;name:string;stats:Partial<StatValues>;directPokemon?:boolean}[]=onlineTitles?onlineTitles.filter(t=>t.unlocked):LEGACY_TITLES.filter(t=>legacyTitleProgress(t.id,wins,seenCount,badgeCount).unlocked);
   const current=unlockedTitles.find(x=>x.id===selectedId)??unlockedTitles[0]!;
   useEffect(()=>{
     if(!open)return;
@@ -62,7 +63,7 @@ export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSel
           <span className={styles.optionName}><i className="fa-solid fa-award" aria-hidden="true"/>
             {title.name}</span>
           <small>{title.id===current.id?'Em uso':'Disponível'}</small>
-          <span className={styles.tooltip} aria-hidden="true">Bônus: {bonus(title.stats)}</span>
+          <span className={styles.tooltip} aria-hidden="true">Bônus: {bonus(title.stats)} · {title.directPokemon?'Pokémon da equipe':'Treinador'}</span>
         </button>;
       })}
     </div>}
