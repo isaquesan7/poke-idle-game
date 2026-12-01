@@ -38,3 +38,21 @@ export async function claimRankedReward(pool,{accountId,season,expectedRevision}
   return {status:'applied',revision:nextRevision,reward};
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
 }
+
+export async function readRankedRewards(pool,accountId){
+ if(!uuid(accountId))return {status:'invalid'};
+ const core=await loadCombatAdapter();
+ const now=Number((await pool.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms')).rows[0].ms);
+ const current=core.rankedSeason(now).id;
+ const rows=(await pool.query(`SELECT s.season,s.rating,s.wins,s.losses,s.draws,c.claimed_at
+ FROM game_ranked_standings s LEFT JOIN game_ranked_reward_claims c USING(season,account_id)
+ WHERE s.account_id=$1 ORDER BY s.season DESC`,[accountId])).rows;
+ const wins=rows.reduce((n,s)=>n+s.wins,0);
+ const champion=rows.some(s=>s.season<current&&s.rating>=2000);
+ const titles=core.rankedAchievements(wins,champion);
+ const seasons=rows.filter(s=>s.season<current).flatMap(s=>{
+  const reward=core.rankedSeasonReward(s.rating,s.wins+s.losses+s.draws);
+  return reward?[{season:s.season,...reward,claimed:!!s.claimed_at}]:[];
+ });
+ return {status:'ok',wins,titles,seasons};
+}
