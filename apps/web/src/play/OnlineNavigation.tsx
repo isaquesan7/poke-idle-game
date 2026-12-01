@@ -30,8 +30,8 @@ const groups:readonly {id:Group;label:string;icon:string;links:readonly Destinat
 function activeGroup(tab:Tab,section:TrainerSection):Group|null{
  return tab==='battle'?'map':groups.find(g=>g.links.some(x=>x.tab===tab&&(tab!=='trainer'||x.trainerSection===section)))?.id??null;
 }
-interface Props{arenaAvailable?:boolean;megaAvailable?:boolean;masteryAvailable?:boolean;tab:Tab;trainerSection:TrainerSection;pokemonSection:PokemonSection;disabled:(tab:Tab)=>boolean;onNavigate:(destination:Destination)=>void}
-export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onNavigate,masteryAvailable=false,megaAvailable=false,arenaAvailable=false}:Props){
+interface Props{rankedAvailable?:boolean;arenaAvailable?:boolean;megaAvailable?:boolean;masteryAvailable?:boolean;tab:Tab;trainerSection:TrainerSection;pokemonSection:PokemonSection;disabled:(tab:Tab)=>boolean;onNavigate:(destination:Destination)=>void}
+export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onNavigate,masteryAvailable=false,megaAvailable=false,arenaAvailable=false,rankedAvailable=false}:Props){
  const current=activeGroup(tab,trainerSection);
  const [open,setOpen]=useState<Group|null>(current);
  const [mobileOpen,setMobileOpen]=useState(false);
@@ -58,7 +58,7 @@ export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onN
     aria-current={active?'page':undefined} disabled={disabled(item.tab)} onClick={()=>{closeMobile(mobileOpen);onNavigate(item)}}>
     <i className={'fa-solid '+item.icon} aria-hidden="true"/><span>{item.label}</span></button>;
  }
- const activeLabel=tab==='battle'?'Batalha regional':tab==='overview'?'Visão geral':tab==='shop'?'Loja':groups.flatMap(g=>g.links).find(item=>item.tab===tab&&(item.trainerSection===undefined||item.trainerSection===trainerSection)&&(item.pokemonSection===undefined||item.pokemonSection===pokemonSection))?.label??'Menu';
+ const activeLabel=tab==='battle'?'Batalha regional':tab==='overview'?'Visão geral':tab==='shop'?'Loja':tab==='ranked'?'Ranqueadas':groups.flatMap(g=>g.links).find(item=>item.tab===tab&&(item.trainerSection===undefined||item.trainerSection===trainerSection)&&(item.pokemonSection===undefined||item.pokemonSection===pokemonSection))?.label??'Menu';
  return <div ref={shell} className={styles.navigationShell} data-mobile-open={mobileOpen}>
   <button type="button" ref={toggle} className={styles.mobileMenuToggle} aria-label={mobileOpen?'Fechar menu':'Abrir menu'} aria-expanded={mobileOpen} aria-controls="online-game-navigation" onClick={()=>{if(!mobileOpen)setOpen(current);setMobileOpen(v=>!v)}}>
    <i className={'fa-solid '+(mobileOpen?'fa-xmark':'fa-bars')} aria-hidden="true"/><span>Menu</span><small>{activeLabel}</small><i className={'fa-solid '+(mobileOpen?'fa-chevron-up':'fa-chevron-down')} aria-hidden="true"/>
@@ -72,6 +72,7 @@ export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onN
     </button>
     <div id={'nav-'+group.id} hidden={open!==group.id} className={styles.menuChildren}>{group.links.filter(item=>(item.trainerSection!=='mastery'||masteryAvailable)&&(item.tab!=='mega'||megaAvailable)&&(item.tab!=='arena'||arenaAvailable)).map(item=>link(item,true))}</div>
   </div>)}
+  {rankedAvailable&&link({tab:'ranked',label:'Ranqueadas',icon:'fa-ranking-star'})}
   {link({tab:'shop',label:'Loja',icon:'fa-store'})}
  </nav>
  </div>;
