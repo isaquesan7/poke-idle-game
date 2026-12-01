@@ -47,3 +47,8 @@ export async function assertHomologationOwner(pool){
  FROM game_accounts a LEFT JOIN game_profiles p ON p.account_id=a.id LIMIT 4`);
  assertHomologationAccounts(result.rows);
 }
+
+export function rankedHomologationEnabled(env=process.env){
+ if(env.ONLINE_HOMOLOGATION_ENABLED!=='true'||env.ONLINE_RANKED_HOMOLOGATION_ENABLED!=='true')return false;
+ try{assertHomologationApiScope(env);return true;}catch{return false;}
+}
