@@ -1,3 +1,4 @@
+import {RANKED_TITLE_STATS,applyRankedTitleStats} from '../progression/rankedTitleStats.js';
 /** ONLINE-01C-23B2B — PURE, server-owned Kanto Gym roster and bonus quote.
  *
  * No browser-supplied combatants/stats or arbitrary bonus totals. Equipment
@@ -126,13 +127,15 @@ export function canonicalOnlineGymTrainerBonuses(source:unknown):
   }
   const badgeDefs=KANTO_GYMS.slice(0,source.badges.length);
   const title=LEGACY_TITLES.find(t=>t.id===trainer.title);
-  if(!title||!legacyTitleIsUnlocked(
-      title.id,source.wins,source.seen.length,badgeDefs.length))
-    return null; // Fail closed, never silently upgrade or downgrade titles.
+  const ranked=typeof trainer.title==='string'&&Object.hasOwn(RANKED_TITLE_STATS,trainer.title);
+  const unlocked=source.rankedTitles;
+  if(unlocked!==undefined&&(!Array.isArray(unlocked)||new Set(unlocked).size!==unlocked.length||unlocked.some(id=>typeof id!=='string'||!Object.hasOwn(RANKED_TITLE_STATS,id))))return null;
+  if(ranked?(!Array.isArray(unlocked)||!unlocked.includes(trainer.title)):(!title||!legacyTitleIsUnlocked(title.id,source.wins,source.seen.length,badgeDefs.length)))return null;
+  const activeTitle=ranked?String(trainer.title):title!.id;
   const totals=trainerTotals({
     manual,
     equipment:items.map(item=>({slot:item.slot,stats:item.stats})),
-    activeTitle:title.stats,
+    activeTitle:ranked?{}:title!.stats,
     badges:badgeDefs.map(b=>({id:b.id,stats:b.badgeStats}))
   });
   const equipment=items.map(({slot,itemId})=>({slot,itemId}));
@@ -140,7 +143,7 @@ export function canonicalOnlineGymTrainerBonuses(source:unknown):
   if(!arenaSet)return null;
   return {
     manual,equipment,arenaSet,
-    activeTitle:title.id,badges:badgeDefs.map(g=>g.id),totals
+    activeTitle,badges:badgeDefs.map(g=>g.id),totals
   };
 }
 /** Shared canonical owned fighter for Gym and Santuário; caller selects a real UID. */
@@ -168,9 +171,9 @@ export function canonicalOnlineOwnedCombatant(source:RecordValue,p:unknown,bonus
       types:species.types,
       ...(species.formId?{megaForm:species.formId}:{}),
       ...(moves.some(m=>m.name==='return'||m.name==='frustration')?{affinity:p.affinity}:{}),
-      stats:applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(species.base,p.level,pokemonManual,
+      stats:applyRankedTitleStats(applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(species.base,p.level,pokemonManual,
         bonuses.totals,p.affinity),mastery.statPercent),bonuses.arenaSet.bonus,
-        Array.isArray(source.team)&&integer(p.uid,1,Number.MAX_SAFE_INTEGER)&&source.team.includes(p.uid)),
+        Array.isArray(source.team)&&integer(p.uid,1,Number.MAX_SAFE_INTEGER)&&source.team.includes(p.uid)),bonuses.activeTitle,source.rankedTitles,Array.isArray(source.team)&&source.team.includes(p.uid)),
       move:moves[0]!,moves,rank:ranks[moves[0]!.name]??0,ranks
     };
     return combatant;
