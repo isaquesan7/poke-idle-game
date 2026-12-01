@@ -37,7 +37,7 @@ function parse(raw:string){
  Object.entries(credited).some(([id,n])=>n>Number((research.points as Record<string,unknown>)[id]??0)))return null;
  const data=research as unknown as ResearchState;
  const busy=state.expedition!==null||state.pendingBattle!=null||state.gymSession!=null||state.lastBattle?.captureStatus==='available'||state.pendingRegionalLoot!=null||state.pendingExpeditionLoot!=null;
- const snapshot:ResearchSnapshot={roster:state.roster,team:state.team,favorites:data.favorites,points:data.points,busy};
+ const snapshot:ResearchSnapshot={roster:state.roster,team:[...new Set<number>([...state.team,...(state.competitiveTeam??[])])],favorites:data.favorites,points:data.points,busy};
  return {state,data,snapshot};
 }
 export function onlineMasteryProjection(raw:string){
