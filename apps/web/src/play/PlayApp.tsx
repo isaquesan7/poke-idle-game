@@ -778,7 +778,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
 
   return (
     <div className={styles.appShell} data-testid="play-root" data-motion="full" data-theme="kanto-adventure">
-      {data&&<TitleUnlockNotice key={online?name:"local"} wins={data.wins} seenCount={data.seen.length} badgeCount={data.badges.length}/>}
+      {data&&<TitleUnlockNotice key={online?name:"local"} wins={typeof data.wins==="number"&&Number.isSafeInteger(data.wins)?data.wins:0} seenCount={Array.isArray(data.seen)?data.seen.length:0} badgeCount={data.badges.length}/>}
       <aside className={styles.sidebar}>
         <div className={styles.brand}><PokeballSymbol className={styles.brandBall}/>KANTO <strong>IDLE</strong><span className={styles.alpha}>ALPHA</span></div>
         <div className={styles.sidebarCaption}>SUA JORNADA</div>
