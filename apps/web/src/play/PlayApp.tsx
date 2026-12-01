@@ -527,7 +527,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
     : [];
   const competitiveSelected=online&&collectionTeam==='competitive';
   const displayedTeam=competitiveSelected?(data?.competitiveTeam??[]):(data?.team??[]);
-  const teamEditingBlocked=busy||Boolean(expedition);
+  const teamEditingBlocked=busy||Boolean(data?.expedition)||(competitiveSelected&&!!(onlineViews?.arena?.activeMode||onlineViews?.arena?.run));
   const editCollectionTeam=(type:'add-team'|'remove-team'|'set-active',uid:number)=>{
     if(!competitiveSelected){dispatch({type:'pokemon',value:{type,uid}});return;}
     const uids=type==='add-team'?[...displayedTeam,uid]:type==='remove-team'?displayedTeam.filter(id=>id!==uid):[uid,...displayedTeam.filter(id=>id!==uid)];
