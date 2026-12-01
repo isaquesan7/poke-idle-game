@@ -493,8 +493,8 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const levelMoves=[...nativeDamage,...machineMoves.filter(m=>m.category!=='status'&&!nativeDamage.some(x=>x.move.name===m.name)).map(move=>({move,learnedAt:0}))];
   const supportMoves=[...nativeSupport,...machineMoves.filter(m=>m.category==='status'&&!nativeSupport.some(x=>x.move.name===m.name)).map(move=>({move,learnedAt:0}))];
   const currentMoveName=typeof focused?.moveName==='string'?focused.moveName:'';
-  const currentMove=[...nativeDamage,...nativeSupport].find(x=>x.move.name===currentMoveName)?.move??machineMoves.find(m=>m.name===currentMoveName)??KANTO_BATTLE_MOVES[currentMoveName]
-    ??KANTO_SUPPORT_MOVES[currentMoveName]??focusedSpeciesFallback(focused?.pokemonId);
+  const moveByName=(name:string)=>machineMoves.find(m=>m.name===name)??[...nativeDamage,...nativeSupport].find(x=>x.move.name===name)?.move??KANTO_BATTLE_MOVES[name]??KANTO_SUPPORT_MOVES[name];
+  const currentMove=moveByName(currentMoveName)??focusedSpeciesFallback(focused?.pokemonId);
   const equippedNames=focused?(online?onlineMoveSlots(focused,currentMove?.name??'tackle'):pokemonMoveSlots(focused,currentMove?.name??'tackle')):[];
   const moveRanks=focused?.upgrades && typeof focused.upgrades==='object'
     ? focused.upgrades as Record<string,number> : {};
@@ -1085,12 +1085,12 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                   </div>
                   <div className={styles.moveList+' '+styles.pokemonEquippedGrid} aria-label="Golpes equipados" data-testid="equipped-moves">
                     {equippedNames.map((name,i)=><div key={name} className={styles.moveEquipped+' '+styles.pokemonMoveCard}>
-                      <div><strong><i className={'fa-solid '+(KANTO_SUPPORT_MOVES[name]?'fa-hand-sparkles':'fa-bolt')} aria-hidden="true"/> {name}</strong>
+                      <div><strong><i className={'fa-solid '+(moveByName(name)?.category==='status'?'fa-hand-sparkles':'fa-bolt')} aria-hidden="true"/> {name}</strong>
                         <span className={styles.pokemonMoveBadge}>{i===0?'★ Principal':'Equipado · slot '+(i+1)}</span>
                         <small>{i===0?'Principal':'Adicional'} ·
-                          {KANTO_SUPPORT_MOVES[name]?(name==='recover'?' Cura':' Suporte'):' Ataque'} ·
-                          {KANTO_SUPPORT_MOVES[name]||KANTO_BATTLE_MOVES[name]
-                            ?' '+kantoMoveSpCost((KANTO_SUPPORT_MOVES[name]??KANTO_BATTLE_MOVES[name])!)+' SP · PP '+(kantoMovePp(name)??'não catalogado')
+                          {moveByName(name)?.category==='status'?(name==='recover'?' Cura':' Suporte'):' Ataque'} ·
+                          {moveByName(name)
+                            ?' '+kantoMoveSpCost(moveByName(name)!)+' SP · PP '+(kantoMovePp(name)??'não catalogado')
                             :' Golpe provisório'}</small></div>
                       <div className={styles.moveActions}>
                         {i>0&&<button type="button" className={styles.secondary}
