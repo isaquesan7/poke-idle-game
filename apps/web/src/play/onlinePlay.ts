@@ -176,7 +176,8 @@ export type RankedStanding={accountId?:string;name?:string;rating:number;wins:nu
 export type RankedMatch={id:string;direction:'initiated'|'received';opponentId:string;opponentName:string;outcome:'win'|'loss'|'draw';createdAt:string;season:string;points:number;rating:number;revengeOf:string|null;unread:boolean;canRevenge:boolean};
 export type RankedMember={speciesId:number;name:string;level:number;megaForm?:KantoMegaFormId};
 export type RankedOpponent={accountId:string;name:string;rating:number;division:string;team:RankedMember[]};
-export type RankedView={ladder:{season:{id:string;startMs:number;endMs:number};standings:RankedStanding[];self:RankedStanding};history:{matches:RankedMatch[];unread:number};opponents:{teamEligible:boolean;remaining:number;opponents:RankedOpponent[]}};
+export type RankedReward={season:string;division:string;coins:number;fragments:number;claimed:boolean};
+export type RankedView={rewards?:{wins:number;titles:string[];seasons:RankedReward[]};ladder:{season:{id:string;startMs:number;endMs:number};standings:RankedStanding[];self:RankedStanding};history:{matches:RankedMatch[];unread:number};opponents:{teamEligible:boolean;remaining:number;opponents:RankedOpponent[]}};
 export type RankedFighter=RankedMember&{uid:number;hp:number;maxHp:number;sp:number;maxSp:number;status:string|null};
 export type RankedVisual={round:number;player:{activeIndex:number;fighters:RankedFighter[]};leader:{activeIndex:number;fighters:RankedFighter[]};outcome:string};
 export type RankedReplay={match:RankedMatch;perspective:'player'|'leader';replay:{initial:RankedVisual;final:RankedVisual;turns:number;log:string[];frames:KantoBattleVisualFrame[];snapshots:RankedVisual[]}};
@@ -192,3 +193,5 @@ export async function rankedReplay(matchId:string):Promise<RankedReplay|null>{
 export async function rankedAck(matchId:string){
  const r=await post('ranked/ack',{matchId});return r.ok;
 }
+
+export async function rankedClaim(season:string,expectedRevision:number){const r=await post('ranked/claim',{season,expectedRevision});return await r.json() as {status:string};}
