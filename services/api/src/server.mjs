@@ -1,3 +1,4 @@
+import {claimRankedReward,readRankedRewards} from './rankedRewards.mjs';
 /** ONLINE-01: API isolada e NÃO conectada ao /play.
  * Ativação de cadastro requer DATABASE_URL, APP_ORIGIN e
  * ONLINE_REGISTRATION_ENABLED=true. Nunca importa saves locais.
@@ -477,14 +478,17 @@ const server=createServer(async(req,res)=>{
       if(!account.email_verified_at)return json(res,403,{error:'E-mail não verificado'});
       if(!await enforceThrottle(req,res,{scope:'ranked-account',identifier:account.id,limit:90}))return;
       if(read){
-        const [ladder,history,opponents]=await Promise.all([readRankedLadder(pool,account.id),readRankedHistory(pool,account.id),readRankedOpponents(pool,account.id)]);
-        return json(res,200,{status:'ok',ladder,history,opponents});
+        const [ladder,history,opponents,rewards]=await Promise.all([readRankedLadder(pool,account.id),readRankedHistory(pool,account.id),readRankedOpponents(pool,account.id),readRankedRewards(pool,account.id)]);
+        return json(res,200,{status:'ok',ladder,history,opponents,rewards});
       }
       const data=await readJson(req);
       let result;
       if(pathname.endsWith('/challenge')){
         if(Object.keys(data).sort().join(',')!=='actionId,opponentId,revengeOf')return json(res,400,{error:'Ação inválida'});
         result=await challengeRanked(pool,{accountId:account.id,...data});
+      }else if(pathname.endsWith('/claim')){
+        if(Object.keys(data).sort().join(',')!=='expectedRevision,season')return json(res,400,{error:'Ação inválida'});
+        result=await claimRankedReward(pool,{accountId:account.id,...data});
       }else{
         if(Object.keys(data).join(',')!=='matchId')return json(res,400,{error:'Ação inválida'});
         result=pathname.endsWith('/replay')?await readRankedReplay(pool,account.id,data.matchId):await acknowledgeRankedChallenge(pool,account.id,data.matchId);
