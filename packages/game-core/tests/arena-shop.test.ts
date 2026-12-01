@@ -52,6 +52,12 @@ describe('ARENA05 private catalog and checkout',()=>{
   expect(tm.balance).toBe(460);expect(JSON.parse(tm.raw).machineStock.tm26).toBe(1);
   expect(applyOnlineArenaPurchase(tm.raw,now,'tm26',id).status).toBe('weekly-limit');
   const gear=ok(applyOnlineArenaPurchase(tm.raw,now,'arena-legendary-hat',id,['attack','defense','specialDefense','speed']));
+  expect(onlineInventoryProjection(raw)?.arenaSetDiscovered).toBe(false);
+  expect(onlineInventoryProjection(tm.raw)?.arenaSetDiscovered).toBe(false);
+  expect(onlineInventoryProjection(gear.raw)?.arenaSetDiscovered).toBe(true);
+  expect(onlineInventoryProjection(gear.raw)?.arenaSet.count).toBe(0);
+  const discovered=JSON.parse(gear.raw);discovered.inventory.gear=[];
+  expect(onlineInventoryProjection(JSON.stringify(discovered))?.arenaSetDiscovered).toBe(true);
   expect(gear.balance).toBe(160);
   expect(JSON.parse(gear.raw).inventory.gear[0].stats).toEqual({attack:15,defense:15,specialDefense:15,speed:15});
   expect(applyOnlineArenaPurchase(tm.raw,now,'arena-legendary-hat',id).status).toBe('invalid');

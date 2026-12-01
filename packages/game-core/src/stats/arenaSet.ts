@@ -1,5 +1,5 @@
 /** ARENA08: only genuine equipped exclusive Arena legendary pieces count.
- * Flat bonuses are applied to the leader's final stats, not trainer totals.
+ * Flat bonuses are applied to the selected team's final stats, not trainer totals.
  * Tier amounts are TOTALS, not additive across milestones. */
 import {arenaLegendaryTemplate} from '../shop/arenaGearCatalog.js';
 import {inspectOnlineInventory,onlineGearForSlot} from '../inventory/onlineOwnership.js';
@@ -21,9 +21,9 @@ export function arenaSetProjection(raw:unknown,equipped:readonly {slot:string;it
  const bonus=[...ARENA_SET_TIERS].reverse().find(t=>t.pieces<=count)?.bonus??0;
  return {count,bonus,next:ARENA_SET_TIERS.find(t=>t.pieces>count)??null};
 }
-export function applyArenaSetStats(stats:Readonly<StatValues>,bonus:number,isLeader:boolean):StatValues{
+export function applyArenaSetStats(stats:Readonly<StatValues>,bonus:number,isTeamMember:boolean):StatValues{
  if(bonus!==0&&!ARENA_SET_TIERS.some(t=>t.bonus===bonus))throw new RangeError('Invalid Arena set tier');
  const result=zeroStats();
- for(const stat of STATS)result[stat]=stats[stat]+(isLeader?bonus:0);
+ for(const stat of STATS)result[stat]=stats[stat]+(isTeamMember?bonus:0);
  return result;
 }

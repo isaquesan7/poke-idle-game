@@ -57,7 +57,7 @@ export const LEGACY_BADGES: readonly LegacyBadge[] = [
 
 export const LEGACY_TITLES: readonly LegacyTitle[] = [
   { id: 'aprendiz', name: 'Aprendiz de Kanto', stats: { hp: 1 } },
-  { id: 'veterano', name: 'Veterano da Arena', stats: { attack: 2 } },
+  { id: 'veterano', name: 'Combatente Iniciante', stats: { attack: 2 } },
   { id: 'explorador', name: 'Explorador de Kanto', stats: { speed: 2 } },
   { id: 'mestre', name: 'Mestre de Ginásios', stats: KANTO_GYM_MASTER_TITLE_STATS },
   { id: 'lutador-kanto', name: 'Lutador de Kanto', stats: { attack: 4 } },

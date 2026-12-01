@@ -219,7 +219,7 @@ export function TrainerScreen({view,data,revision,busy,onInvest,onEquip,onTitle,
                 <GearCard key={slot} slot={slot} selected={equipped[slot]} onlineItem={onlineInventory?.equipment.find(item=>item.id===equipped[slot])}/>)}
             </div>
           </div>
-          {onlineInventory?.arenaSet&&<section className={styles.reforgeBox}><strong>Conjunto lendário da Arena · {onlineInventory.arenaSet.count}/9</strong><p>+{onlineInventory.arenaSet.bonus} em cada atributo final do Pokémon principal.</p><p>3 peças: +3 · 6 peças: +6 · 9 peças: +10</p></section>}
+          {onlineInventory?.arenaSetDiscovered&&onlineInventory.arenaSet&&<section className={styles.reforgeBox}><strong>Conjunto lendário da Arena · {onlineInventory.arenaSet.count}/9</strong><p>+{onlineInventory.arenaSet.bonus} em cada atributo final de todos os Pokémon da equipe.</p><p>3 peças: +3 · 6 peças: +6 · 9 peças: +10</p></section>}
           <p className={styles.hint}>Passe o mouse, toque ou navegue com Tab para ver os detalhes dos equipamentos. Para trocar, abra Equipamentos.</p>
         </section>
       </div>

@@ -29,6 +29,7 @@ import {OnlineBattle} from './OnlineBattle';
 import { BallShopPreview } from './BallShopPreview';
 import {WarehouseScreen} from './WarehouseScreen';
 import { TrainerScreen } from './TrainerScreen';
+import {TitleUnlockNotice} from './TitleUnlockNotice';
 import {MasteryScreen} from './MasteryScreen';
 import {ArenaScreen} from './ArenaScreen';
 import {MegaSanctuary,MegaEvolution,MegaBag} from './MegaScreen';
@@ -512,10 +513,10 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const focusedStats = focused && focusedSpecies && view
     ? applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(
         focusedSpecies.base, focused.level, pokemonManual, view.totals, focused.affinity
-      ),masteryStatPercent(focused.pokemonId)),arenaSetBonus,focused.uid===data?.team[0]) : null;
+      ),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false) : null;
   const activeManual = manualValues(active?.manual);
   const activeSpecies=active?kantoPokemonFormProfile(active.pokemonId,online?active.megaForm:undefined):null;
-  const activeStats=active&&activeSpecies&&view?applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(activeSpecies.base,active.level,activeManual,view.totals,active.affinity),masteryStatPercent(active.pokemonId)),arenaSetBonus,active.uid===data?.team[0]):null;
+  const activeStats=active&&activeSpecies&&view?applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(activeSpecies.base,active.level,activeManual,view.totals,active.affinity),masteryStatPercent(active.pokemonId)),arenaSetBonus,data?.team.includes(active.uid)??false):null;
   const activeRemaining = active
     ? legacyPokemonManualBudget(active.level) -
       STATS.reduce((total,stat)=>total+activeManual[stat],0)
@@ -777,6 +778,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
 
   return (
     <div className={styles.appShell} data-testid="play-root" data-motion="full" data-theme="kanto-adventure">
+      {data&&<TitleUnlockNotice key={online?name:"local"} wins={typeof data.wins==="number"&&Number.isSafeInteger(data.wins)?data.wins:0} seenCount={Array.isArray(data.seen)?data.seen.length:0} badgeCount={data.badges.length}/>}
       <aside className={styles.sidebar}>
         <div className={styles.brand}><PokeballSymbol className={styles.brandBall}/>KANTO <strong>IDLE</strong><span className={styles.alpha}>ALPHA</span></div>
         <div className={styles.sidebarCaption}>SUA JORNADA</div>
@@ -983,7 +985,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                     if(!focusedSpecies||!view)return null;
                     const previewManual={...pokemonManual};
                     for(const stat of STATS)previewManual[stat]+=(increments[stat]??0);
-                    return applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(focusedSpecies.base,focused.level,previewManual,view.totals,focused.affinity),masteryStatPercent(focused.pokemonId)),arenaSetBonus,focused.uid===data?.team[0]);
+                    return applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(focusedSpecies.base,focused.level,previewManual,view.totals,focused.affinity),masteryStatPercent(focused.pokemonId)),arenaSetBonus,data?.team.includes(focused.uid)??false);
                   }}
                   onConfirm={investPokemonBatch}
                   onReset={()=>{

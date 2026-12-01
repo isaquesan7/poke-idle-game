@@ -188,7 +188,7 @@ async function exercise(browser, label, viewport) {
     const portrait=document.querySelector('img[alt="Personagem original do treinador Kanto"]');
     return portrait?.complete&&portrait.naturalWidth>0;
   });
-  // D-051: ícones Font Awesome presentes, título bloqueado indisponível.
+  // D-051: ícones Font Awesome presentes, títulos não conquistados ausentes.
   await page.locator('.fa-solid.fa-user').first().waitFor();
   const titleSelect=page.getByRole('button',{name:'Título ativo do treinador'});
   assert.equal(await titleSelect.getAttribute('aria-expanded'),'false');
@@ -197,9 +197,11 @@ async function exercise(browser, label, viewport) {
   await choices.getByRole('button',{name:/Aprendiz de Kanto, bônus HP \+1/}).hover();
   await choices.getByText('Bônus: HP +1',{exact:true}).waitFor();
   await page.screenshot({path:new URL('trainer-title-list-'+label+'.png',shots).pathname,fullPage:true});
-  for(const title of ['Veterano da Arena','Explorador de Kanto','Mestre de Ginásios']){
-    assert.equal(await choices.getByRole('button',{name:new RegExp('^'+title)}).getAttribute('aria-disabled'),'true');
+  for(const title of ['Combatente Iniciante','Veterano da Arena','Explorador de Kanto','Mestre de Ginásios']){
+    assert.equal(await choices.getByRole('button',{name:new RegExp('^'+title)}).count(),0);
   }
+  assert.equal(await choices.getByRole('button').count(),1);
+  assert.equal(await page.getByTestId('title-unlock-notice').count(),0);
   assert.equal((await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),SAVE)).revision,0);
   await titleSelect.click();
   const boulder=page.getByLabel(/Rocha bloqueada.*Brock/);
