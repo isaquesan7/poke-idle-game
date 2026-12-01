@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
+import {claimRankedReward,readRankedRewards} from '../src/rankedRewards.mjs';
 import {firstSave} from '../src/initialAdventure.mjs';
 import {challengeRanked,readRankedHistory,readRankedReplay,acknowledgeRankedChallenge,readRankedLadder,readRankedOpponents} from '../src/rankedMatches.mjs';
 test('private ranked candidate: offline defense, immutable replay, unique revenge, isolation',async()=>{
@@ -14,6 +15,7 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
   // Candidate schema isolated to disposable CI; no production migration gate change.
   await pool.query(await readFile(new URL('../sql/028_ranked_matches.sql',import.meta.url),'utf8'));
   await pool.query(await readFile(new URL('../sql/029_ranked_rating.sql',import.meta.url),'utf8'));
+  await pool.query(await readFile(new URL('../sql/030_ranked_rewards.sql',import.meta.url),'utf8'));
   const make=async(name,level)=>{
    const id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",[randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;ids.push(id);
    await pool.query('INSERT INTO game_profiles(account_id,trainer_name) VALUES($1,$2)',[id,name]);
@@ -73,8 +75,22 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
   assert.deepEqual((await readRankedReplay(pool,b,id)).replay,replay.replay);
   assert.deepEqual((await pool.query('SELECT account_id,state,revision FROM game_saves WHERE account_id=ANY($1::uuid[]) ORDER BY account_id',[ids])).rows,before);
   assert.equal((await readRankedHistory(pool,other)).matches.length,0);
+  const season='2020-01';
+  await pool.query('INSERT INTO game_ranked_standings(season,account_id,rating,wins,losses) VALUES($1,$2,1200,15,5)',[season,a]);
+  const view=await readRankedRewards(pool,a);
+  assert.ok(view.titles.includes('ranked-duelist'));
+  assert.deepEqual(view.seasons,[{season,division:'gold',coins:10000,fragments:200,claimed:false}]);
+  assert.equal((await claimRankedReward(pool,{accountId:other,season,expectedRevision:0})).status,'ineligible');
+  const claims=await Promise.all([claimRankedReward(pool,{accountId:a,season,expectedRevision:0}),claimRankedReward(pool,{accountId:a,season,expectedRevision:0})]);
+  assert.deepEqual(claims.map(c=>c.status).sort(),['applied','duplicate']);
+  const paid=(await pool.query('SELECT state,revision FROM game_saves WHERE account_id=$1',[a])).rows[0];
+  const raw=JSON.parse(paid.state.journal.raw),old=JSON.parse(before.find(s=>s.account_id===a).state.journal.raw);
+  assert.equal(Number(paid.revision),1);
+  assert.equal(raw.coins,old.coins+10000);
+  assert.equal(raw.inventory.reforgeFragments,(old.inventory.reforgeFragments??0)+200);
+  assert.equal((await readRankedRewards(pool,a)).seasons[0].claimed,true);
  }finally{
   if(ids.length)await pool.query('DELETE FROM game_accounts WHERE id=ANY($1::uuid[])',[ids]);
-  await pool.query('DROP TABLE IF EXISTS game_ranked_matches,game_ranked_standings');await pool.end();
+  await pool.query('DROP TABLE IF EXISTS game_ranked_reward_claims,game_ranked_matches,game_ranked_standings');await pool.end();
  }
 });
