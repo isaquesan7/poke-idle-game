@@ -78,6 +78,7 @@ export function buildBattleSnapshot(save,encounter,regionalPolicy,tmLoot=false){
       speciesId:encounter.speciesId,level:encounter.level
     },trainer:{level:trainerLevel,manual:trainerManual,
       equipped:raw.trainer.equipped,title:raw.trainer.title,
+      ...(raw.rankedTitles===undefined?{}:{rankedTitles:raw.rankedTitles}),
       wins:raw.wins,seen:raw.seen,badges:raw.badges,inventory:raw.inventory},
     activePokemon:{
       uid:selected.uid,speciesId:selected.pokemonId,
