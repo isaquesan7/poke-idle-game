@@ -6,7 +6,7 @@ import {
   expeditionRewards, LEGACY_EQUIPMENT_SLOTS,
   LEGACY_ITEMS, LEGACY_STARTERS, STATS, legacyPokemonManualBudget,
   KANTO_BATTLE_SPECIES, pokemonFinalStats, affinityRate, zeroStats,
-  kantoLevelMoves,kantoSupportMoves,KANTO_SUPPORT_MOVES,pokemonMoveSlots,
+  kantoLevelMoves,kantoSupportMoves,onlineNativeLevelMoves,KANTO_SUPPORT_MOVES,pokemonMoveSlots,
   legacyMoveRankLimits,KANTO_BATTLE_MOVES,kantoMoveSecondaryEffect,kantoRankedMovePower,
   kantoMoveSpCost,kantoMovePp,
   KANTO_EVOLUTION_STONES, kantoEvolutionOptions,
@@ -487,12 +487,13 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const machineView=online?onlineViews?.machines:null;
   const machineMoves=machineView?.pokemon.find(p=>p.uid===focused?.uid)?.learnedMachineMoves??[];
   const tmNames=new Set(machineMoves.map(m=>m.name));
-  const nativeDamage=focused?kantoLevelMoves(focused.pokemonId,focused.level):[];
-  const nativeSupport=focused?kantoSupportMoves(focused.pokemonId,focused.level):[];
+  const nativeOnline=focused&&online?onlineNativeLevelMoves(focused.pokemonId,focused.level):[];
+  const nativeDamage=online?nativeOnline.filter(x=>x.move.category!=='status'):focused?kantoLevelMoves(focused.pokemonId,focused.level):[];
+  const nativeSupport=online?nativeOnline.filter(x=>x.move.category==='status'):focused?kantoSupportMoves(focused.pokemonId,focused.level):[];
   const levelMoves=[...nativeDamage,...machineMoves.filter(m=>m.category!=='status'&&!nativeDamage.some(x=>x.move.name===m.name)).map(move=>({move,learnedAt:0}))];
   const supportMoves=[...nativeSupport,...machineMoves.filter(m=>m.category==='status'&&!nativeSupport.some(x=>x.move.name===m.name)).map(move=>({move,learnedAt:0}))];
   const currentMoveName=typeof focused?.moveName==='string'?focused.moveName:'';
-  const currentMove=KANTO_BATTLE_MOVES[currentMoveName]
+  const currentMove=[...nativeDamage,...nativeSupport].find(x=>x.move.name===currentMoveName)?.move??machineMoves.find(m=>m.name===currentMoveName)??KANTO_BATTLE_MOVES[currentMoveName]
     ??KANTO_SUPPORT_MOVES[currentMoveName]??focusedSpeciesFallback(focused?.pokemonId);
   const equippedNames=focused?(online?onlineMoveSlots(focused,currentMove?.name??'tackle'):pokemonMoveSlots(focused,currentMove?.name??'tackle')):[];
   const moveRanks=focused?.upgrades && typeof focused.upgrades==='object'
@@ -1165,10 +1166,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                           <small>{tmNames.has(move.name)?'Aprendido via TM':'Nv. '+learnedAt} · {move.type} · Precisão {move.accuracy}% ·
                             PP {kantoMovePp(move.name)??'não catalogado'} ·
                             Custo {kantoMoveSpCost(move)} SP</small>
-                          <small>{move.name==='growl'?'Reduz Ataque':
-                            move.name==='tail-whip'?'Reduz Defesa':
-                              move.name==='thunder-wave'?'Paralisa':
-                            move.name==='recover'?'Recupera até 50% do HP, no máximo 1 vez por batalha':'Envenena'}</small></div>
+                          <small>{({growl:'Reduz Ataque','tail-whip':'Reduz Defesa',leer:'Reduz Defesa','thunder-wave':'Paralisa','stun-spore':'Paralisa',glare:'Paralisa',hypnosis:'Induz sono','sleep-powder':'Induz sono',spore:'Induz sono','poison-powder':'Envenena',toxic:'Veneno progressivo',recover:'Recupera até 50% do HP',reflect:'Barreira contra ataques físicos','light-screen':'Barreira contra ataques especiais',safeguard:'Protege contra novos efeitos de status','calm-mind':'Eleva Ataque Especial e Defesa Especial','bulk-up':'Eleva Ataque e Defesa',protect:'Protege nesta rodada',rest:'Restaura HP e entra em sono','double-team':'Eleva evasão',roar:'Força troca do adversário',taunt:'Bloqueia golpes de suporte',torment:'Impede repetir o último golpe',snatch:'Rouba um suporte elegível','sunny-day':'Ativa sol','rain-dance':'Ativa chuva',sandstorm:'Ativa tempestade de areia',hail:'Ativa granizo'} as Record<string,string>)[move.name]??'Efeito de suporte'}</small></div>
                         <div className={styles.moveActions}>
                           {inSlots?<small>Equipado</small>:
                             <button type="button" className={styles.secondary}
