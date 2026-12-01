@@ -469,7 +469,7 @@ const server=createServer(async(req,res)=>{
       return json(res,['applied','replay'].includes(result.status)?200:result.status==='invalid'?400:result.status==='missing-save'?404:409,result);
     }
     if(onlineRouteGroup(pathname,'ranked')){
-      if(!enabled||!ciOnlineFeatureEnabled('ONLINE_RANKED_CI_ONLY'))return json(res,503,{error:'Ranqueadas em preparação'});
+      if(!enabled||(!release.rankedEnabled&&!ciOnlineFeatureEnabled('ONLINE_RANKED_CI_ONLY')))return json(res,503,{error:'Ranqueadas em preparação'});
       const read=pathname.endsWith('/current');
       if(req.method!==(read?'GET':'POST')||req.url!==pathname)return json(res,400,{error:'Requisição inválida'});
       if(!read)requireSameOrigin(req);
