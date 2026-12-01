@@ -139,3 +139,37 @@ export async function readRankedLadder(pool,accountId,limit=50){
  const own=rows.rows.find(r=>r.account_id===accountId.toLowerCase());
  return {status:'ok',season,standings:rows.rows.filter(r=>Number(r.place)<=limit).map(map),self:own?map(own):{rating:core.RANKED_INITIAL_RATING,wins:0,losses:0,draws:0,place:null,division:core.rankedDivision(core.RANKED_INITIAL_RATING).id}};
 }
+
+/** Bounded list of eligible real opponents; private saves never leave server. */
+export async function readRankedOpponents(pool,accountId){
+ if(!uuid(accountId))return {status:'invalid'};
+ accountId=accountId.toLowerCase();
+ const core=await loadCombatAdapter();
+ const now=Number((await pool.query('SELECT floor(extract(epoch from clock_timestamp())*1000)::bigint AS ms')).rows[0].ms);
+ const season=core.rankedSeason(now).id,dayStart=Math.floor(now/86400000)*86400000;
+ const own=(await pool.query(`SELECT s.*,COALESCE(t.rating,1000) AS rating FROM game_saves s
+ LEFT JOIN game_ranked_standings t ON t.account_id=s.account_id AND t.season=$2
+ WHERE s.account_id=$1`,[accountId,season])).rows[0];
+ const team=own?core.prepareRankedTeam(snapshot(own)):null;
+ const daily=Number((await pool.query('SELECT count(*) AS n FROM game_ranked_matches WHERE challenger_id=$1 AND created_at>=to_timestamp($2::double precision/1000)',[accountId,dayStart])).rows[0].n);
+ const remaining=Math.max(0,core.RANKED_LIMITS.dailyChallenges-daily);
+ if(!team||!remaining)return {status:'ok',teamEligible:!!team,remaining,opponents:[]};
+ const rows=await pool.query(`SELECT s.account_id,s.schema_version,s.revision,s.state,p.trainer_name,COALESCE(t.rating,1000) AS rating
+ FROM game_saves s JOIN game_accounts a ON a.id=s.account_id JOIN game_profiles p ON p.account_id=s.account_id
+ LEFT JOIN game_ranked_standings t ON t.account_id=s.account_id AND t.season=$2
+ WHERE s.account_id<>$1 AND a.disabled_at IS NULL AND a.email_verified_at IS NOT NULL
+ AND abs(COALESCE(t.rating,1000)-$3)<=$4
+ AND (SELECT count(*) FROM game_ranked_matches m WHERE m.created_at>=to_timestamp($5::double precision/1000)
+ AND ((m.challenger_id=$1 AND m.defender_id=s.account_id) OR (m.defender_id=$1 AND m.challenger_id=s.account_id)))<$6
+ ORDER BY abs(COALESCE(t.rating,1000)-$3),s.account_id LIMIT 100`,[accountId,season,own.rating,core.RANKED_LIMITS.ratingWindow,dayStart,core.RANKED_LIMITS.pairMatchesPerUtcDay]);
+ const strength=trio=>trio.reduce((sum,p)=>sum+Object.values(p.combatant.stats).reduce((a,b)=>a+b,0),0);
+ const opponents=[];
+ for(const row of rows.rows){
+  const other=core.prepareRankedTeam(snapshot(row));
+  if(!other||!core.rankedMatchEligible(own.rating,row.rating,strength(team),strength(other)))continue;
+  opponents.push({accountId:row.account_id,name:row.trainer_name,rating:row.rating,division:core.rankedDivision(row.rating).id,
+   team:other.map(p=>({speciesId:p.combatant.speciesId,name:p.combatant.name,level:p.combatant.level,megaForm:p.combatant.megaForm}))});
+  if(opponents.length>=10)break;
+ }
+ return {status:'ok',teamEligible:true,remaining,opponents};
+}
