@@ -12,7 +12,7 @@ function bonus(stats:Partial<StatValues>){
   return STATS.filter(stat=>stats[stat]).map(stat=>STAT_LABELS[stat]+' +'+stats[stat]).join(' · ');
 }
 interface Props{
- onlineTitles?:readonly {id:string;name:string;stats:Partial<StatValues>;unlocked:boolean;directPokemon?:boolean}[];
+ onlineTitles?:readonly {id:string;name:string;stats:Partial<StatValues>;unlocked:boolean;directPokemon?:boolean}[]|undefined;
  selectedId:string;
  disabled:boolean;
  wins:number;
