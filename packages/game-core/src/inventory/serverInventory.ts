@@ -1,3 +1,4 @@
+import {RANKED_TITLE_STATS} from '../progression/rankedTitleStats.js';
 /** 23F12D1: authoritative inventory projection and private trainer loadout transition.
  * Ownership is not an acquisition mechanism. No item grants, purchases or capacity changes.
  */
@@ -44,7 +45,8 @@ export function onlineInventoryProjection(raw:string){
  return {busy,warehouse:{capacity:WAREHOUSE_SLOTS,used:storedUsed,available:WAREHOUSE_SLOTS-storedUsed,gear:storedGear,stacks:storedStacks},bag:{capacity:ONLINE_BASE_BAG_SLOTS+inventory.extraBagSlots,used,available:Math.max(0,ONLINE_BASE_BAG_SLOTS+inventory.extraBagSlots-used),stacks},
   equipment:inventory.gear.map(i=>({...i,effectiveStats:reforgeStats(i.stats,i.enhancement??0),name:reforgedGearName((arenaLegendaryTemplate(i.templateId)??LEGACY_ITEMS.find(m=>m.id===i.templateId))!.name,i.enhancement??0),quantity:1,equipped:equippedIds.has(i.id),canEquip:i.requiredLevel<=state.trainer.level})),
   slots:SLOTS.map(slot=>({slot,itemId:bonuses.equipment.find(e=>e.slot===slot)?.itemId??null})),
-  titles:LEGACY_TITLES.map(t=>({...t,unlocked:legacyTitleIsUnlocked(t.id,state.wins,state.seen.length,state.badges.length),active:t.id===bonuses.activeTitle})),
+  titles:[...LEGACY_TITLES.map(t=>({...t,unlocked:legacyTitleIsUnlocked(t.id,state.wins,state.seen.length,state.badges.length),active:t.id===bonuses.activeTitle})),
+   ...Object.entries(RANKED_TITLE_STATS).filter(([id])=>Array.isArray(state.rankedTitles)&&state.rankedTitles.includes(id)).map(([id,stats])=>({id,name:({'ranked-duelist':'Duelista','ranked-elite':'Competidor de Elite','ranked-master':'Mestre do PvP','ranked-legend':'Lenda do PvP','ranked-season-champion':'Campeão da Temporada'} as Record<string,string>)[id]!,stats,unlocked:true,active:id===bonuses.activeTitle,directPokemon:true}))],
   badges:KANTO_GYMS.map(g=>({id:g.id,name:g.name,stats:g.badgeStats,earned:bonuses.badges.includes(g.id)})),
   totals:bonuses.totals,arenaSet:bonuses.arenaSet,arenaSetDiscovered:inventory.arenaSetDiscovered===true,
   reforge:{...reforgeInventoryProjection(inventory,[...equippedIds])!,busy}};
@@ -68,7 +70,7 @@ export function applyOnlineTrainerLoadout(raw:string,command:unknown){
  if(command.kind==='equipment'){
   if(keys!=='itemId,kind,slot'||!SLOTS.includes(command.slot as EquipmentSlot)||!(command.itemId===null||typeof command.itemId==='string'))return {status:'invalid'} as const;
  }else if(command.kind==='title'){
-  if(keys!=='kind,titleId'||typeof command.titleId!=='string'||!LEGACY_TITLES.some(t=>t.id===command.titleId))return {status:'invalid'} as const;
+  if(keys!=='kind,titleId'||typeof command.titleId!=='string'||(!LEGACY_TITLES.some(t=>t.id===command.titleId)&&!Object.hasOwn(RANKED_TITLE_STATS,command.titleId)))return {status:'invalid'} as const;
  }else return {status:'invalid'} as const;
  const c=checked(raw);if(!c)return {status:'invalid-save'} as const;
  if(c.busy)return {status:'busy'} as const;
@@ -88,7 +90,7 @@ export function applyOnlineTrainerLoadout(raw:string,command:unknown){
   }
  }else{
   const id=command.titleId as string;
-  if(id===state.trainer.title||!legacyTitleIsUnlocked(id,state.wins,state.seen.length,state.badges.length))return {status:'unavailable'} as const;
+  if(id===state.trainer.title||!(Object.hasOwn(RANKED_TITLE_STATS,id)?Array.isArray(state.rankedTitles)&&state.rankedTitles.includes(id):legacyTitleIsUnlocked(id,state.wins,state.seen.length,state.badges.length)))return {status:'unavailable'} as const;
   state.trainer.title=id;
  }
  const next=JSON.stringify(state),projection=onlineInventoryProjection(next);
