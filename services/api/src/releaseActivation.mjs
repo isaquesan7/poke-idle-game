@@ -4,10 +4,11 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {evaluateReleaseConfig} from './releaseConfigPreflight.mjs';
 import {evaluateReleaseReview} from './releaseReview.mjs';
-import {assertHomologationRuntime,assertHomologationOwner} from './homologation.mjs';
+import {assertHomologationRuntime,assertHomologationOwner,rankedHomologationEnabled} from './homologation.mjs';
 export const RELEASE_MIGRATIONS=Object.freeze(['026_proxy_identity_nonces.sql','027_regional_turn_binding.sql']);
-export async function releaseMigrationChecksums(){
- return Object.fromEntries(await Promise.all(RELEASE_MIGRATIONS.map(async name=>[
+export const RANKED_MIGRATIONS=Object.freeze(['028_ranked_matches.sql','029_ranked_rating.sql','030_ranked_rewards.sql']);
+export async function releaseMigrationChecksums(names=RELEASE_MIGRATIONS){
+ return Object.fromEntries(await Promise.all(names.map(async name=>[
   name,createHash('sha256').update(await readFile(new URL('../sql/'+name,import.meta.url))).digest('hex')
  ])));
 }
@@ -32,6 +33,16 @@ export async function productionReleaseState(pool,env=process.env,{now=new Date(
   assertHomologationRuntime(env);
   await assertReleaseSchema(pool,await releaseMigrationChecksums());
   await assertHomologationOwner(pool);
+  if(rankedHomologationEnabled(env)){
+   const hashes=await releaseMigrationChecksums(RANKED_MIGRATIONS);
+   const result=await pool.query('SELECT name,checksum FROM public.game_schema_migrations WHERE name=ANY($1::text[])',[RANKED_MIGRATIONS]);
+   if(result.rows.length!==RANKED_MIGRATIONS.length||RANKED_MIGRATIONS.some(name=>!result.rows.some(row=>row.name===name&&row.checksum===hashes[name])))throw Error('Ranked migrations not applied');
+   const schema=await pool.query(`SELECT to_regclass('public.game_ranked_matches') IS NOT NULL AS matches,
+    to_regclass('public.game_ranked_standings') IS NOT NULL AS standings,
+    to_regclass('public.game_ranked_reward_claims') IS NOT NULL AS rewards`);
+   if(schema.rows[0]?.matches!==true||schema.rows[0]?.standings!==true||schema.rows[0]?.rewards!==true)throw Error('Ranked schema not ready');
+   return {savesEnabled:true,registrationEnabled:false,privateHomologation:true,rankedEnabled:true};
+  }
   return {savesEnabled:true,registrationEnabled:false,privateHomologation:true};
  }
  if(env.NODE_ENV!=='production'||env.ONLINE_RELEASE_MODE===undefined)return closed;

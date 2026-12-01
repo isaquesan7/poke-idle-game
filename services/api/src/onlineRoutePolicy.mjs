@@ -37,7 +37,7 @@ export function webOnlineRoute(path,env=process.env){
  const route=onlineRoute(path);
  if(!route)return null;
  if(route.group==='base')return route;
- if(route.group==='ranked')return env.NODE_ENV==='test'&&env.ONLINE_RANKED_CI_ONLY==='true'?route:null;
+ if(route.group==='ranked')return (env.NODE_ENV==='test'&&env.ONLINE_RANKED_CI_ONLY==='true')||(privateHomologationRole('web',env)&&env.ONLINE_GATEWAY_FORWARD_MODE==='reviewed'&&env.ONLINE_RANKED_HOMOLOGATION_ENABLED==='true')?route:null;
  if(privateHomologationRole('web',env)&&env.ONLINE_GATEWAY_FORWARD_MODE==='reviewed')return route;
  if(env.NODE_ENV==='production'&&env.ONLINE_RELEASE_MODE==='reviewed'&&
     env.ONLINE_PUBLIC_SAVES_ENABLED==='true'&&env.ONLINE_GATEWAY_FORWARD_MODE==='reviewed')return route;

@@ -1,4 +1,5 @@
 import {ciOnlineFeatureEnabled} from './onlineFeatureGate.mjs';
+import {rankedHomologationEnabled} from './homologation.mjs';
 import {readRankedRewards} from './rankedRewards.mjs';
 /** Synchronize due affinity while holding the same save lock as gameplay writers.
  * Skip reserved regional/gym and active Arena sessions: never invalidate a frozen battle.
@@ -20,7 +21,7 @@ export async function readSaveWithAffinity(pool,accountId){
   const core=await loadCombatAdapter();
   const day=core.AFFINITY_IDLE_DAY_MS;
   const due=Array.isArray(state.roster)&&state.roster.some(p=>p.affinity>0&&(!Number.isSafeInteger(p.affinityLastUsedAt)||p.affinityLastUsedAt<0||nowMs>=p.affinityLastUsedAt+(core.AFFINITY_IDLE_GRACE_DAYS+(Number.isSafeInteger(p.affinityIdleDaysApplied)&&p.affinityIdleDaysApplied>=0?p.affinityIdleDaysApplied:0))*day));
-  const ranked=ciOnlineFeatureEnabled('ONLINE_RANKED_CI_ONLY')?await readRankedRewards(client,accountId):null;
+  const ranked=(rankedHomologationEnabled()||ciOnlineFeatureEnabled('ONLINE_RANKED_CI_ONLY'))?await readRankedRewards(client,accountId):null;
   const previous=Array.isArray(state.rankedTitles)?state.rankedTitles:[];
   const titles=ranked?.status==='ok'?[...new Set([...previous,...ranked.titles])]:previous;
   const changed=titles.length!==previous.length;

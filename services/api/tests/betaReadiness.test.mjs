@@ -292,6 +292,18 @@ test('private homologation: isolated deployment only, owner and invited guests, 
  for(const email of [null,undefined,'other@example.test','teste3@homologacao.invalid','TESTE1@homologacao.invalid'])assert.equal(homologationAccountAllowed(email),false);
  const groupPool={query:async(sql)=>sql.includes('game_accounts')?{rows:[owner,...guestRows]}:pool.query(sql)};
  assert.deepEqual(await productionReleaseState(groupPool,env,{now}),{savesEnabled:true,registrationEnabled:false,privateHomologation:true});
+ const rankedEnv={...env,ONLINE_RANKED_HOMOLOGATION_ENABLED:'true'};
+ const {RANKED_MIGRATIONS,releaseMigrationChecksums}=await import('../src/releaseActivation.mjs');
+ const hashes=await releaseMigrationChecksums(RANKED_MIGRATIONS);
+ const rankedRows=RANKED_MIGRATIONS.map(name=>({name,checksum:hashes[name]}));
+ let rankedTables={matches:true,standings:true,rewards:true};
+ const rankedPool={query:async(sql,args)=>sql.includes('game_schema_migrations')&&args?.[0]?.includes(RANKED_MIGRATIONS[0])?{rows:rankedRows}:sql.includes('game_ranked_matches')?{rows:[rankedTables]}:groupPool.query(sql)};
+ assert.deepEqual(await productionReleaseState(rankedPool,rankedEnv,{now}),{savesEnabled:true,registrationEnabled:false,privateHomologation:true,rankedEnabled:true});
+ rankedTables.rewards=false;
+ await assert.rejects(productionReleaseState(rankedPool,rankedEnv,{now}),/Ranked schema not ready/);
+ rankedTables.rewards=true;
+ rankedRows[0].checksum='0'.repeat(64);
+ await assert.rejects(productionReleaseState(rankedPool,rankedEnv,{now}),/Ranked migrations not applied/);
  rows[0].checksum='0'.repeat(64);
  await assert.rejects(productionReleaseState(pool,env,{now}),/migrations not applied/);
  assert.throws(()=>assertHomologationApiScope({...env,RAILWAY_ENVIRONMENT_NAME:'production'}));
@@ -300,6 +312,13 @@ test('private Web and gateway use scoped switches, production does not inherit t
  const env={NODE_ENV:'production',RAILWAY_ENVIRONMENT_NAME:'homologacao',ONLINE_PUBLIC_SAVES_ENABLED:'false',ONLINE_HOMOLOGATION_ENABLED:'true',ONLINE_GATEWAY_FORWARD_MODE:'reviewed',
  RAILWAY_PROJECT_ID:'5e70b6da-2aaa-4d6b-add7-3c69ac44b986',RAILWAY_ENVIRONMENT_ID:'41df5039-d980-437a-ab9c-66b827695c67',RAILWAY_SERVICE_ID:'53c40d91-e1b5-453f-8950-c43efdac694c'};
  assert.ok(webOnlineRoute('/api/v1/inventory/current',env));
+ const rankedEnv={...env,ONLINE_RANKED_HOMOLOGATION_ENABLED:'true'};
+ for(const route of ONLINE_ROUTES.filter(r=>r.group==='ranked')){
+  assert.equal(webOnlineRoute(route.path,env),null);
+  assert.equal(webOnlineRoute(route.path,rankedEnv),route);
+  for(const patch of [{RAILWAY_PROJECT_ID:'other'},{RAILWAY_ENVIRONMENT_NAME:'production'},{RAILWAY_SERVICE_ID:'other'},{ONLINE_HOMOLOGATION_ENABLED:'false'},{ONLINE_PUBLIC_SAVES_ENABLED:'true'},{ONLINE_REGISTRATION_ENABLED:'true'},{ONLINE_GATEWAY_FORWARD_MODE:undefined},{ONLINE_RELEASE_MODE:'reviewed'}])assert.equal(webOnlineRoute(route.path,{...rankedEnv,...patch}),null);
+ }
+
  for(const path of ['/api/v1/mastery/current','/api/v1/mastery/research']){
   assert.ok(webOnlineRoute(path,env));
   for(const patch of [{RAILWAY_ENVIRONMENT_NAME:'production'},{RAILWAY_SERVICE_ID:'other'},{ONLINE_HOMOLOGATION_ENABLED:'false'},{ONLINE_REGISTRATION_ENABLED:'true'},{ONLINE_GATEWAY_FORWARD_MODE:undefined}])assert.equal(webOnlineRoute(path,{...env,...patch}),null);
