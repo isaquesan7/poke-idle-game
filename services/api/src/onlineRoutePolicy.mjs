@@ -13,6 +13,7 @@ const groups=[
  ['tm','ONLINE_TM_CI_ONLY',['GET tm/current','POST tm/teach']],
  ['mega','ONLINE_MEGA_CI_ONLY',['GET mega/current','POST mega/challenge','POST mega/evolve']],
  ['arena','ONLINE_ARENA_CI_ONLY',['GET arena/current','POST arena/start','POST arena/challenge','POST arena/abandon','POST arena/purchase']],
+ ['ranked','ONLINE_RANKED_CI_ONLY',['GET ranked/current','POST ranked/challenge','POST ranked/replay','POST ranked/ack']],
  ['mastery','ONLINE_MASTERY_CI_ONLY',['GET mastery/current','POST mastery/research']],
  ['gym','ONLINE_GYM_PORTAL_CI_ONLY',['GET gym/current','POST gym/reserve','POST gym/start','POST gym/turn','POST gym/certify','POST gym/settle']]
 ];
@@ -36,6 +37,7 @@ export function webOnlineRoute(path,env=process.env){
  const route=onlineRoute(path);
  if(!route)return null;
  if(route.group==='base')return route;
+ if(route.group==='ranked')return env.NODE_ENV==='test'&&env.ONLINE_RANKED_CI_ONLY==='true'?route:null;
  if(privateHomologationRole('web',env)&&env.ONLINE_GATEWAY_FORWARD_MODE==='reviewed')return route;
  if(env.NODE_ENV==='production'&&env.ONLINE_RELEASE_MODE==='reviewed'&&
     env.ONLINE_PUBLIC_SAVES_ENABLED==='true'&&env.ONLINE_GATEWAY_FORWARD_MODE==='reviewed')return route;

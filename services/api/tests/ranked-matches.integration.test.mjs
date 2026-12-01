@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
 import {firstSave} from '../src/initialAdventure.mjs';
-import {challengeRanked,readRankedHistory,readRankedReplay,acknowledgeRankedChallenge,readRankedLadder} from '../src/rankedMatches.mjs';
+import {challengeRanked,readRankedHistory,readRankedReplay,acknowledgeRankedChallenge,readRankedLadder,readRankedOpponents} from '../src/rankedMatches.mjs';
 test('private ranked candidate: offline defense, immutable replay, unique revenge, isolation',async()=>{
  const db=new URL(process.env.DATABASE_URL);
  assert.equal(db.protocol,'postgresql:');assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'55432');
@@ -26,6 +26,11 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
   };
   const a=await make('Strong CI',100),b=await make('Offline CI',80),other=await make('Other CI',1);
   const before=(await pool.query('SELECT account_id,state,revision FROM game_saves WHERE account_id=ANY($1::uuid[]) ORDER BY account_id',[ids])).rows;
+  const eligible=await readRankedOpponents(pool,a);
+  assert.equal(eligible.teamEligible,true);assert.equal(eligible.remaining,20);
+  assert.deepEqual(eligible.opponents.map(p=>p.accountId),[b]);
+  assert.equal(eligible.opponents[0].team.length,3);
+  assert.equal(Object.hasOwn(eligible.opponents[0],'state'),false);
   const request={accountId:a,opponentId:b,actionId:randomUUID(),revengeOf:null};
   assert.equal((await challengeRanked(pool,{...request,outcome:'win'})).status,'invalid');
   assert.equal((await challengeRanked(pool,{...request,opponentId:a})).status,'invalid');

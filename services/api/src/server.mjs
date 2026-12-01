@@ -28,6 +28,8 @@ import {pokemonTrainingHttpEnabled,readPokemonTraining} from './pokemonTrainingH
 import {trainPokemon} from './pokemonTrainingWriter.mjs';
 import {masteryHttpEnabled,readMastery} from './masteryHttp.mjs';
 import {writeMastery} from './masteryWriter.mjs';
+import {ciOnlineFeatureEnabled} from './onlineFeatureGate.mjs';
+import {challengeRanked,readRankedHistory,readRankedLadder,readRankedOpponents,readRankedReplay,acknowledgeRankedChallenge} from './rankedMatches.mjs';
 import {arenaHttpEnabled,readArena} from './arenaHttp.mjs';
 import {writeArenaAction} from './arenaWriter.mjs';
 import {megaHttpEnabled,readMega} from './megaHttp.mjs';
@@ -464,6 +466,30 @@ const server=createServer(async(req,res)=>{
         result=await challengePokemonMega(pool,{accountId:account.id,...data,entropyKey:key});
       }else result=await evolvePokemonMega(pool,{accountId:account.id,...data});
       return json(res,['applied','replay'].includes(result.status)?200:result.status==='invalid'?400:result.status==='missing-save'?404:409,result);
+    }
+    if(onlineRouteGroup(pathname,'ranked')){
+      if(!enabled||!ciOnlineFeatureEnabled('ONLINE_RANKED_CI_ONLY'))return json(res,503,{error:'Ranqueadas em preparação'});
+      const read=pathname.endsWith('/current');
+      if(req.method!==(read?'GET':'POST')||req.url!==pathname)return json(res,400,{error:'Requisição inválida'});
+      if(!read)requireSameOrigin(req);
+      const account=await accountForSession(req);
+      if(!account)return json(res,401,{error:'Não autenticado'});
+      if(!account.email_verified_at)return json(res,403,{error:'E-mail não verificado'});
+      if(!await enforceThrottle(req,res,{scope:'ranked-account',identifier:account.id,limit:90}))return;
+      if(read){
+        const [ladder,history,opponents]=await Promise.all([readRankedLadder(pool,account.id),readRankedHistory(pool,account.id),readRankedOpponents(pool,account.id)]);
+        return json(res,200,{status:'ok',ladder,history,opponents});
+      }
+      const data=await readJson(req);
+      let result;
+      if(pathname.endsWith('/challenge')){
+        if(Object.keys(data).sort().join(',')!=='actionId,opponentId,revengeOf')return json(res,400,{error:'Ação inválida'});
+        result=await challengeRanked(pool,{accountId:account.id,...data});
+      }else{
+        if(Object.keys(data).join(',')!=='matchId')return json(res,400,{error:'Ação inválida'});
+        result=pathname.endsWith('/replay')?await readRankedReplay(pool,account.id,data.matchId):await acknowledgeRankedChallenge(pool,account.id,data.matchId);
+      }
+      return json(res,['applied','replay','ok'].includes(result.status)?200:result.status==='invalid'?400:result.status==='missing'?404:409,result);
     }
     if(onlineRouteGroup(pathname,'arena')){
       // Same reviewed private homologation/release gate as other gameplay routes.

@@ -49,12 +49,12 @@ export type ArenaOffer={id:string;kind:'tm'|'stone'|'gear'|'fragment';itemId:str
 export type ArenaShopView={balance:number;busy:boolean;gearRemaining:number;offers:ArenaOffer[]};
 export type ArenaModeView={mode?:ArenaMode;activeMode?:ArenaMode|null;totalEarned?:number;startMs:number;endMs:number;balance:number;earned:number;cap:number;paidThrough:number;nextFloor:number|null;complete:boolean;busy:boolean;teamEligible:boolean;run:{id:string;team:number[];cleared:number;defeated?:number[]}|null;team:{uid:number;speciesId:number;level:number;defeated?:boolean;megaForm?:KantoMegaFormId}[];opponents:{floor:number;speciesId:number;name:string;level:number;guardian:boolean;types:string[];tmIds:string[];megaForm?:KantoMegaFormId;effectTmId?:string;points:number;paid:boolean}[];lastDuel:ArenaDuel|null};
 export type ArenaView=ArenaModeView & {shop?:ArenaShopView;revision:number;serverNowMs:number;hard?:ArenaModeView};
-export interface OnlineViews {arena?:ArenaView|null;mega?:MegaView|null;machines?:MachineView|null;mastery?:MasteryView|null;inventory:InventoryView|null;shop:ShopView|null;expedition:ExpeditionView|null;expeditionClock:ServerClockSample|null;region:RegionView|null;gym:GymView|null}
+export interface OnlineViews {ranked?:RankedView|null;arena?:ArenaView|null;mega?:MegaView|null;machines?:MachineView|null;mastery?:MasteryView|null;inventory:InventoryView|null;shop:ShopView|null;expedition:ExpeditionView|null;expeditionClock:ServerClockSample|null;region:RegionView|null;gym:GymView|null}
 export async function readOnlineViews(revision:number):Promise<OnlineViews>{
  async function load<T>(path:string):Promise<T|null>{try{const r=await get(path);if(!r.ok)return null;const v=await r.json();return v?.status==='ok'&&v.revision===revision?v as T:null;}catch{return null;}}
  const expeditionRequest=load<ExpeditionView>('expedition/current').then(expedition=>({expedition,expeditionClock:expedition?{serverNowMs:expedition.serverNowMs,receivedAt:performance.now()}:null}));
- const [inventory,shop,expeditionResult,region,gym,mastery,machines,mega,arena]=await Promise.all([load<InventoryView>('inventory/current'),load<ShopView>('shop/current'),expeditionRequest,load<RegionView>('region/current'),load<GymView>('gym/current'),load<MasteryView>('mastery/current'),load<MachineView>('tm/current'),load<MegaView>('mega/current'),load<ArenaView>('arena/current')]);
- return {inventory,shop,...expeditionResult,region,gym,mastery,machines,mega,arena};
+ const [inventory,shop,expeditionResult,region,gym,mastery,machines,mega,arena,ranked]=await Promise.all([load<InventoryView>('inventory/current'),load<ShopView>('shop/current'),expeditionRequest,load<RegionView>('region/current'),load<GymView>('gym/current'),load<MasteryView>('mastery/current'),load<MachineView>('tm/current'),load<MegaView>('mega/current'),load<ArenaView>('arena/current'),readRankedView()]);
+ return {inventory,shop,...expeditionResult,region,gym,mastery,machines,mega,arena,ranked};
 }
 export async function sendOnlineCommand(path:'inventory/loadout'|'shop/purchase'|'mastery/research'|'tm/teach'|'mega/challenge'|'mega/evolve'|'arena/start'|'arena/challenge'|'arena/abandon'|'arena/purchase',fields:Record<string,unknown>,revision:number){
  const r=await post(path,{...fields,actionId:crypto.randomUUID(),expectedRevision:revision});
@@ -170,4 +170,25 @@ export async function onlineBattleCommand(mode:'region'|'gym',view:RegionView|Gy
  if(command==='reward'){if(e.phase==='resolved'){const v=await send('certify',{[key]:e.id,actionId:aid(),expectedRevision:rev});rev=v.revision;}else if(e.phase!=='certified')throw Error('Resultado indisponível');await send('settle',{[key]:e.id,actionId:aid(),expectedRevision:rev});return;}
  if(mode==='region'&&e.phase==='paid'&&choice)return await send('finish',{[key]:e.id,actionId:aid(),expectedRevision:rev,choice});
  throw Error('Ação indisponível');
+}
+
+export type RankedStanding={accountId?:string;name?:string;rating:number;wins:number;losses:number;draws:number;place:number|null;division:string};
+export type RankedMatch={id:string;direction:'initiated'|'received';opponentId:string;opponentName:string;outcome:'win'|'loss'|'draw';createdAt:string;season:string;points:number;rating:number;revengeOf:string|null;unread:boolean;canRevenge:boolean};
+export type RankedMember={speciesId:number;name:string;level:number;megaForm?:KantoMegaFormId};
+export type RankedOpponent={accountId:string;name:string;rating:number;division:string;team:RankedMember[]};
+export type RankedView={ladder:{season:{id:string;startMs:number;endMs:number};standings:RankedStanding[];self:RankedStanding};history:{matches:RankedMatch[];unread:number};opponents:{teamEligible:boolean;remaining:number;opponents:RankedOpponent[]}};
+export type RankedFighter=RankedMember&{uid:number;hp:number;maxHp:number;sp:number;maxSp:number;status:string|null};
+export type RankedVisual={round:number;player:{activeIndex:number;fighters:RankedFighter[]};leader:{activeIndex:number;fighters:RankedFighter[]};outcome:string};
+export type RankedReplay={match:RankedMatch;perspective:'player'|'leader';replay:{initial:RankedVisual;final:RankedVisual;turns:number;log:string[];frames:KantoBattleVisualFrame[];snapshots:RankedVisual[]}};
+export async function readRankedView():Promise<RankedView|null>{
+ try{const r=await get('ranked/current');if(!r.ok)return null;const v=await r.json();return v.status==='ok'?v:null;}catch{return null;}
+}
+export async function rankedChallenge(opponentId:string,revengeOf:string|null,actionId:string){
+ const r=await post('ranked/challenge',{opponentId,revengeOf,actionId});return await r.json() as {status:string;match?:RankedMatch};
+}
+export async function rankedReplay(matchId:string):Promise<RankedReplay|null>{
+ const r=await post('ranked/replay',{matchId});const v=await r.json();return r.ok&&v.status==='ok'?v:null;
+}
+export async function rankedAck(matchId:string){
+ const r=await post('ranked/ack',{matchId});return r.ok;
 }
