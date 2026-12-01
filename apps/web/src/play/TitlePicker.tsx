@@ -63,7 +63,7 @@ export function TitlePicker({selectedId,disabled,wins,seenCount,badgeCount,onSel
           <span className={styles.optionName}><i className="fa-solid fa-award" aria-hidden="true"/>
             {title.name}</span>
           <small>{title.id===current.id?'Em uso':'Disponível'}</small>
-          <span className={styles.tooltip} aria-hidden="true">Bônus: {bonus(title.stats)} · {title.directPokemon?'Pokémon da equipe':'Treinador'}</span>
+          <span className={styles.tooltip} aria-hidden="true">Bônus: {bonus(title.stats)} {title.directPokemon?' · Pokémon da equipe':''}</span>
         </button>;
       })}
     </div>}
