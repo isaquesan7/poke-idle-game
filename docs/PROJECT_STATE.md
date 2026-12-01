@@ -2754,3 +2754,6 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 
 - PVP05B — #350 integrada em 4a8afee; seis workflows SUCCESS HEAD 0e4b467. Sem deploy.
 - PVP05C — candidata privada: tabela de recompensas por divisão final com mínimo de 20 partidas, cinco conquistas calculadas por vitórias acumuladas e temporada encerrada em Campeão. SQL030 registra resgate único por conta/temporada. Writer privado bloqueia save e valida revisão, capacidade e atividades; pagamento e recibo atômicos. Testes unitários e PostgreSQL descartável incluindo resgate concorrente. SQL030 não registrado, sem HTTP/UI/equipar títulos/notificações nesta candidata. Próximo integrar esses contratos após CI. Cadastro OFF.
+
+- PVP05C — #351 integrada em 46dd802; quatro workflows SUCCESS HEAD 079b861 (46716112700/722/723/13073). Sem deploy.
+- PVP05D — candidata: seção Recompensas em Ranqueadas, consulta de temporadas encerradas e resgate com revisão, atualização do save e mensagens de status; rota claim no grupo ranked exclusivamente CI, sem alterações no gate. Títulos equipáveis e avisos ainda pendentes; validar CI e jornada HTTP/browser com SQL028–030 descartáveis antes de ativação. Cadastro OFF.
