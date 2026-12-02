@@ -1122,7 +1122,8 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                       const rank=moveRanks[move.name]??0;
                       const availablePoints=Math.max(0,(moveLimits?.skillPoints??0)-moveSpent);
                       const maxRank=moveLimits?.maxRankPerMove??0;
-                      const upgradeReason=!inSlots?'Equipe este golpe para aprimorar.'
+                      const fixedDamage=move.power===0;
+                      const upgradeReason=fixedDamage?'Golpe de dano fixo: não possui aprimoramento de poder.':!inSlots?'Equipe este golpe para aprimorar.'
                         :rank>=maxRank?'Rank máximo atingido.'
                         :availablePoints<1?'Pontos de aprimoramento insuficientes.':null;
                       return <div key={move.name} className={(inSlots?styles.moveEquipped:styles.moveOption)+' '+styles.pokemonMoveCard}>
@@ -1133,7 +1134,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                           <small>Rank {rank} · {move.category==='physical'?'Físico':'Especial'} ·
                             PP {kantoMovePp(move.name)??'não catalogado'} ·
                             Custo {kantoMoveSpCost(move)} SP em batalha</small>
-                          <small>{rank>=maxRank?'Rank máximo atingido': 'Custo do próximo aprimoramento: 1 ponto'} · Disponíveis: {availablePoints}</small>
+                          <small>{fixedDamage?'Dano determinado pelo efeito do golpe':rank>=maxRank?'Rank máximo atingido': 'Custo do próximo aprimoramento: 1 ponto'} · Disponíveis: {availablePoints}</small>
                           {upgradeReason&&<small className={styles.pokemonUpgradeReason} role="status">{upgradeReason}</small>}
                            {effectLabel(move.name)&&<small>{effectLabel(move.name)}</small>}
                         </div>
@@ -1152,7 +1153,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                             aria-label={'Aprimorar golpe '+move.name}
                             disabled={busy||upgradeReason!==null}
                             onClick={()=>dispatch({type:'move',uid:focused.uid,moveName:move.name,operation:'upgrade'})}>
-                            <i className="fa-solid fa-arrow-up" aria-hidden="true"/> {rank>=maxRank?'Rank máximo':'Aprimorar · 1 ponto'}</button>
+                            <i className="fa-solid fa-arrow-up" aria-hidden="true"/> {fixedDamage?'Sem aprimoramento':rank>=maxRank?'Rank máximo':'Aprimorar · 1 ponto'}</button>
                         </div>
                       </div>;
                     })}
