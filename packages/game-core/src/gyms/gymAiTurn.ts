@@ -1,3 +1,4 @@
+import {gymEffectiveCombatant} from './gymBattleState.js';
 /**
  * GYM-02D — adaptador da IA tática ao mesmo contrato de ações do treinador.
  * Sem RNG/visão futura: somente equipe, HP, SP, status e golpes atuais.
@@ -52,15 +53,15 @@ export function gymChooseAiAction(
   if(actor.pendingAction)return {kind:'basic'};
   const enemySide=side==='player'?'leader':'player';
   const enemy=state[enemySide].fighters[state[enemySide].activeIndex]!;
-  const permittedMoves=(actor.combatant.moves??[actor.combatant.move])
+  const permittedMoves=(gymEffectiveCombatant(actor).moves??[gymEffectiveCombatant(actor).move])
     .filter(m=>legal.some(a=>a.kind==='move'&&a.moveName===m.name));
   const bench=legal.flatMap(a=>a.kind==='switch'?[{
     index:a.toIndex,combatant:party.fighters[a.toIndex]!.combatant,
     hp:party.fighters[a.toIndex]!.hp
   }]:[]);
   const proposed=gymAiDecision({
-    actor:{...actor.combatant,moves:permittedMoves,stats:{...actor.combatant.stats,attack:gymSpecialStat(actor.combatant.stats.attack,actor.effects?.attackBoosts??0),speed:gymSpecialStat(actor.combatant.stats.speed,actor.effects?.speedBoosts??0,actor.effects?.speedDrops??0),specialAttack:gymSpecialStat(actor.combatant.stats.specialAttack,actor.effects?.specialAttackBoosts??0,actor.effects?.specialAttackDrops??0)}},
-    defender:{...enemy.combatant,stats:{...enemy.combatant.stats,defense:gymSpecialStat(enemy.combatant.stats.defense,enemy.effects?.defenseBoosts??0),speed:gymSpecialStat(enemy.combatant.stats.speed,enemy.effects?.speedBoosts??0,enemy.effects?.speedDrops??0),specialDefense:gymSpecialStat(enemy.combatant.stats.specialDefense,enemy.effects?.specialDefenseBoosts??0)}},actorHp:actor.hp,actorSp:actor.sp,actorSubstituteHp:actor.substituteHp??0,targetSubstituteHp:enemy.substituteHp??0,
+    actor:{...gymEffectiveCombatant(actor),moves:permittedMoves,stats:{...gymEffectiveCombatant(actor).stats,attack:gymSpecialStat(gymEffectiveCombatant(actor).stats.attack,actor.effects?.attackBoosts??0),speed:gymSpecialStat(gymEffectiveCombatant(actor).stats.speed,actor.effects?.speedBoosts??0,actor.effects?.speedDrops??0),specialAttack:gymSpecialStat(gymEffectiveCombatant(actor).stats.specialAttack,actor.effects?.specialAttackBoosts??0,actor.effects?.specialAttackDrops??0)}},
+    defender:{...gymEffectiveCombatant(enemy),stats:{...gymEffectiveCombatant(enemy).stats,defense:gymSpecialStat(gymEffectiveCombatant(enemy).stats.defense,enemy.effects?.defenseBoosts??0),speed:gymSpecialStat(gymEffectiveCombatant(enemy).stats.speed,enemy.effects?.speedBoosts??0,enemy.effects?.speedDrops??0),specialDefense:gymSpecialStat(gymEffectiveCombatant(enemy).stats.specialDefense,enemy.effects?.specialDefenseBoosts??0)}},actorHp:actor.hp,actorSp:actor.sp,actorTransformed:!!actor.transformation,targetTransformed:!!enemy.transformation,actorSubstituteHp:actor.substituteHp??0,targetSubstituteHp:enemy.substituteHp??0,
     targetTormented:enemy.tormented??false,targetHasReserve:state[enemySide].fighters.some((f,i)=>i!==state[enemySide].activeIndex&&f.hp>0),
     evasionStage:actor.effects?.evasionBoosts??0,targetEvasionStage:enemy.effects?.evasionBoosts??0,targetTauntActions:enemy.tauntActions??0,
     actorStatus:actor.status,defenderStatus:enemy.status,actorBoostStages:actor.effects??{},targetConfusionTurns:enemy.confusionTurns??0,targetDefenseDrops:enemy.effects?.defenseDrops??0,targetAccuracyDrops:enemy.effects?.accuracyDrops??0,actorAccuracyDrops:actor.effects?.accuracyDrops??0,...(enemy.lastUsedSkill===undefined?{}:{targetLastUsedSkill:enemy.lastUsedSkill}),...(enemy.disabledSkill===undefined?{}:{targetDisabledSkill:enemy.disabledSkill.name}),calmMindStage:actor.effects?.specialAttackBoosts??0,bulkUpStage:Math.min(actor.effects?.attackBoosts??0,actor.effects?.defenseBoosts??0),
@@ -74,9 +75,9 @@ export function gymChooseAiAction(
   // CONSCIENTE com HP alto e menor vulnerabilidade ao golpe atualmente
   // conhecido do adversário. Sem prever RNG, HP futuro ou golpes ocultos.
   // Mesma regra para o treinador e para o líder; switch consome ação.
-  const hpRatio=actor.hp/actor.combatant.stats.hp;
-  const incomingType=enemy.combatant.move.type;
-  const currentWeakness=kantoTypeMultiplier(incomingType,actor.combatant.types);
+  const hpRatio=actor.hp/gymEffectiveCombatant(actor).stats.hp;
+  const incomingType=gymEffectiveCombatant(enemy).move.type;
+  const currentWeakness=kantoTypeMultiplier(incomingType,gymEffectiveCombatant(actor).types);
   const defensive=party.voluntarySwitchesUsed<3&&hpRatio<=.3
     ?bench.filter(item=>item.hp/item.combatant.stats.hp>=.65)
       .map(item=>({
