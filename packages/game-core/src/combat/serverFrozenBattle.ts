@@ -19,6 +19,7 @@ import type {MachineLesson} from '../progression/kantoMachineTeaching.js';
 import {inheritedOnlineMoves,regionalNativeMoves} from './serverInheritedMoves.js';
 import type {OnlineEvolutionStep} from './serverInheritedMoves.js';
 import {kantoWildMoveLoadout} from '../catalog/kantoWildMoves.js';
+import {onlineWildMoveLoadout} from './onlineWildMoveLoadout.js';
 import {pokemonMasteryStats,pokemonFinalStats,pokemonOwnStats} from '../stats/pokemon.js';
 import {canonicalOnlineGymTrainerBonuses} from './serverGymPreparation.js';
 import {applyArenaSetStats} from '../stats/arenaSet.js';
@@ -33,6 +34,8 @@ export interface ServerBattleSnapshotV1 {
   readonly version:1;
   readonly regionId:number;
   readonly tmLootVersion?:1;
+  /** New turn-based encounters only; old in-flight snapshots keep their frozen slots. */
+  readonly wildLoadoutVersion?:1;
    readonly reforgeLootVersion?:1;
   readonly masteryPoints?:Readonly<Record<string,number>>;
   readonly opponent:{readonly speciesId:number;readonly level:number};
@@ -105,7 +108,7 @@ export function canonicalFrozenCombatants(snapshot:unknown):
   if(!snapshot||typeof snapshot!=='object'||Array.isArray(snapshot))return null;
   const s=snapshot as Partial<ServerBattleSnapshotV1|ServerBattleSnapshotV2>;
   const player=s.activePokemon,trainer=s.trainer,enemy=s.opponent;
-  if((s.reforgeLootVersion!==undefined&&s.reforgeLootVersion!==1)||(s.tmLootVersion!==undefined&&s.tmLootVersion!==1)||(s.version!==1&&s.version!==2)||typeof s.regionId!=='number'||!player||!trainer||!enemy
+  if((s.wildLoadoutVersion!==undefined&&s.wildLoadoutVersion!==1)||(s.reforgeLootVersion!==undefined&&s.reforgeLootVersion!==1)||(s.tmLootVersion!==undefined&&s.tmLootVersion!==1)||(s.version!==1&&s.version!==2)||typeof s.regionId!=='number'||!player||!trainer||!enemy
      ||!Number.isSafeInteger(trainer.level)||trainer.level<1||trainer.level>100
      ||!Number.isSafeInteger(player.uid)||player.uid<1
      ||!Number.isSafeInteger(player.level)||player.level<1||player.level>100
@@ -159,7 +162,7 @@ export function canonicalFrozenCombatants(snapshot:unknown):
     move:selected,moves:equipped,rank:equippedRanks[selected.name]??0,
     ...(Object.keys(ranks).length?{ranks:equippedRanks}:{})
   };
-  const wildMoves=kantoWildMoveLoadout(enemy.speciesId,enemy.level,other.move);
+  const wildMoves=s.wildLoadoutVersion===1?onlineWildMoveLoadout(enemy.speciesId,enemy.level,other.move):kantoWildMoveLoadout(enemy.speciesId,enemy.level,other.move);
   const wildCombatant:Combatant={
     speciesId:other.id,name:other.name,types:other.types,level:enemy.level,
     stats:pokemonOwnStats(other.base,enemy.level,zeroStats()),
@@ -178,6 +181,8 @@ export function canonicalFrozenCombatants(snapshot:unknown):
 export function previewFrozenWildBattle(snapshot:unknown,serverSeed:number){
   if(!Number.isSafeInteger(serverSeed)||serverSeed<0||serverSeed>0xffffffff)
     return null;
+  // Turn-only snapshots must never enter the legacy automatic simulator.
+  if(snapshot&&typeof snapshot==='object'&&(snapshot as {wildLoadoutVersion?:unknown}).wildLoadoutVersion!==undefined)return null;
   const pair=canonicalFrozenCombatants(snapshot);
   if(!pair)return null;
   // The old automatic preview does not model the shared online TM support
