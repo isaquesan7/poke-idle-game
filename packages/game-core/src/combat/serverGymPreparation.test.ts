@@ -610,7 +610,7 @@ describe('MOVES08 Transform',()=>{
   const base=canonicalOnlineGymOpeningState(fixture())!.battle;
   const source=base.player.fighters[0].combatant,target=base.leader.fighters[0].combatant;
   const move=frozenValidatedEquippedMoves(132,1,['transform'])![0]!;
-  const ditto={...source,speciesId:132,name:'Ditto',types:['normal'],move,moves:[move],rank:0,ranks:{},stats:{...source.stats,hp:100,speed:1000,defense:100}};
+  const ditto={...source,speciesId:132,name:'Ditto',level:100,types:['normal'],move,moves:[move],rank:0,ranks:{},stats:{...source.stats,hp:100,speed:1000,defense:100}};
   const enemy={...target,stats:{...target.stats,speed:1,attack:1},rank:0,ranks:{}};
   return createGymBattleState([{uid:1,combatant:ditto},{uid:2,combatant:source},{uid:3,combatant:source}],[enemy,enemy,enemy]);
  };
