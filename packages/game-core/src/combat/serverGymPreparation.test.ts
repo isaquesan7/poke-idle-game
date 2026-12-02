@@ -4,6 +4,7 @@ import {
   canonicalOnlineGymTrainerBonuses,canonicalOnlineGymEquippedMoves,
   canonicalOnlineGymPreparation,canonicalOnlineGymOpeningState,canonicalOnlineOwnedCombatant
 } from './serverGymPreparation.js';
+import {executableMachineMove} from './machineLessonCatalog.js';
 import {onlineNativeLevelMoves} from './onlineNativeLevelMoves.js';
 import {prepareRankedTeam} from './serverRankedBattle.js';
 import {regionalNativeMoves} from './serverInheritedMoves.js';
@@ -336,5 +337,19 @@ describe('MOVES01 natural online psychic and support coverage',()=>{
   expect(opening!.preparation.player[0].combatant.moves).toEqual(frozenValidatedEquippedMoves(65,60,raw.roster[0].equippedMoveNames));
   const turn=resolveGymTurn(opening!.battle,{kind:'move',moveName:'calm-mind'},{kind:'basic'},17);
   expect(turn.status).toBe('applied');
+ });
+});
+
+describe('MOVES01 existing offensive effects are available by authentic level-up',()=>{
+ it('unlocks the existing TM combat definitions without requiring a TM lesson',()=>{
+  for(const [id,level,name] of [[131,31,'ice-beam'],[124,67,'blizzard'],[130,55,'hyper-beam'],[3,65,'solar-beam'],[25,41,'thunder'],[74,36,'earthquake'],[50,17,'dig'],[95,45,'iron-tail'],[94,45,'shadow-ball'],[106,20,'brick-break']] as const){
+   const entry=onlineNativeLevelMoves(id,level).find(e=>e.move.name===name);
+   expect(entry?.learnedAt).toBe(level);
+   expect(entry?.move).toEqual(executableMachineMove(name));
+   expect(frozenValidatedEquippedMoves(id,level,[name])?.[0]).toEqual(entry?.move);
+   expect(canonicalOnlineGymEquippedMoves(id,level,[name])?.[0]).toEqual(entry?.move);
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+  expect(frozenValidatedEquippedMoves(25,100,['earthquake'])).toBeNull();
  });
 });
