@@ -18,7 +18,8 @@ import {gymPsychicLevelMoves} from '../gyms/gymPsychicMoves.js';
 import {gymApplyStageBoost,gymSpecialStat} from '../gyms/gymEffects.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
-import {resolveGymTurn} from '../gyms/gymTurn.js';
+import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
+import {gymLegalTurnActions,resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
 
 type Stats={hp:number;attack:number;defense:number;specialAttack:number;
@@ -411,5 +412,56 @@ describe('MOVES03 Abra — TM-only attack and support before evolution',()=>{
   expect(regional?.map(m=>m.name)).toEqual(slots);
   expect(canonicalOnlineGymEquippedMoves(63,10,slots,undefined,lessons)).toEqual(regional);
   expect(frozenValidatedEquippedMoves(63,10,['earthquake'],undefined,[{speciesId:63,tmId:'tm26'}])).toBeNull();
+ });
+});
+
+describe('MOVES04 natural recovery and control',()=>{
+ it('allows each of the six techniques at the authentic level with positive SP',()=>{
+  for(const [id,level,name] of [[113,13,'soft-boiled'],[1,39,'synthesis'],[35,37,'moonlight'],[37,21,'confuse-ray'],[12,18,'supersonic'],[23,25,'screech']] as const){
+   const move=onlineNativeLevelMoves(id,level).find(e=>e.move.name===name);
+   expect(move?.learnedAt).toBe(level);
+   expect(move?.move.category).toBe('status');
+   expect(kantoMoveSpCost(move!.move)).toBeGreaterThan(0);
+   expect(frozenValidatedEquippedMoves(id,level,[name])).not.toBeNull();
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+  expect(onlineNativeLevelMoves(35,37).find(e=>e.move.name==='moonlight')?.move.type).toBe('normal');
+  for(const name of ['moonlight','synthesis']){
+   expect(kantoExtendedHealingFraction(name,null)).toBe(.5);
+   expect(kantoExtendedHealingFraction(name,'sunny-day')).toBe(2/3);
+   expect(kantoExtendedHealingFraction(name,'rain-dance')).toBe(.25);
+   expect(kantoExtendedHealingFraction(name,'hail')).toBe(.25);
+  }
+  expect(kantoExtendedHealingFraction('soft-boiled','sunny-day')).toBe(.5);
+ });
+ it('recovers HP using the shared turn engine and rejects unnecessary healing',()=>{
+  const raw=fixture();
+  raw.roster[0]={uid:1,pokemonId:113,level:60,affinity:0,manual:blank(),moveName:'pound',equippedMoveNames:['pound','soft-boiled'],upgrades:{}};
+  raw.seen=[113,7,25];
+  const opening=canonicalOnlineGymOpeningState(raw)!;
+  const state=opening.battle,before=state.player.fighters[0];
+  const action={kind:'move' as const,moveName:'soft-boiled'};
+  expect(gymLegalTurnActions(state,'player')).not.toContainEqual(action);
+  const injured={...state,player:{...state.player,fighters:[{...before,hp:Math.floor(before.hp/2)},state.player.fighters[1],state.player.fighters[2]] as typeof state.player.fighters}};
+  expect(gymLegalTurnActions(injured,'player')).toContainEqual(action);
+  const turn=resolveGymTurn(injured,action,{kind:'basic'},17);
+  expect(turn.status).toBe('applied');
+  if(turn.status!=='applied')throw Error('Soft-Boiled rejected');
+  expect(turn.state.player.fighters[0].hp).toBeGreaterThan(injured.player.fighters[0].hp);
+  expect(turn.state.player.fighters[0].sp).toBe(before.sp-kantoMoveSpCost(before.combatant.moves!.find(m=>m.name==='soft-boiled')!));
+ });
+ it('applies confusion and defense drops through the same resolver',()=>{
+  for(const [id,moveName,attack] of [[37,'confuse-ray','ember'],[23,'screech','poison-sting']] as const){
+   const raw=fixture();
+   raw.roster[0]={uid:1,pokemonId:id,level:60,affinity:0,manual:blank(),moveName:attack,equippedMoveNames:[attack,moveName],upgrades:{}};
+   raw.seen=[id,7,25];
+   const state=canonicalOnlineGymOpeningState(raw)!.battle;
+   const result=resolveGymTurn(state,{kind:'move',moveName},{kind:'basic'},17);
+   expect(result.status).toBe('applied');
+   if(result.status!=='applied')throw Error('Control move rejected');
+   const target=result.state.leader.fighters[0];
+   if(moveName==='confuse-ray')expect(target.confusionTurns).toBeGreaterThan(0);
+   else expect(target.effects?.defenseDrops).toBe(2);
+  }
  });
 });
