@@ -148,7 +148,7 @@ it('MOVES08: regional Transform keeps frozen identity and verifies copied moves 
  expect(next.engine.player.fighters[0].transformation.copiedSpeciesId).toBe(input.opponent.speciesId);
  const copied=next.engine.player.fighters[0].transformation.moves[0].name;
  expect(legalFrozenWildTurnActions(input,next)).toContainEqual({kind:'move',moveName:copied});
- const forged=structuredClone(next);
+ const forged=JSON.parse(JSON.stringify(next));
  forged.engine.player.fighters[0].transformation.stats.attack+=1;
  expect(legalFrozenWildTurnActions(input,forged)).toBeNull();
  expect(legalFrozenWildTurnActions(input,next)).not.toContainEqual({kind:'move',moveName:'transform'});
