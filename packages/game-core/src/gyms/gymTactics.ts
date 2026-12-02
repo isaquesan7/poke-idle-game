@@ -18,6 +18,7 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
@@ -330,12 +331,14 @@ export function gymAiDecision(args:{
       decisions.push({action:'move',moveName:move.name,score});
       continue;
     }
+    const reactive=kantoReactiveDamageCategory(move.name);
+    if(reactive){decisions.push({action:'move',moveName:move.name,score:defender.move.category===reactive&&kantoTypeMultiplier(move.type,defender.types)>0&&actorHp>actor.stats.hp*.35?24:-100});continue;}
     // Dano previsível com rolls médios fixos, nunca os futuros resultados do RNG.
     const expected=estimate(move);
     const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0,args.actorAccuracyDrops??0)/100;
     const delayed=move.name==='hyper-beam'||move.name==='dig'||move.name==='solar-beam'&&args.weather!=='sunny-day';
     const damage=expected.damage*accuracy*gymWeatherMultiplier(args.weather??null,move.type)*(delayed?.5:1)*(move.name==='focus-punch'?.25:1);
-    const score=expected.effectiveness===0?-100
+    const score=kantoSacrificeMove(move.name)&& (actorHp>actor.stats.hp*.25||!bench.some(b=>b.hp>0))?-100:expected.effectiveness===0?-100
       :Math.round(100*damage/Math.max(1,defender.stats.hp))
         +(expected.damage>=defender.stats.hp?30:0)
         -(cost/5);
