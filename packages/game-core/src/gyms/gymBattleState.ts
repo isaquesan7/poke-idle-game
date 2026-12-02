@@ -272,7 +272,7 @@ export function switchGymPokemon(
     });
   }
   if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined){
-    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,...clean}=updated.fighters[current.activeIndex]!;
+    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,...clean}=updated.fighters[current.activeIndex]!;
     updated=updateFighter(updated,current.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean);
   }
   updated={
