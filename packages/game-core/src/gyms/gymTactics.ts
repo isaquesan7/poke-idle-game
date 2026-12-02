@@ -250,6 +250,10 @@ export function gymAiDecision(args:{
   readonly actorBoostStages?:StageBoost;
   readonly targetConfusionTurns?:number;
   readonly targetDefenseDrops?:number;
+  readonly targetAccuracyDrops?:number;
+  readonly actorAccuracyDrops?:number;
+  readonly targetLastUsedSkill?:string;
+  readonly targetDisabledSkill?:string;
   readonly activeBarriers?:readonly string[];
   readonly protectRepeated?:boolean;
   readonly weather?:GymWeather|null;
@@ -283,6 +287,8 @@ export function gymAiDecision(args:{
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
         const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
           extended==='confusion'?((args.targetConfusionTurns??0)>0?-100:Math.round(38*move.accuracy/100)):
+          extended==='disable'?(!args.targetLastUsedSkill||args.targetDisabledSkill?-100:24):
+          extended==='accuracy-drop'?((args.targetAccuracyDrops??0)>=6?-100:22):
           ((args.targetDefenseDrops??0)>=6||!moves.some(m=>m.category==='physical'&&m.power>0)?-100:24);
         decisions.push({action:'move',moveName:move.name,score});continue;
       }
@@ -326,7 +332,7 @@ export function gymAiDecision(args:{
     }
     // Dano previsível com rolls médios fixos, nunca os futuros resultados do RNG.
     const expected=estimate(move);
-    const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0)/100;
+    const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0,args.actorAccuracyDrops??0)/100;
     const delayed=move.name==='hyper-beam'||move.name==='dig'||move.name==='solar-beam'&&args.weather!=='sunny-day';
     const damage=expected.damage*accuracy*gymWeatherMultiplier(args.weather??null,move.type)*(delayed?.5:1)*(move.name==='focus-punch'?.25:1);
     const score=expected.effectiveness===0?-100
