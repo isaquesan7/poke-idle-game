@@ -1343,7 +1343,6 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
 
             {tab === 'pokedex' && (
               <PokedexPanel
-                {...(machineView?{machines:machineView.machines}:{})}
                 seenIds={seenDexIds}
                 capturedSpeciesIds={caughtDexIds}
                 onArena={()=>setTab('regions')}

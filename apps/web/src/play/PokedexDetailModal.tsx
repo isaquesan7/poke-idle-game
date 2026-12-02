@@ -6,10 +6,9 @@
 import {useEffect,useRef} from 'react';
 import {createPortal} from 'react-dom';
 import {
-  KANTO_POKEDEX,kantoSpecies,kantoTypeMultiplier,kantoLevelMoves,kantoSupportMoves
+  KANTO_POKEDEX,kantoSpecies,kantoTypeMultiplier,pokedexLevelMoves,pokedexMachineMoves
 } from '@kanto/game-core';
 import type {KantoCatalogSpecies,KantoDexStatus,KantoMove} from '@kanto/game-core';
-import type {MachineView} from './onlinePlay';
 import styles from './PokedexDetailModal.module.css';
 
 const TYPES_PT:Readonly<Record<string,string>>={
@@ -34,7 +33,6 @@ const displayMove=(move:string)=>move.split('-').map(word=>
 const formatId=(id:number)=>'#'+String(id).padStart(3,'0');
 
 interface Props {
-  readonly machines?:MachineView['machines'];
   readonly species:KantoCatalogSpecies;
   readonly status:Exclude<KantoDexStatus,'unknown'>;
   readonly revealedSpeciesIds:ReadonlySet<number>;
@@ -56,16 +54,14 @@ function matchup(types:readonly string[]) {
   };
 }
 
-export function PokedexDetailModal({species,status,revealedSpeciesIds,onClose,machines}:Props) {
+export function PokedexDetailModal({species,status,revealedSpeciesIds,onClose}:Props) {
   const dialogRef=useRef<HTMLElement>(null);
   const closeRef=useRef<HTMLButtonElement>(null);
   const meta=matchup(species.types);
-  const moves=[
-    ...kantoLevelMoves(species.id,100),
-    ...kantoSupportMoves(species.id,100)
-  ].sort((a,b)=>a.learnedAt-b.learnedAt||a.move.name.localeCompare(b.move.name));
-  const featured=moves.filter(entry=>entry.move.category==='special');
-  const rest=moves.filter(entry=>entry.move.category!=='special');
+  const moves=pokedexLevelMoves(species.id);
+  const machines=pokedexMachineMoves(species.id);
+  const featured=moves.filter(entry=>entry.category==='special');
+  const rest=moves.filter(entry=>entry.category!=='special');
   const from=species.evolvesFrom===null?null:kantoSpecies(species.evolvesFrom);
   const evolutions=KANTO_POKEDEX.filter(candidate=>candidate.evolvesFrom===species.id);
   const total=STATS.reduce((sum,[key])=>sum+species.base[key],0);
@@ -165,22 +161,22 @@ export function PokedexDetailModal({species,status,revealedSpeciesIds,onClose,ma
             </section>
             <section className={styles.block} aria-label="Golpes e técnicas">
               <h3><i className="fa-solid fa-bolt" aria-hidden="true"/> Golpes e técnicas</h3>
-              <p className={styles.hint}>Recorte local de golpes por nível de FireRed/LeafGreen. Não representa o aprendizado completo da espécie nem os golpes equipados no seu Pokémon.</p>
+              <p className={styles.hint}>Golpes por nível de FireRed/LeafGreen já implementados no jogo. A lista é atualizada pelo mesmo catálogo usado no combate online; não inclui golpes herdados ou equipados de exemplares individuais.</p>
               <h4>Ataques especiais</h4>
               {featured.length?<div className={styles.moves}>
-                {featured.map(({move,learnedAt})=><div key={move.name} className={styles.move}>
-                  <strong>{displayMove(move.name)}</strong><small>{name(move.type)} · Nv. {learnedAt}</small>
-                  <span>Poder {move.power} · {CATEGORY[move.category]}</span>
+                {featured.map(move=><div key={move.name} className={styles.move} data-testid={'pokedex-move-'+move.name}>
+                  <strong>{displayMove(move.name)}</strong><small>{name(move.type)} · Nv. {move.learnedAt}</small>
+                  <span>{CATEGORY[move.category]}{move.power>0?' · Poder '+move.power:''} · Precisão {move.accuracy}% · {move.sp} SP</span>{move.description&&<span>{move.description}</span>}
                 </div>)}</div>:<p className={styles.hint}>Nenhum ataque especial registrado neste recorte.</p>}
               <h4>Outros golpes e suportes</h4>
               {rest.length?<div className={styles.moves}>
-                {rest.map(({move,learnedAt})=><div key={move.name} className={styles.move}>
-                  <strong>{displayMove(move.name)}</strong><small>{name(move.type)} · Nv. {learnedAt}</small>
-                  <span>{CATEGORY[move.category]}{move.power>0?' · Poder '+move.power:''}</span>
+                {rest.map(move=><div key={move.name} className={styles.move} data-testid={'pokedex-move-'+move.name}>
+                  <strong>{displayMove(move.name)}</strong><small>{name(move.type)} · Nv. {move.learnedAt}</small>
+                  <span>{CATEGORY[move.category]}{move.power>0?' · Poder '+move.power:''} · Precisão {move.accuracy}% · {move.sp} SP</span>{move.description&&<span>{move.description}</span>}
                 </div>)}</div>:<p className={styles.hint}>Nenhum outro golpe registrado neste recorte.</p>}
             </section>
           </div>
-          {machines&&<section className={styles.block} aria-label="Aprendizado por TM"><h3><i className="fa-solid fa-compact-disc" aria-hidden="true"/> Aprendizado por TM</h3><p className={styles.hint}>Somente máquinas compatíveis com esta espécie.</p><div className={styles.moves}>{machines.filter(tm=>tm.compatibleSpeciesIds.includes(species.id)).map(tm=><div key={tm.id} className={styles.move}><strong>{tm.id.toUpperCase()} — {displayMove(tm.moveName)}</strong><small>{tm.move?name(tm.move.type):'Técnica em preparação'}</small><span>{tm.implemented?'Aprendizado por TM':'Ainda indisponível'}</span></div>)}</div>{!machines.some(tm=>tm.compatibleSpeciesIds.includes(species.id))&&<p>Nenhuma TM compatível.</p>}</section>}
+          <section className={styles.block} aria-label="Aprendizado por TM"><h3><i className="fa-solid fa-compact-disc" aria-hidden="true"/> Aprendizado por TM</h3><p className={styles.hint}>Máquinas compatíveis, independentemente dos itens na mochila. Técnicas ainda não implementadas são sinalizadas.</p><div className={styles.moves}>{machines.map(tm=><div key={tm.id} className={styles.move} data-testid={'pokedex-'+tm.id}><strong>{tm.id.toUpperCase()} — {displayMove(tm.moveName)}</strong><small>{tm.move?name(tm.move.type):'Técnica em preparação'}</small><span>{tm.move?CATEGORY[tm.move.category]+(tm.move.power>0?' · Poder '+tm.move.power:'')+' · Precisão '+tm.move.accuracy+'% · '+tm.move.sp+' SP':'Ainda indisponível'}</span>{tm.move?.description&&<span>{tm.move.description}</span>}</div>)}</div>{!machines.length&&<p>Nenhuma TM compatível.</p>}</section>
           <p className={styles.footnote}>Dados-base por espécie; atributos treinados e golpes equipados pertencem à sua Coleção. O registro não realiza ações nem modifica o save.</p>
         </div>
       </section>
