@@ -3,8 +3,7 @@
  * No request can write discovery state or supply a claimed captured species.
  */
 import {KANTO_POKEDEX,kantoDexStatus,kantoSpecies} from '../catalog/kantoSpecies.js';
-import {kantoLevelMoves} from '../catalog/kantoLevelMoves.js';
-import {kantoSupportMoves} from '../catalog/kantoSupportMoves.js';
+import {onlineNativeLevelMoves} from '../combat/onlineNativeLevelMoves.js';
 import {kantoTypeMultiplier} from '../combat/kantoBattle.js';
 import {KANTO_EVOLUTION_RULES} from '../catalog/kantoEvolution.js';
 import {prepareRewardJournal} from '../legacy/rewardEvents.js';
@@ -32,7 +31,7 @@ export function onlinePokedexDetail(raw:string,id:number){
  if(!record||record.status==='unknown')return null;
  const reveal=(other:number)=>dex.entries[other-1]?.status!=='unknown'&&kantoSpecies(other)?{id:other,name:kantoSpecies(other)!.name}:null;
  const defensive=TYPES.map(type=>({type,multiplier:kantoTypeMultiplier(type,species.types)}));
- const moves=[...kantoLevelMoves(id,100),...kantoSupportMoves(id,100)]
+ const moves=[...onlineNativeLevelMoves(id,100)]
   .sort((a,b)=>a.learnedAt-b.learnedAt||a.move.name.localeCompare(b.move.name));
  const evolution=KANTO_EVOLUTION_RULES.filter(rule=>rule.from===id).map(rule=>({
   target:reveal(rule.to),trigger:rule.trigger,

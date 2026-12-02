@@ -4,6 +4,9 @@ import {
   canonicalOnlineGymTrainerBonuses,canonicalOnlineGymEquippedMoves,
   canonicalOnlineGymPreparation,canonicalOnlineGymOpeningState,canonicalOnlineOwnedCombatant
 } from './serverGymPreparation.js';
+import {executableMachineMove} from './machineLessonCatalog.js';
+import {onlineNativeLevelMoves} from './onlineNativeLevelMoves.js';
+import {prepareRankedTeam} from './serverRankedBattle.js';
 import {regionalNativeMoves} from './serverInheritedMoves.js';
 import {createOnlineArenaGear} from '../inventory/onlineOwnership.js';
 import {ARENA_LEGENDARY_TEMPLATES} from '../shop/arenaGearCatalog.js';
@@ -12,6 +15,9 @@ import {kantoPokemonFormProfile} from '../catalog/kantoMegaForms.js';
 import {STATS} from '../stats/types.js';
 import {canonicalFrozenCombatants,frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
 import {gymPsychicLevelMoves} from '../gyms/gymPsychicMoves.js';
+import {gymApplyStageBoost,gymSpecialStat} from '../gyms/gymEffects.js';
+import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
+import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
 
@@ -298,5 +304,112 @@ describe('REF02B canonical reinforcement and Arena set combat parity',()=>{
    source.team=[1,2,3];
   }
   expect(source.inventory.gear[0]?.stats.hp).toBe(15);
+ });
+});
+
+describe('MOVES01 natural online psychic and support coverage',()=>{
+ it('unlocks exact FRLG levels across Kadabra and Alakazam without a TM',()=>{
+  for(const id of [64,65]){
+   expect(onlineNativeLevelMoves(id,16).map(e=>e.move.name)).toContain('confusion');
+   expect(onlineNativeLevelMoves(id,20).map(e=>e.move.name)).not.toContain('psybeam');
+   expect(onlineNativeLevelMoves(id,21).map(e=>e.move.name)).toContain('psybeam');
+   expect(onlineNativeLevelMoves(id,22).map(e=>e.move.name)).not.toContain('reflect');
+   expect(onlineNativeLevelMoves(id,23).map(e=>e.move.name)).toContain('reflect');
+   expect(onlineNativeLevelMoves(id,24).map(e=>e.move.name)).not.toContain('recover');
+   expect(onlineNativeLevelMoves(id,25).map(e=>e.move.name)).toContain('recover');
+   expect(onlineNativeLevelMoves(id,35).map(e=>e.move.name)).not.toContain('psychic');
+   expect(onlineNativeLevelMoves(id,36).map(e=>e.move.name)).toContain('psychic');
+   expect(onlineNativeLevelMoves(id,100).map(e=>e.move.name)).not.toContain('trick');
+  }
+  expect(onlineNativeLevelMoves(64,100).map(e=>e.move.name)).not.toContain('calm-mind');
+  expect(onlineNativeLevelMoves(65,32).map(e=>e.move.name)).not.toContain('calm-mind');
+  expect(onlineNativeLevelMoves(65,33).map(e=>e.move.name)).toContain('calm-mind');
+  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
+  expect(frozenValidatedEquippedMoves(64,36,['tackle'])).not.toBeNull();
+  expect(frozenValidatedEquippedMoves(64,35,['psychic'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(25,100,['psychic'])).toBeNull();
+ });
+ it('prepares ranked and Gym teams with the same native slots and executes a support turn',()=>{
+  const raw=fixture();
+  raw.roster[0]={uid:1,pokemonId:65,level:60,affinity:0,manual:blank(),moveName:'psychic',equippedMoveNames:['psychic','psybeam','reflect','calm-mind'],upgrades:{psychic:1}};
+  raw.seen=[65,7,25];
+  const ranked=prepareRankedTeam({...raw,competitiveTeam:[1,2,3]});
+  expect(ranked?.[0].combatant.moves?.map(m=>m.name)).toEqual(raw.roster[0].equippedMoveNames);
+  const opening=canonicalOnlineGymOpeningState(raw);
+  expect(opening).not.toBeNull();
+  expect(opening!.preparation.player[0].combatant.moves).toEqual(frozenValidatedEquippedMoves(65,60,raw.roster[0].equippedMoveNames));
+  const turn=resolveGymTurn(opening!.battle,{kind:'move',moveName:'calm-mind'},{kind:'basic'},17);
+  expect(turn.status).toBe('applied');
+ });
+});
+
+describe('MOVES01 existing offensive effects are available by authentic level-up',()=>{
+ it('unlocks the existing TM combat definitions without requiring a TM lesson',()=>{
+  for(const [id,level,name] of [[131,31,'ice-beam'],[124,67,'blizzard'],[130,55,'hyper-beam'],[3,65,'solar-beam'],[25,41,'thunder'],[74,36,'earthquake'],[50,17,'dig'],[95,45,'iron-tail'],[94,45,'shadow-ball'],[106,20,'brick-break']] as const){
+   const entry=onlineNativeLevelMoves(id,level).find(e=>e.move.name===name);
+   expect(entry?.learnedAt).toBe(level);
+   expect(entry?.move).toEqual(executableMachineMove(name));
+   expect(frozenValidatedEquippedMoves(id,level,[name])?.[0]).toEqual(entry?.move);
+   expect(canonicalOnlineGymEquippedMoves(id,level,[name])?.[0]).toEqual(entry?.move);
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+  expect(frozenValidatedEquippedMoves(25,100,['earthquake'])).toBeNull();
+ });
+});
+
+describe('MOVES02 stat-boost supports',()=>{
+ it('unlocks eleven new support effects only at legal FRLG levels',()=>{
+  for(const [id,level,name] of [[83,31,'swords-dance'],[130,50,'dragon-dance'],[15,40,'agility'],[11,1,'harden'],[7,10,'withdraw'],[72,36,'barrier'],[88,34,'acid-armor'],[143,5,'amnesia'],[106,6,'meditate'],[137,24,'sharpen'],[1,32,'growth']] as const){
+   const move=onlineNativeLevelMoves(id,level).find(e=>e.move.name===name);
+   expect(move?.learnedAt).toBe(level);
+   expect(move?.move.category).toBe('status');
+   expect(kantoStageBoost(name)).not.toBeNull();
+   expect(kantoMoveSpCost(move!.move)).toBeGreaterThan(0);
+   expect(frozenValidatedEquippedMoves(id,level,[name])).not.toBeNull();
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+  expect(frozenValidatedEquippedMoves(25,100,['swords-dance'])).toBeNull();
+  expect(kantoStageBoost('growth')).toEqual({specialAttackBoosts:1});
+ });
+ it('resolves Dragon Dance with SP, stage caps, and no permanent stat changes',()=>{
+  const raw=fixture();
+  raw.roster[0]={uid:1,pokemonId:130,level:60,affinity:0,manual:blank(),moveName:'hydro-pump',equippedMoveNames:['hydro-pump','dragon-dance'],upgrades:{}};
+  raw.seen=[130,7,25];
+  const opening=canonicalOnlineGymOpeningState(raw);
+  expect(opening).not.toBeNull();
+  const state=opening!.battle,before=state.player.fighters[0];
+  const result=resolveGymTurn(state,{kind:'move',moveName:'dragon-dance'},{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Dragon Dance turn rejected');
+  const after=result.state.player.fighters[0];
+  expect(after.effects?.attackBoosts).toBe(1);
+  expect(after.effects?.speedBoosts).toBe(1);
+  expect(after.sp).toBe(before.sp-kantoMoveSpCost(before.combatant.moves!.find(m=>m.name==='dragon-dance')!));
+  expect(after.combatant.stats).toEqual(before.combatant.stats);
+  expect(gymSpecialStat(100,after.effects!.speedBoosts!,0)).toBe(150);
+  let capped=result.state;
+  for(let i=0;i<5;i++)capped=gymApplyStageBoost(capped,'player',{attackBoosts:2,speedBoosts:2});
+  expect(capped.player.fighters[0].effects?.attackBoosts).toBe(6);
+  expect(capped.player.fighters[0].effects?.speedBoosts).toBe(6);
+  expect(capped.player.fighters[1].effects?.attackBoosts).toBeUndefined();
+  expect(before.effects?.attackBoosts).toBeUndefined();
+  expect(JSON.parse(JSON.stringify(capped))).toEqual(capped);
+ });
+});
+
+describe('MOVES03 Abra — TM-only attack and support before evolution',()=>{
+ it('does not confuse a known but unimplemented Teleport with executable combat',()=>{
+  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
+  expect(frozenValidatedEquippedMoves(63,10,['teleport'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(63,10,['tackle'])?.[0]?.name).toBe('tackle');
+ });
+ it('accepts a verified Psychic and Calm Mind lesson for Abra without granting either by level',()=>{
+  const lessons=[{speciesId:63,tmId:'tm29'},{speciesId:63,tmId:'tm04'}];
+  const slots=['psychic','calm-mind'];
+  expect(frozenValidatedEquippedMoves(63,10,slots)).toBeNull();
+  const regional=frozenValidatedEquippedMoves(63,10,slots,undefined,lessons);
+  expect(regional?.map(m=>m.name)).toEqual(slots);
+  expect(canonicalOnlineGymEquippedMoves(63,10,slots,undefined,lessons)).toEqual(regional);
+  expect(frozenValidatedEquippedMoves(63,10,['earthquake'],undefined,[{speciesId:63,tmId:'tm26'}])).toBeNull();
  });
 });

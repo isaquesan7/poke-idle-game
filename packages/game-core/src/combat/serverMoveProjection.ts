@@ -1,7 +1,6 @@
 /** Read-only learned move catalogue, using the same validator as combat. */
 import {KANTO_BATTLE_SPECIES} from './kantoBattle.js';
-import {kantoLevelMoves} from '../catalog/kantoLevelMoves.js';
-import {kantoSupportMoves} from '../catalog/kantoSupportMoves.js';
+import {onlineNativeLevelMoves} from './onlineNativeLevelMoves.js';
 import {frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
 import {validatedMachineLessons} from './serverMachineLessons.js';
 import {inheritedOnlineMoves} from './serverInheritedMoves.js';
@@ -15,7 +14,7 @@ export function onlineMoveProjection(raw:string){
  const busy=state.expedition!==null||state.pendingBattle!=null||state.gymSession!=null||state.lastBattle?.captureStatus==='available';
  const pokemon=state.roster.map((p:{uid:number,pokemonId:number,level:number,moveName:string,equippedMoveNames?:string[],evolutionHistory?:unknown,upgrades?:unknown,machineLessons?:unknown})=>{
   const species=KANTO_BATTLE_SPECIES[p.pokemonId];
-  const names=new Set([...kantoLevelMoves(p.pokemonId,p.level),...kantoSupportMoves(p.pokemonId,p.level)].map(x=>x.move.name));
+  const names=new Set(onlineNativeLevelMoves(p.pokemonId,p.level).map(x=>x.move.name));
   const inherited=inheritedOnlineMoves(p.pokemonId,p.level,p.evolutionHistory,p.machineLessons);
   const machine=validatedMachineLessons(p.pokemonId,p.level,p.evolutionHistory,p.machineLessons);
   if(!inherited||!machine)return null;

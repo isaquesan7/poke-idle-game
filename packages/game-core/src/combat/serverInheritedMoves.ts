@@ -4,6 +4,7 @@
 import {kantoEvolutionOptions} from '../catalog/kantoEvolution.js';
 import {kantoLevelMoves} from '../catalog/kantoLevelMoves.js';
 import {kantoSupportMoves} from '../catalog/kantoSupportMoves.js';
+import {onlineNativeLevelMoves} from './onlineNativeLevelMoves.js';
 import {machineLessonEntries} from './machineLessonCatalog.js';
 import {KANTO_BATTLE_SPECIES} from './kantoBattle.js';
 import type {KantoMove} from './kantoBattle.js';
@@ -14,8 +15,10 @@ export interface OnlineEvolutionStep {
 export function regionalNativeMoves(speciesId:number,level:number):Map<string,KantoMove>{
  const species=KANTO_BATTLE_SPECIES[speciesId];
  if(!species)return new Map();
- const unlocked=[...kantoLevelMoves(speciesId,level),...kantoSupportMoves(speciesId,level)].map(e=>e.move);
- return new Map([...unlocked,...(!unlocked.some(m=>m.category!=='status')?[species.move]:[])].map(m=>[m.name,m]));
+ const legacy=[...kantoLevelMoves(speciesId,level),...kantoSupportMoves(speciesId,level)].map(e=>e.move);
+ const unlocked=onlineNativeLevelMoves(speciesId,level).map(e=>e.move);
+ // Keep previously legal provisional attacks for existing specimens.
+ return new Map([...unlocked,...(!legacy.some(m=>m.category!=='status')?[species.move]:[])].map(m=>[m.name,m]));
 }
 /** No history = no inherited permission. Malformed history is rejected, not ignored.
  * At each step retain only the actual equipped names validated at that level.

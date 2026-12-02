@@ -18,6 +18,8 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
+import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
+import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureTm,gymSignatureSupport} from './gymSignatureTms.js';
 import {LEGACY_ITEMS} from '../legacy/catalog.js';
 import {legacyMoveRankLimits} from '../legacy/pokemonMoveReducer.js';
@@ -244,6 +246,7 @@ export function gymAiDecision(args:{
   readonly targetHasReserve?:boolean;
   readonly calmMindStage?:number;
   readonly bulkUpStage?:number;
+  readonly actorBoostStages?:StageBoost;
   readonly activeBarriers?:readonly string[];
   readonly protectRepeated?:boolean;
   readonly weather?:GymWeather|null;
@@ -270,6 +273,13 @@ export function gymAiDecision(args:{
     if(move.category==='status'){
       const support=kantoSupportEffect(move.name);
       const signature=gymSignatureSupport(move.name);
+      const boost=kantoStageBoost(move.name);
+      if(boost){
+        const relevant=(key:StageBoostKey)=>key==='attackBoosts'?moves.some(m=>m.category==='physical'&&m.power>0):key==='specialAttackBoosts'?moves.some(m=>m.category==='special'&&m.power>0):key==='defenseBoosts'?defender.move.category==='physical':key==='specialDefenseBoosts'?defender.move.category==='special':actor.stats.speed<=defender.stats.speed;
+        const useful=(Object.entries(boost) as [StageBoostKey,number][]).filter(([key])=>relevant(key)&&(args.actorBoostStages?.[key]??0)<6);
+        const score=actorHp/actor.stats.hp<.35||!useful.length?-100:useful.some(([key])=>(args.actorBoostStages?.[key]??0)===0)?35:15;
+        decisions.push({action:'move',moveName:move.name,score});continue;
+      }
       if(signature){
         const weather=gymWeatherMove(move.name);
         if(weather){
