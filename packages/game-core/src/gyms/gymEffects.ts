@@ -6,6 +6,7 @@
  * confusão e acerto secundário por impacto) devem ser recusados no turno.
  */
 import type {GymBattleState,GymFighterState,GymSide} from './gymBattleState.js';
+import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import type {KantoBattleStatus} from '../combat/kantoStatusEffects.js';
 
 export type GymStage='attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops';
@@ -20,6 +21,7 @@ export interface GymEffects {
   readonly specialAttackDrops?:number;
   readonly specialAttackBoosts?:number;
   readonly specialDefenseBoosts?:number;
+  readonly speedBoosts?:number;
 }
 export const GYM_EMPTY_EFFECTS:GymEffects=Object.freeze({
   attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0
@@ -144,6 +146,18 @@ export function gymBulkUp(state:GymBattleState,side:GymSide):GymBattleState{
  return gymReplaceFighter(state,side,old=>{
   const e=old.effects??GYM_EMPTY_EFFECTS;
   return {...old,effects:{...e,attackBoosts:Math.min(6,(e.attackBoosts??0)+1),defenseBoosts:Math.min(6,(e.defenseBoosts??0)+1)}};
+ });
+}
+export function gymApplyStageBoost(state:GymBattleState,side:GymSide,boost:StageBoost):GymBattleState{
+ return gymReplaceFighter(state,side,old=>{
+  const effects={...(old.effects??GYM_EMPTY_EFFECTS)};
+  let changed=false;
+  for(const [key,amount] of Object.entries(boost) as [StageBoostKey,number][]){
+   const previous=effects[key]??0;
+   const next=Math.min(6,previous+amount);
+   if(next!==previous){Object.assign(effects,{[key]:next});changed=true;}
+  }
+  return changed?{...old,effects}:old;
  });
 }
 export function gymSteelWingBoost(state:GymBattleState,side:GymSide):GymBattleState{
