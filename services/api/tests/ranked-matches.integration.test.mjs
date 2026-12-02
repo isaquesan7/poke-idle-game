@@ -32,6 +32,16 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
    return id;
   };
   const a=await make('Strong CI',100),b=await make('Offline CI',80),other=await make('Other CI',1);
+  const incomplete=await make('Incomplete CI',1);
+  const incompleteRow=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[incomplete])).rows[0].state;
+  const incompleteRaw=JSON.parse(incompleteRow.journal.raw);incompleteRaw.competitiveTeam=[1,2];incompleteRow.journal.raw=JSON.stringify(incompleteRaw);
+  await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[incomplete,JSON.stringify(incompleteRow)]);
+  const missing=await readRankedOpponents(pool,incomplete);
+  assert.equal(missing.teamEligible,false);assert.equal(missing.diagnostics.reason,'incomplete-team');
+  const weak=await readRankedOpponents(pool,other);
+  assert.equal(weak.teamEligible,true);assert.deepEqual(weak.opponents,[]);
+  assert.equal(weak.diagnostics.examined,3);assert.equal(weak.diagnostics.incomplete,1);assert.equal(weak.diagnostics.outsideStrength,2);
+  assert.equal(Object.hasOwn(weak.diagnostics,'state'),false);
   const before=(await pool.query('SELECT account_id,state,revision FROM game_saves WHERE account_id=ANY($1::uuid[]) ORDER BY account_id',[ids])).rows;
   const eligible=await readRankedOpponents(pool,a);
   assert.equal(eligible.teamEligible,true);assert.equal(eligible.remaining,20);
