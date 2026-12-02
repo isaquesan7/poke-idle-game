@@ -112,3 +112,22 @@ it('mastery only scales the final six player stats, never the wild opponent',()=
  expect(master.wild).toEqual(plain.wild);
  expect(canonicalFrozenCombatants({...input,masteryPoints:{'4':101}})).toBeNull();
 });
+
+it('MOVES03: Teleport is a manual regional escape, never a normal turn or payout',()=>{
+ const input={...fresh(),version:2,activePokemon:{...fresh().activePokemon,speciesId:63,level:10,moveName:'tackle',moveNames:['tackle','teleport']}};
+ const state=createFrozenWildTurnSession(input)!;
+ expect(state).not.toBeNull();
+ expect(legalFrozenWildTurnActions(input,state)).toContainEqual({kind:'move',moveName:'teleport'});
+ const quote=quoteFrozenTeleportEscape(input,state)!;
+ expect(quote.outcome).toBe('escaped');
+ expect(quote.player.sp).toBe(state.player.sp-kantoMoveSpCost(canonicalFrozenCombatants(input)!.player.moves![1]!));
+ expect(quote.player.hp).toBe(state.player.hp);
+ expect(quote.wild).toEqual(state.wild);
+ expect(quote.nextActions).toEqual([]);
+ expect(quoteFrozenTeleportEscape(input,{...state,player:{...state.player,sp:0}})).toBeNull();
+ expect(quoteFrozenTeleportEscape(input,{...state,phase:'resolved'})).toBeNull();
+ expect(quoteFrozenTeleportEscape(fresh(),createFrozenWildTurnSession(fresh()))).toBeNull();
+ expect(chooseFrozenWildPlayerAction(input,state)).not.toEqual({kind:'move',moveName:'teleport'});
+ expect(resolveFrozenWildTurn(input,state,{kind:'move',moveName:'teleport'},1)).toEqual({status:'blocked',reason:'regional-escape-only'});
+ expect(previewFrozenWildBattle(input,1)).toBeNull();
+});
