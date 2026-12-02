@@ -15,7 +15,7 @@ import {kantoPokemonFormProfile} from '../catalog/kantoMegaForms.js';
 import {STATS} from '../stats/types.js';
 import {canonicalFrozenCombatants,frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
 import {gymPsychicLevelMoves} from '../gyms/gymPsychicMoves.js';
-import {gymApplyStageBoost,gymSpecialStat} from '../gyms/gymEffects.js';
+import {gymApplyStageBoost,gymSpecialStat,gymDisable,gymTickDisable,gymRememberSkill,gymDropAccuracy,gymAccuracyAfterEvasion} from '../gyms/gymEffects.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
@@ -463,5 +463,42 @@ describe('MOVES04 natural recovery and control',()=>{
    if(moveName==='confuse-ray')expect(target.confusionTurns).toBeGreaterThan(0);
    else expect(target.effects?.defenseDrops).toBe(2);
   }
+ });
+});
+
+describe('MOVES05 Disable and accuracy control',()=>{
+ it('unlocks Kadabra and Alakazam control skills at FRLG levels',()=>{
+  for(const id of [64,65]){
+   expect(onlineNativeLevelMoves(id,1).find(e=>e.move.name==='kinesis')?.move.accuracy).toBe(80);
+   expect(frozenValidatedEquippedMoves(id,17,['disable'])).toBeNull();
+   expect(frozenValidatedEquippedMoves(id,18,['disable'])?.[0]?.accuracy).toBe(55);
+  }
+  expect(frozenValidatedEquippedMoves(16,100,['sand-attack'])).not.toBeNull();
+  expect(frozenValidatedEquippedMoves(4,100,['smokescreen'])).not.toBeNull();
+  expect(frozenValidatedEquippedMoves(63,100,['disable'])).toBeNull();
+ });
+ it('locks a real equipped skill, leaves the free basic action, expires and does not stack',()=>{
+  const raw=fixture();
+  const state=canonicalOnlineGymOpeningState(raw)!.battle;
+  expect(gymDisable(state,'player',3)).toBe(state);
+  const used=gymRememberSkill(state,'player','ember');
+  const blocked=gymDisable(used,'player',3);
+  expect(blocked.player.fighters[0].disabledSkill).toEqual({name:'ember',actions:3});
+  expect(gymDisable(blocked,'player',5)).toBe(blocked);
+  expect(gymLegalTurnActions(blocked,'player')).not.toContainEqual({kind:'move',moveName:'ember'});
+  expect(gymLegalTurnActions(blocked,'player')).toContainEqual({kind:'basic'});
+  const expired=gymTickDisable(gymTickDisable(gymTickDisable(blocked,'player'),'player'),'player');
+  expect(expired.player.fighters[0].disabledSkill).toBeUndefined();
+  expect(gymLegalTurnActions(expired,'player')).toContainEqual({kind:'move',moveName:'ember'});
+  expect(JSON.parse(JSON.stringify(blocked))).toEqual(blocked);
+ });
+ it('caps accuracy drops and retains never-miss moves',()=>{
+  let state=canonicalOnlineGymOpeningState(fixture())!.battle;
+  for(let i=0;i<8;i++)state=gymDropAccuracy(state,'player');
+  expect(state.player.fighters[0].effects?.accuracyDrops).toBe(6);
+  expect(state.player.fighters[1].effects?.accuracyDrops).toBeUndefined();
+  expect(gymAccuracyAfterEvasion('tackle',100,0,1)).toBe(75);
+  expect(gymAccuracyAfterEvasion('tackle',100,3,3)).toBeCloseTo(100/3);
+  expect(gymAccuracyAfterEvasion('swift',100,6,6)).toBe(100);
  });
 });
