@@ -3,7 +3,7 @@
  * No request can write discovery state or supply a claimed captured species.
  */
 import {KANTO_POKEDEX,kantoDexStatus,kantoSpecies} from '../catalog/kantoSpecies.js';
-import {onlineNativeLevelMoves} from '../combat/onlineNativeLevelMoves.js';
+import {pokedexLevelMoves,pokedexMachineMoves} from './pokedexMoveCatalog.js';
 import {kantoTypeMultiplier} from '../combat/kantoBattle.js';
 import {KANTO_EVOLUTION_RULES} from '../catalog/kantoEvolution.js';
 import {prepareRewardJournal} from '../legacy/rewardEvents.js';
@@ -31,8 +31,7 @@ export function onlinePokedexDetail(raw:string,id:number){
  if(!record||record.status==='unknown')return null;
  const reveal=(other:number)=>dex.entries[other-1]?.status!=='unknown'&&kantoSpecies(other)?{id:other,name:kantoSpecies(other)!.name}:null;
  const defensive=TYPES.map(type=>({type,multiplier:kantoTypeMultiplier(type,species.types)}));
- const moves=[...onlineNativeLevelMoves(id,100)]
-  .sort((a,b)=>a.learnedAt-b.learnedAt||a.move.name.localeCompare(b.move.name));
+ const moves=pokedexLevelMoves(id);
  const evolution=KANTO_EVOLUTION_RULES.filter(rule=>rule.from===id).map(rule=>({
   target:reveal(rule.to),trigger:rule.trigger,
   ...(rule.trigger==='level'?{minLevel:rule.minLevel}:rule.trigger==='stone'?{stone:rule.stone}:{})
@@ -45,5 +44,5 @@ export function onlinePokedexDetail(raw:string,id:number){
    strong:TYPES.filter(type=>species.types.some(attack=>kantoTypeMultiplier(attack,[type])>1)),
    weak:defensive.filter(x=>x.multiplier>1),resist:defensive.filter(x=>x.multiplier>0&&x.multiplier<1),
    immune:defensive.filter(x=>x.multiplier===0)
-  },moves:moves.map(({learnedAt,move})=>({learnedAt,name:move.name,type:move.type,category:move.category,power:move.power,accuracy:move.accuracy}))};
+  },moves,machines:pokedexMachineMoves(id)};
 }

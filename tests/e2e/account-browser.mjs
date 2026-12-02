@@ -278,6 +278,13 @@ try{
   await expand(alpha,'Treinador');
   await alpha.getByRole('navigation',{name:'Navegação do jogo'}).getByRole('button',{name:'Pokédex',exact:true}).click();
   assert.equal(await alpha.getByTestId('pokedex-grid').evaluate(el=>getComputedStyle(el).overflowY),'auto');
+  await alpha.getByTestId('pokedex-4').click();
+  const dexModal=alpha.getByTestId('pokedex-detail');
+  await dexModal.getByTestId('pokedex-move-slash').waitFor();
+  assert.match(await dexModal.getByTestId('pokedex-move-slash').textContent(),/Nv\. 37/);
+  assert.match(await dexModal.getByTestId('pokedex-move-dragon-rage').textContent(),/40 HP/);
+  assert.match(await dexModal.getByTestId('pokedex-tm10').textContent(),/Terra/);
+  await dexModal.getByRole('button',{name:'Fechar detalhes'}).click();
   await assertAccountBar(alpha);
   await expand(alpha,'Abrir mapa');
   assert.equal(await alphaNav.getByRole('button',{name:'Treinador',exact:true}).getAttribute('aria-expanded'),'false');
