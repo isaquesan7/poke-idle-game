@@ -59,11 +59,11 @@ export function gymChooseAiAction(
     hp:party.fighters[a.toIndex]!.hp
   }]:[]);
   const proposed=gymAiDecision({
-    actor:{...actor.combatant,moves:permittedMoves,stats:{...actor.combatant.stats,attack:gymSpecialStat(actor.combatant.stats.attack,actor.effects?.attackBoosts??0),specialAttack:gymSpecialStat(actor.combatant.stats.specialAttack,actor.effects?.specialAttackBoosts??0,actor.effects?.specialAttackDrops??0)}},
-    defender:{...enemy.combatant,stats:{...enemy.combatant.stats,defense:gymSpecialStat(enemy.combatant.stats.defense,enemy.effects?.defenseBoosts??0),specialDefense:gymSpecialStat(enemy.combatant.stats.specialDefense,enemy.effects?.specialDefenseBoosts??0)}},actorHp:actor.hp,actorSp:actor.sp,
+    actor:{...actor.combatant,moves:permittedMoves,stats:{...actor.combatant.stats,attack:gymSpecialStat(actor.combatant.stats.attack,actor.effects?.attackBoosts??0),speed:gymSpecialStat(actor.combatant.stats.speed,actor.effects?.speedBoosts??0,actor.effects?.speedDrops??0),specialAttack:gymSpecialStat(actor.combatant.stats.specialAttack,actor.effects?.specialAttackBoosts??0,actor.effects?.specialAttackDrops??0)}},
+    defender:{...enemy.combatant,stats:{...enemy.combatant.stats,defense:gymSpecialStat(enemy.combatant.stats.defense,enemy.effects?.defenseBoosts??0),speed:gymSpecialStat(enemy.combatant.stats.speed,enemy.effects?.speedBoosts??0,enemy.effects?.speedDrops??0),specialDefense:gymSpecialStat(enemy.combatant.stats.specialDefense,enemy.effects?.specialDefenseBoosts??0)}},actorHp:actor.hp,actorSp:actor.sp,
     targetTormented:enemy.tormented??false,targetHasReserve:state[enemySide].fighters.some((f,i)=>i!==state[enemySide].activeIndex&&f.hp>0),
     evasionStage:actor.effects?.evasionBoosts??0,targetEvasionStage:enemy.effects?.evasionBoosts??0,targetTauntActions:enemy.tauntActions??0,
-    actorStatus:actor.status,defenderStatus:enemy.status,calmMindStage:actor.effects?.specialAttackBoosts??0,bulkUpStage:Math.min(actor.effects?.attackBoosts??0,actor.effects?.defenseBoosts??0),
+    actorStatus:actor.status,defenderStatus:enemy.status,actorBoostStages:actor.effects??{},calmMindStage:actor.effects?.specialAttackBoosts??0,bulkUpStage:Math.min(actor.effects?.attackBoosts??0,actor.effects?.defenseBoosts??0),
     weather:gymActiveWeather(state),
     activeBarriers:(['reflect','light-screen','safeguard'] as const).filter(b=>gymBarrierActive(state,side,b)),
     protectRepeated:party.protectChain?.index===party.activeIndex&&party.protectChain.lastTurn===state.turn-1,
