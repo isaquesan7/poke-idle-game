@@ -180,6 +180,8 @@ export function canonicalOnlineOwnedCombatant(source:RecordValue,p:unknown,bonus
 }
 export interface OnlineGymPreparationV1 {
   readonly version:1;
+  /** New online reservations use the expanded native catalogue. */
+  readonly npcLoadoutVersion?:1;
   readonly gymId:string;
   readonly leader:string;
   readonly teamUids:readonly [number,number,number];
@@ -195,7 +197,7 @@ export interface OnlineGymPreparationV1 {
 /** Three real members ONLY from the already-selected Collection team.
  * Not a wild battle, not the local Gym session, and not yet an online writer.
  */
-export function canonicalOnlineGymPreparation(source:unknown):
+export function canonicalOnlineGymPreparation(source:unknown,expanded=false):
  OnlineGymPreparationV1|null{
   const bonuses=canonicalOnlineGymTrainerBonuses(source);
   if(!bonuses||!isRecord(source)||!Array.isArray(source.team)||
@@ -222,9 +224,9 @@ export function canonicalOnlineGymPreparation(source:unknown):
     if(!combatant)return null;
     players.push({uid,combatant});
   }
-  const opponent=prepareGymOpponent(gym);
+  const opponent=prepareGymOpponent(gym,expanded);
   return {
-    version:1,gymId:gym.id,leader:gym.leader,
+    version:1,...(expanded?{npcLoadoutVersion:1 as const}:{}),gymId:gym.id,leader:gym.leader,
     teamUids:[source.team[0]!,source.team[1]!,source.team[2]!],
     trainer:bonuses,
     player:players as unknown as OnlineGymPreparationV1['player'],
@@ -236,10 +238,10 @@ export function canonicalOnlineGymPreparation(source:unknown):
  * A future authenticated writer must lock the save, freeze the trio and sign
  * turns/settlement before exposing this to any player-facing online route.
  */
-export function canonicalOnlineGymOpeningState(source:unknown):
+export function canonicalOnlineGymOpeningState(source:unknown,expanded=false):
  {readonly preparation:OnlineGymPreparationV1;
   readonly battle:GymBattleState}|null{
-  const preparation=canonicalOnlineGymPreparation(source);
+  const preparation=canonicalOnlineGymPreparation(source,expanded);
   if(!preparation)return null;
   return {preparation,battle:createGymBattleState(
     preparation.player,preparation.leaderTeam)};
