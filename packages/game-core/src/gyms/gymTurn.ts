@@ -12,6 +12,7 @@ import {gymApplyStatus,gymDropStat,gymApplyStageBoost,GYM_EMPTY_EFFECTS,
   gymApplySleep,gymTickSleep,gymApplyToxic,gymTickToxic,gymCalmMind,gymSpecialStat,gymBulkUp,gymSteelWingBoost,gymOverheatDrop,gymBarrierActive,gymSetBarrier,gymBreakScreens,gymProtectedDamage,gymProtectAttempt,gymPendingAction,gymRestSleep,gymTaunt,gymTickTaunt,gymDoubleTeam,gymAccuracyAfterEvasion,gymThaw,gymTorment,gymRememberSkill,gymDisable,gymTickDisable,gymDropAccuracy} from './gymEffects.js';
 import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeatherDamage,gymWeatherResidual} from './gymWeather.js';
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
+import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
 import {kantoSacrificeMove,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
@@ -324,7 +325,8 @@ export function resolveGymTurn(
     const defendingSide=other(side);
     if(state[defendingSide].needsReplacement)break;
     const target=state[defendingSide].fighters[state[defendingSide].activeIndex]!;
-    const move=chosen.move!;
+    let move=chosen.move!;
+    const called=move.name==='metronome';
     if(!pending&&active.disabledSkill?.name===move.name){record(side+' não pôde usar '+move.name+' devido a Disable.');continue;}
     if(!pending&&active.tormented&&active.lastSkill===move.name){record(side+' não pôde repetir '+move.name+' devido a Torment.');continue;}
     if(taunted&&move.category==='status'){record(side+' não pôde usar '+move.name+' devido a Taunt.');continue;}
@@ -333,6 +335,10 @@ export function resolveGymTurn(
     if(!pending){
       if(move.name===KANTO_BASIC_ATTACK.name){if(active.lastSkill!==undefined)state=gymRememberSkill(state,side,null);}
       else state=gymRememberSkill(state,side,move.name);
+    }
+    if(called){
+      move=gymMetronomeMove(roll());
+      record(side+' usou metronome e sorteou '+move.name+' (-'+cost+' SP).',{moveName:'metronome',moveType:'normal'});
     }
     // Focus Punch has priority -3. Only earlier direct HP loss interrupts;
     // residual is after actions. The attempt still costs its canonical SP.
@@ -530,7 +536,7 @@ export function resolveGymTurn(
     const ownDrops=active.effects??GYM_EMPTY_EFFECTS;
     const foeDrops=target.effects??GYM_EMPTY_EFFECTS;
     const cleanAttacker=combatantUsing(active,gymEffectiveMove(move,gymEffectiveCombatant(active).affinity,active.status));
-    const attacker={...cleanAttacker,stats:{...cleanAttacker.stats,
+    const attacker={...cleanAttacker,...(called?{rank:0,ranks:{}}:{}),stats:{...cleanAttacker.stats,
       attack:gymSpecialStat(cleanAttacker.stats.attack,ownDrops.attackBoosts??0,ownDrops.attackDrops),
       specialAttack:gymSpecialStat(cleanAttacker.stats.specialAttack,ownDrops.specialAttackBoosts??0,ownDrops.specialAttackDrops??0)}};
     const defender={...gymEffectiveCombatant(target),stats:{...gymEffectiveCombatant(target).stats,
