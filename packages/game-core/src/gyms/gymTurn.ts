@@ -340,6 +340,8 @@ export function resolveGymTurn(
       move=gymMetronomeMove(roll());
       record(side+' usou metronome e sorteou '+move.name+' (-'+cost+' SP).',{moveName:'metronome',moveType:'normal'});
     }
+    // Hidden Power type must be effective for damage, weather, logs, immunity and barriers.
+    if(move.name==='hidden-power')move=gymEffectiveMove(move,undefined,null,gymEffectiveCombatant(active).speciesId);
     // Focus Punch has priority -3. Only earlier direct HP loss interrupts;
     // residual is after actions. The attempt still costs its canonical SP.
     if(move.name==='focus-punch'&&input[side].activeIndex===state[side].activeIndex&&active.hp<input[side].fighters[input[side].activeIndex]!.hp){
@@ -535,7 +537,7 @@ export function resolveGymTurn(
     }
     const ownDrops=active.effects??GYM_EMPTY_EFFECTS;
     const foeDrops=target.effects??GYM_EMPTY_EFFECTS;
-    const cleanAttacker=combatantUsing(active,gymEffectiveMove(move,gymEffectiveCombatant(active).affinity,active.status));
+    const cleanAttacker=combatantUsing(active,gymEffectiveMove(move,gymEffectiveCombatant(active).affinity,active.status,gymEffectiveCombatant(active).speciesId));
     const attacker={...cleanAttacker,...(called?{rank:0,ranks:{}}:{}),stats:{...cleanAttacker.stats,
       attack:gymSpecialStat(cleanAttacker.stats.attack,ownDrops.attackBoosts??0,ownDrops.attackDrops),
       specialAttack:gymSpecialStat(cleanAttacker.stats.specialAttack,ownDrops.specialAttackBoosts??0,ownDrops.specialAttackDrops??0)}};

@@ -236,3 +236,5 @@ export {kantoStageBoostDescription} from './catalog/kantoStageBoostMoves.js';
 export {kantoExtendedSupportDescription} from './catalog/kantoExtendedSupport.js';
 
 export {kantoSpecialDamageDescription} from './catalog/kantoSpecialDamageMoves.js';
+
+export {kantoHiddenPowerType} from './gyms/gymVariableMoves.js';

@@ -1,3 +1,4 @@
+import {kantoFixedDamage} from '../catalog/kantoSpecialDamageMoves.js';
 /** Gen III field weather for the shared online 1v1/3x3 resolver.
  * Five completed rounds including the casting round, no stacking.
  * Gen IV Rock special-defense boost and Blizzard rain/hail rules are not used.
@@ -24,7 +25,7 @@ export function gymWeatherMultiplier(weather:GymWeather|null,type:string):number
  return 1;
 }
 export function gymWeatherDamage(weather:GymWeather|null,move:KantoMove,damage:number):number{
- if(damage<=0||move.name==='night-shade')return damage;
+ if(damage<=0||kantoFixedDamage(move.name,1)!==null)return damage;
  if(move.name==='solar-beam'&&weather&&weather!=='sunny-day')return Math.max(1,Math.floor(damage/2));
  return Math.max(1,Math.floor(damage*gymWeatherMultiplier(weather,move.type)));
 }

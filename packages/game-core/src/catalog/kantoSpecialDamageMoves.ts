@@ -1,5 +1,8 @@
 import type {KantoMove} from '../combat/kantoBattle.js';
 export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Object.freeze({
+ 'seismic-toss':{name:'seismic-toss',type:'fighting',category:'physical',power:0,accuracy:100,priority:0},
+ 'sonic-boom':{name:'sonic-boom',type:'normal',category:'special',power:0,accuracy:90,priority:0},
+ 'dragon-rage':{name:'dragon-rage',type:'dragon',category:'special',power:0,accuracy:100,priority:0},
  'self-destruct':{name:'self-destruct',type:'normal',category:'physical',power:200,accuracy:100,priority:0},
  explosion:{name:'explosion',type:'normal',category:'physical',power:250,accuracy:100,priority:0},
  counter:{name:'counter',type:'fighting',category:'physical',power:0,accuracy:100,priority:-5},
@@ -7,6 +10,13 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
 });
 export function kantoSacrificeMove(name:string):boolean{return name==='self-destruct'||name==='explosion';}
 export function kantoReactiveDamageCategory(name:string):'physical'|'special'|null{return name==='counter'?'physical':name==='mirror-coat'?'special':null;}
+export function kantoFixedDamage(name:string,level:number):number|null{
+ return name==='night-shade'||name==='seismic-toss'?level:name==='sonic-boom'?20:name==='dragon-rage'?40:null;
+}
+/** Exact FRLG level-up snapshot effect 44 (high critical rate). */
+export function kantoHighCriticalMove(name:string):boolean{
+ return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
+}
 export function kantoSpecialDamageDescription(name:string):string|null{
- return kantoSacrificeMove(name)?'Dano elevado; o usuário desmaia mesmo se errar ou o alvo se proteger.':kantoReactiveDamageCategory(name)?'Devolve o dobro do dano direto '+(name==='counter'?'físico':'especial')+' recebido nesta rodada.':null;
+ return kantoHighCriticalMove(name)?'Chance de crítico dobrada (12,5% em vez de 6,25%).':name==='seismic-toss'?'Dano fixo igual ao nível do usuário, respeitando imunidades.':name==='sonic-boom'?'Dano fixo de 20 HP, respeitando imunidades.':name==='dragon-rage'?'Dano fixo de 40 HP, respeitando imunidades.':kantoSacrificeMove(name)?'Dano elevado; o usuário desmaia mesmo se errar ou o alvo se proteger.':kantoReactiveDamageCategory(name)?'Devolve o dobro do dano direto '+(name==='counter'?'físico':'especial')+' recebido nesta rodada.':null;
 }

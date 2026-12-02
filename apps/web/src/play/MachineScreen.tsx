@@ -2,7 +2,7 @@ import {InventoryGrid} from './InventoryGrid';
 import {ItemArt} from './ItemArt';
 import {useState} from 'react';
 import type {MachineView} from './onlinePlay';
-import {kantoSpecies} from '@kanto/game-core';
+import {kantoSpecies,kantoHiddenPowerType} from '@kanto/game-core';
 import {PokemonArt} from './JourneyShell';
 import {RegionDialog} from '../regions/RegionDialog';
 import styles from './PlayApp.module.css';
@@ -32,7 +32,8 @@ export function MachineEvolution({view,uid,revision,busy,onTeach}:{view:MachineV
   <p>{items.length} TMs compatíveis · {items.filter(x=>x.origin).length} aprendidas</p>
   {view.busy&&<p role="status">Finalize a atividade em andamento para ensinar golpes.</p>}
   <div className={css.grid}>{visible.map(({m,origin,canTeach})=><article key={m.id} className={css.item} data-testid={'tm-evolution-'+m.id}>
-   <div className={css.identity}><Disc machine={m}/><div><strong>{title(m)}</strong><small>{m.move?name(m.move.type)+' · '+(m.move.category==='physical'?'Físico':m.move.category==='special'?'Especial':'Suporte'):'Técnica em preparação'}</small><small>{m.rarity?rarities[m.rarity]:''} · Região {m.minRegion}+</small><small>Na mochila: {m.quantity}</small></div></div>
+   <div className={css.identity}><Disc machine={m}/><div><strong>{title(m)}</strong><small>{m.move?name(m.moveName==='hidden-power'?(kantoHiddenPowerType(pokemon.speciesId)??m.move.type):m.move.type)+' · '+(m.move.category==='physical'?'Físico':m.move.category==='special'?'Especial':'Suporte'):'Técnica em preparação'}</small><small>{m.rarity?rarities[m.rarity]:''} · Região {m.minRegion}+</small><small>Na mochila: {m.quantity}</small></div></div>
+   {m.moveName==='hidden-power'&&<small>Tipo fixo da família evolutiva · poder 60 · dano especial.</small>}
    {origin?<span className={css.learned}><i className="fa-solid fa-circle-check" aria-hidden="true"/> {origin==='tm'?'Aprendido via TM':origin==='level'?'Aprendido por nível':'Aprendido na evolução anterior'}</span>:<button type="button" className={styles.primary} disabled={blocked||!canTeach} aria-label={'Aprender '+title(m)} onClick={()=>setConfirm(m)}>{!m.implemented?'Golpe em preparação':m.quantity===0?'TM indisponível':'Aprender golpe'}</button>}
   </article>)}</div>
   {!visible.length&&<p role="status">Nenhuma TM corresponde a este filtro.</p>}
@@ -53,7 +54,7 @@ export function MachineBag({view}:{view:MachineView}){
   <InventoryGrid title="TMs na mochila" compact capacity={owned.length} items={owned.map(m=>({id:m.id,name:title(m),quantity:m.quantity,description:m.rarity?rarities[m.rarity]??'TM':'TM',icon:'fa-compact-disc'}))} onSelect={setSelected} actionLabel={i=>'Consultar '+i.name} renderIcon={i=>{const m=owned.find(m=>m.id===i.id);return m?<Disc machine={m}/>:null}}/>
   {!owned.length&&<p>Nenhuma TM na mochila.</p>}
   {machine&&<RegionDialog title={title(machine)} onClose={()=>setSelected(null)}>
-   <div className={css.identity}><Disc machine={machine}/><div><strong>{title(machine)}</strong><small>{machine.rarity?rarities[machine.rarity]:''}{machine.move?' · '+name(machine.move.type):''}</small></div></div>
+   <div className={css.identity}><Disc machine={machine}/><div><strong>{title(machine)}</strong><small>{machine.rarity?rarities[machine.rarity]:''}{machine.move?' · '+(machine.moveName==='hidden-power'?'Tipo variável por família':name(machine.move.type)):''}</small></div></div>
    <p>Quantidade: {machine.quantity}. Ensine esta técnica na tela de Evolução de um Pokémon compatível.</p>
    <h3>Pokémon compatíveis ({machine.compatibleSpeciesIds.length})</h3>
    <div className={css.speciesGrid}>{machine.compatibleSpeciesIds.map(id=><div className={css.species} key={id}><PokemonArt id={id} name={speciesName(id)}/><small>{speciesName(id)}</small></div>)}</div>

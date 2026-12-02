@@ -12,6 +12,7 @@ import {compatibleMachineSpecies} from '../catalog/kantoMachineCompatibility.js'
  */
 const MACHINE_ONLY_MOVES:Readonly<Record<string,KantoMove>>=Object.freeze({
  'bullet-seed':KANTO_TM09_COMBAT_MOVE,
+ 'hidden-power':Object.freeze({name:'hidden-power',type:'normal',category:'special',power:60,accuracy:100,priority:0}),
  // Same status definitions and SP costs used by GYM04B. No native grant.
  'toxic':GYM_NPC_SUPPORT_MOVES.toxic!,
  'calm-mind':GYM_NPC_SUPPORT_MOVES['calm-mind']!,
