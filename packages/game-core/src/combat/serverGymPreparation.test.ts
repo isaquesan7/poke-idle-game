@@ -396,3 +396,20 @@ describe('MOVES02 stat-boost supports',()=>{
   expect(JSON.parse(JSON.stringify(capped))).toEqual(capped);
  });
 });
+
+describe('MOVES03 Abra — TM-only attack and support before evolution',()=>{
+ it('does not confuse a known but unimplemented Teleport with executable combat',()=>{
+  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
+  expect(frozenValidatedEquippedMoves(63,10,['teleport'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(63,10,['tackle'])?.[0]?.name).toBe('tackle');
+ });
+ it('accepts a verified Psychic and Calm Mind lesson for Abra without granting either by level',()=>{
+  const lessons=[{speciesId:63,tmId:'tm29'},{speciesId:63,tmId:'tm04'}];
+  const slots=['psychic','calm-mind'];
+  expect(frozenValidatedEquippedMoves(63,10,slots)).toBeNull();
+  const regional=frozenValidatedEquippedMoves(63,10,slots,undefined,lessons);
+  expect(regional?.map(m=>m.name)).toEqual(slots);
+  expect(canonicalOnlineGymEquippedMoves(63,10,slots,undefined,lessons)).toEqual(regional);
+  expect(frozenValidatedEquippedMoves(63,10,['earthquake'],undefined,[{speciesId:63,tmId:'tm26'}])).toBeNull();
+ });
+});
