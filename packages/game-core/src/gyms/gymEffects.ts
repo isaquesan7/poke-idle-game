@@ -5,6 +5,7 @@
  * O motor regional não é alterado. Efeitos ainda não contemplados (sono,
  * confusão e acerto secundário por impacto) devem ser recusados no turno.
  */
+import {gymEffectiveCombatant} from './gymBattleState.js';
 import type {GymBattleState,GymFighterState,GymSide} from './gymBattleState.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import type {KantoBattleStatus} from '../combat/kantoStatusEffects.js';
@@ -105,7 +106,7 @@ export function gymDisable(state:GymBattleState,side:GymSide,actions:number):Gym
  if(!Number.isSafeInteger(actions)||actions<2||actions>5)throw new RangeError('Disable duration invalid');
  return gymReplaceFighter(state,side,old=>{
   const name=old.lastUsedSkill;
-  if(old.disabledSkill||!name||!(old.combatant.moves??[old.combatant.move]).some(m=>m.name===name))return old;
+  if(old.disabledSkill||!name||!(gymEffectiveCombatant(old).moves??[gymEffectiveCombatant(old).move]).some(m=>m.name===name))return old;
   return {...old,disabledSkill:{name,actions}};
  });
 }
@@ -144,7 +145,7 @@ export function gymApplyStatus(
   state:GymBattleState,side:GymSide,status:KantoBattleStatus
 ):GymBattleState{
   const current=state[side].fighters[state[side].activeIndex]!;
-  if(gymBarrierActive(state,side,'safeguard')||current.status!==null||!gymStatusAllowed(status,current.combatant.types))
+  if(gymBarrierActive(state,side,'safeguard')||current.status!==null||!gymStatusAllowed(status,gymEffectiveCombatant(current).types))
     return state;
   return gymReplaceFighter(state,side,old=>({...old,status}));
 }
