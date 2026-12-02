@@ -251,6 +251,10 @@ export function gymAiDecision(args:{
   readonly actorBoostStages?:StageBoost;
   readonly targetConfusionTurns?:number;
   readonly targetDefenseDrops?:number;
+  readonly actorTransformed?:boolean;
+  readonly targetTransformed?:boolean;
+  readonly actorSubstituteHp?:number;
+  readonly targetSubstituteHp?:number;
   readonly targetAccuracyDrops?:number;
   readonly actorAccuracyDrops?:number;
   readonly targetLastUsedSkill?:string;
@@ -287,6 +291,10 @@ export function gymAiDecision(args:{
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
         const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
+          extended==='metronome'?(ratio>.3?24:12):
+          extended==='transform'?(!args.actorTransformed&&!args.targetTransformed&&!(args.targetSubstituteHp??0)&&(defender.moves??[defender.move]).some(m=>!['transform','teleport'].includes(m.name))?85:-100):
+          extended==='substitute'?((args.actorSubstituteHp??0)>0||ratio<.65?-100:26):
+          (args.targetSubstituteHp??0)>0?-100:
           extended==='confusion'?((args.targetConfusionTurns??0)>0?-100:Math.round(38*move.accuracy/100)):
           extended==='disable'?(!args.targetLastUsedSkill||args.targetDisabledSkill?-100:24):
           extended==='accuracy-drop'?((args.targetAccuracyDrops??0)>=6?-100:22):

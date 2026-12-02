@@ -19,8 +19,9 @@ import {gymApplyStageBoost,gymSpecialStat,gymDisable,gymTickDisable,gymRememberS
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
-import {createGymBattleState} from '../gyms/gymBattleState.js';
+import {gymEffectiveCombatant,transformGymFighter,createGymBattleState,createGymSubstitute,applyGymDirectDamage,applyGymDamage,gymSubstituteCost,switchGymPokemon,forceGymSwitch} from '../gyms/gymBattleState.js';
 import {KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
+import {GYM_METRONOME_MOVES,gymMetronomeMove} from '../gyms/gymMetronome.js';
 import {gymLegalTurnActions,resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
 
@@ -546,5 +547,146 @@ describe('MOVES06 sacrifice and reactive damage',()=>{
    expect(taken).toBeGreaterThan(0);
    expect(result.state.leader.fighters[0].hp).toBe(100-(name==='counter'?Math.min(100,taken*2):0));
   }
+ });
+});
+
+describe('MOVES07 Substitute',()=>{
+ it('learns only at the canonical level and pays a positive SP cost',()=>{
+  const move=frozenValidatedEquippedMoves(122,8,['substitute'])?.[0];
+  expect(move?.name).toBe('substitute');
+  expect(kantoMoveSpCost(move!)).toBeGreaterThan(0);
+  expect(frozenValidatedEquippedMoves(122,7,['substitute'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(63,100,['substitute'])).toBeNull();
+ });
+ it('costs a quarter of max HP, absorbs direct hits without overflow, and is removed on switching',()=>{
+  const state=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const original=state.player.fighters[0],cost=gymSubstituteCost(original);
+  const protectedState=createGymSubstitute(state,'player');
+  expect(protectedState.player.fighters[0].hp).toBe(original.hp-cost);
+  expect(protectedState.player.fighters[0].substituteHp).toBe(cost);
+  expect(createGymSubstitute(protectedState,'player')).toBe(protectedState);
+  const partial=applyGymDirectDamage(protectedState,'player',1);
+  expect(partial.player.fighters[0].substituteHp).toBe(cost-1);
+  const broken=applyGymDirectDamage(partial,'player',cost*2);
+  expect(broken.player.fighters[0].substituteHp).toBeUndefined();
+  expect(broken.player.fighters[0].hp).toBe(original.hp-cost);
+  expect(applyGymDirectDamage(broken,'player',1).player.fighters[0].hp).toBe(original.hp-cost-1);
+  expect(applyGymDamage(protectedState,'player',1).player.fighters[0].hp).toBe(original.hp-cost-1);
+  const switched=switchGymPokemon(protectedState,'player',1);
+  expect(switched.status).toBe('applied');
+  expect(switched.state.player.fighters[0].substituteHp).toBeUndefined();
+  expect(forceGymSwitch(protectedState,'player',1).player.fighters[0].substituteHp).toBeUndefined();
+  const low=applyGymDamage(state,'player',original.hp-cost);
+  expect(createGymSubstitute(low,'player')).toBe(low);
+ });
+ it('executes the move in a shared turn and redirects a direct attack to the substitute',()=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const move=frozenValidatedEquippedMoves(122,8,['substitute'])![0]!;
+  const pc=base.player.fighters[0].combatant,lc=base.leader.fighters[0].combatant;
+  const p={...pc,move,moves:[move],rank:0,ranks:{},stats:{...pc.stats,hp:100,defense:1000,speed:1000}};
+  const l={...lc,move:{name:'tackle',type:'normal' as const,category:'physical' as const,power:40,accuracy:100,priority:0},rank:0,ranks:{},stats:{...lc.stats,attack:1,speed:1}};
+  const enemy={...l,moves:[l.move]};
+  const state=createGymBattleState([{uid:1,combatant:p},{uid:2,combatant:p},{uid:3,combatant:p}],[enemy,enemy,enemy]);
+  const action={kind:'move' as const,moveName:'substitute'};
+  const result=resolveGymTurn(state,action,{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Substitute rejected');
+  const after=result.state.player.fighters[0];
+  expect(after.hp).toBe(75);
+  expect(after.sp).toBe(state.player.fighters[0].sp-kantoMoveSpCost(move));
+  expect(after.substituteHp).toBeGreaterThan(0);
+  expect(after.substituteHp).toBeLessThan(25);
+  expect(gymLegalTurnActions(result.state,'player')).not.toContainEqual(action);
+ });
+});
+
+describe('MOVES08 Transform',()=>{
+ it('unlocks Ditto level 1 and Mew level 10 without teaching Abra',()=>{
+  expect(frozenValidatedEquippedMoves(132,1,['transform'])?.[0]?.name).toBe('transform');
+  expect(frozenValidatedEquippedMoves(151,9,['transform'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(151,10,['transform'])?.[0]?.name).toBe('transform');
+  expect(frozenValidatedEquippedMoves(63,100,['transform'])).toBeNull();
+ });
+ const setup=()=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const source=base.player.fighters[0].combatant,target=base.leader.fighters[0].combatant;
+  const move=frozenValidatedEquippedMoves(132,1,['transform'])![0]!;
+  const ditto={...source,speciesId:132,name:'Ditto',level:100,types:['normal'],move,moves:[move],rank:0,ranks:{},stats:{...source.stats,hp:100,speed:1000,defense:100}};
+  const enemy={...target,stats:{...target.stats,speed:1,attack:1},rank:0,ranks:{}};
+  return createGymBattleState([{uid:1,combatant:ditto},{uid:2,combatant:source},{uid:3,combatant:source}],[enemy,enemy,enemy]);
+ };
+ it('copies types, non-HP stats and slots without copying identity, HP, SP or ranks; clears on switch',()=>{
+  const state=setup(),own=state.player.fighters[0],foe=state.leader.fighters[0];
+  const next=transformGymFighter(state,'player'),after=next.player.fighters[0];
+  expect(after.combatant).toBe(own.combatant);
+  expect(after.hp).toBe(own.hp);
+  expect(after.sp).toBe(own.sp);
+  expect(after.maxSp).toBe(own.maxSp);
+  const view=gymEffectiveCombatant(after);
+  expect(view.speciesId).toBe(132);
+  expect(view.level).toBe(own.combatant.level);
+  expect(view.stats).toEqual({...foe.combatant.stats,hp:own.combatant.stats.hp});
+  expect(view.types).toEqual(foe.combatant.types);
+  expect(view.moves).toEqual(foe.combatant.moves??[foe.combatant.move]);
+  expect(view.ranks).toEqual({});
+  expect(after.transformation?.copiedSpeciesId).toBe(foe.combatant.speciesId);
+  expect(transformGymFighter(next,'player')).toBe(next);
+  expect(gymLegalTurnActions(next,'player')).not.toContainEqual({kind:'move',moveName:'transform'});
+  expect(switchGymPokemon(next,'player',1).state.player.fighters[0].transformation).toBeUndefined();
+  expect(forceGymSwitch(next,'player',1).player.fighters[0].transformation).toBeUndefined();
+  expect(transformGymFighter(createGymSubstitute(state,'leader'),'player').player.fighters[0].transformation).toBeUndefined();
+ });
+ it('executes Transform as a paid turn and offers copied legal skills',()=>{
+  const state=setup(),before=state.player.fighters[0];
+  const result=resolveGymTurn(state,{kind:'move',moveName:'transform'},{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Transform rejected');
+  const after=result.state.player.fighters[0];
+  expect(after.transformation).toBeDefined();
+  expect(after.sp).toBe(before.sp-kantoMoveSpCost(before.combatant.move));
+  expect(after.combatant).toBe(before.combatant);
+  expect(gymLegalTurnActions(result.state,'player').some(a=>a.kind==='move'&&a.moveName!=='transform')).toBe(true);
+ });
+});
+
+describe('MOVES09 Metronome',()=>{
+ it('unlocks only natural FRLG learners at their levels',()=>{
+  expect(frozenValidatedEquippedMoves(35,28,['metronome'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(35,29,['metronome'])?.[0]?.name).toBe('metronome');
+  expect(frozenValidatedEquippedMoves(36,1,['metronome'])?.[0]?.name).toBe('metronome');
+  expect(frozenValidatedEquippedMoves(151,29,['metronome'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(151,30,['metronome'])?.[0]?.name).toBe('metronome');
+  expect(frozenValidatedEquippedMoves(132,100,['metronome'])).toBeNull();
+ });
+ it('samples a stable uniform pool of immediate executable moves, not recursion or escape',()=>{
+  expect(GYM_METRONOME_MOVES).toHaveLength(50);
+  expect(new Set(GYM_METRONOME_MOVES.map(m=>m.name)).size).toBe(50);
+  const excluded=['metronome','transform','teleport','explosion','self-destruct','dig','solar-beam','hyper-beam','counter','mirror-coat','focus-punch'];
+  for(const [i,move] of GYM_METRONOME_MOVES.entries()){
+   expect(excluded).not.toContain(move.name);
+   expect(move.priority).toBe(0);
+   expect(gymMetronomeMove((i+.5)/50)).toEqual(move);
+   expect(kantoMoveSpCost(move)).toBeGreaterThan(0);
+  }
+  expect(()=>gymMetronomeMove(1)).toThrow();
+ });
+ it('executes one deterministic call, with one SP payment and no permanent move grant',()=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const move=frozenValidatedEquippedMoves(35,29,['metronome'])![0]!;
+  const pc=base.player.fighters[0].combatant,lc=base.leader.fighters[0].combatant;
+  const p={...pc,speciesId:35,level:100,name:'Clefairy',types:['normal'],move,moves:[move],rank:0,ranks:{},stats:{...pc.stats,hp:1000,attack:100,specialAttack:100,speed:1000,defense:1000,specialDefense:1000}};
+  const l={...lc,move:{name:'tackle',type:'normal' as const,category:'physical' as const,power:40,accuracy:100,priority:0},rank:0,ranks:{},types:['normal'],stats:{...lc.stats,hp:1000,attack:1,speed:1,defense:100,specialDefense:100}};
+  const enemy={...l,moves:[l.move]};
+  const state=createGymBattleState([{uid:1,combatant:p},{uid:2,combatant:p},{uid:3,combatant:p}],[enemy,enemy,enemy]);
+  const action={kind:'move' as const,moveName:'metronome'};
+  const result=resolveGymTurn(state,action,{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Metronome rejected');
+  expect(result).toEqual(resolveGymTurn(state,action,{kind:'basic'},17));
+  expect(result.state.player.fighters[0].sp).toBe(state.player.fighters[0].sp-kantoMoveSpCost(move));
+  expect(result.state.player.fighters[0].combatant).toBe(p);
+  expect(result.state.player.fighters[0].lastUsedSkill).toBe('metronome');
+  expect(result.log.some(line=>line.includes('metronome e sorteou'))).toBe(true);
+  expect(gymLegalTurnActions(result.state,'player').filter(a=>a.kind==='move')).toEqual([action]);
  });
 });

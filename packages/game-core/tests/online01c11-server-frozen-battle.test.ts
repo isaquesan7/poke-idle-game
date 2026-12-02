@@ -134,3 +134,22 @@ it('MOVES03: Teleport is a manual regional escape, never a normal turn or payout
  expect(resolveFrozenWildTurn(input,state,{kind:'move',moveName:'teleport'},1)).toEqual({status:'blocked',reason:'regional-escape-only'});
  expect(previewFrozenWildBattle(input,1)).toBeNull();
 });
+
+it('MOVES08: regional Transform keeps frozen identity and verifies copied moves after restart',()=>{
+ const input={...fresh(),version:2,activePokemon:{...fresh().activePokemon,speciesId:132,level:100,moveName:'transform',moveNames:['transform']}};
+ const state=createFrozenWildTurnSession(input)!;
+ expect(state).not.toBeNull();
+ const result=resolveFrozenWildTurn(input,state,{kind:'move',moveName:'transform'},17);
+ expect(result?.status).toBe('applied');
+ if(result?.status!=='applied')throw Error('Regional Transform rejected');
+ const next=JSON.parse(JSON.stringify(result.turnState));
+ expect(next.player.speciesId).toBe(132);
+ expect(next.engine.player.fighters[0].combatant.speciesId).toBe(132);
+ expect(next.engine.player.fighters[0].transformation.copiedSpeciesId).toBe(input.opponent.speciesId);
+ const copied=next.engine.player.fighters[0].transformation.moves[0].name;
+ expect(legalFrozenWildTurnActions(input,next)).toContainEqual({kind:'move',moveName:copied});
+ const forged=JSON.parse(JSON.stringify(next));
+ forged.engine.player.fighters[0].transformation.stats.attack+=1;
+ expect(legalFrozenWildTurnActions(input,forged)).toBeNull();
+ expect(legalFrozenWildTurnActions(input,next)).not.toContainEqual({kind:'move',moveName:'transform'});
+});
