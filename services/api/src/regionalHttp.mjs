@@ -43,7 +43,7 @@ export function regionalExpansionEnabled(env=process.env){
  return true;
 }
 function actor(p,fighter){return p?{speciesId:p.speciesId,...(p.megaForm?{megaForm:p.megaForm}:{}),hp:p.hp,maxHp:p.maxHp,
- sp:p.sp,maxSp:p.maxSp,status:p.status,equippedMoves:p.equippedMoves,pendingAction:battlePendingDisplay(fighter),substituteHp:fighter?.hp>0?fighter.substituteHp??0:0,
+ sp:p.sp,maxSp:p.maxSp,status:p.status,equippedMoves:p.equippedMoves,pendingAction:battlePendingDisplay(fighter),substituteHp:fighter?.hp>0?fighter.substituteHp??0:0,...(fighter?.transformation?{transformedSpeciesId:fighter.transformation.copiedSpeciesId,transformedMegaForm:fighter.transformation.copiedMegaForm,equippedMoves:fighter.transformation.moves.map(m=>m.name)}:{}),
  ...(p.uid===undefined?{}:{uid:p.uid})}:null;}
 export async function readRegionalEncounter(pool,accountId,expanded=false){
  const result=await pool.query(
