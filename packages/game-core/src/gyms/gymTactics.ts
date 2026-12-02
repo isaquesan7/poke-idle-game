@@ -18,6 +18,7 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
+import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureTm,gymSignatureSupport} from './gymSignatureTms.js';
@@ -247,6 +248,8 @@ export function gymAiDecision(args:{
   readonly calmMindStage?:number;
   readonly bulkUpStage?:number;
   readonly actorBoostStages?:StageBoost;
+  readonly targetConfusionTurns?:number;
+  readonly targetDefenseDrops?:number;
   readonly activeBarriers?:readonly string[];
   readonly protectRepeated?:boolean;
   readonly weather?:GymWeather|null;
@@ -274,6 +277,15 @@ export function gymAiDecision(args:{
       const support=kantoSupportEffect(move.name);
       const signature=gymSignatureSupport(move.name);
       const boost=kantoStageBoost(move.name);
+      const extended=kantoExtendedSupport(move.name);
+      if(extended){
+        const ratio=actorHp/actor.stats.hp;
+        const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
+        const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
+          extended==='confusion'?((args.targetConfusionTurns??0)>0?-100:Math.round(38*move.accuracy/100)):
+          ((args.targetDefenseDrops??0)>=6||!moves.some(m=>m.category==='physical'&&m.power>0)?-100:24);
+        decisions.push({action:'move',moveName:move.name,score});continue;
+      }
       if(boost){
         const relevant=(key:StageBoostKey)=>key==='attackBoosts'?moves.some(m=>m.category==='physical'&&m.power>0):key==='specialAttackBoosts'?moves.some(m=>m.category==='special'&&m.power>0):key==='defenseBoosts'?defender.move.category==='physical':key==='specialDefenseBoosts'?defender.move.category==='special':actor.stats.speed<=defender.stats.speed;
         const useful=(Object.entries(boost) as [StageBoostKey,number][]).filter(([key])=>relevant(key)&&(args.actorBoostStages?.[key]??0)<6);
