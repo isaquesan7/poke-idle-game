@@ -16,7 +16,7 @@ import { KANTO_POKEDEX } from '../catalog/kantoSpecies.js';
 import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
-import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage} from '../catalog/kantoSpecialDamageMoves.js';
 import {KANTO_EXTENDED_SUPPORT} from '../catalog/kantoExtendedSupport.js';
 import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {KANTO_STAGE_BOOST_MOVES} from '../catalog/kantoStageBoostMoves.js';
@@ -232,6 +232,10 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     const fixed=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===fixed.type&&m.category===fixed.category&&m.power===0&&m.accuracy===fixed.accuracy&&m.priority===fixed.priority;
   }
+  if(m.name!=='night-shade'&&kantoFixedDamage(m.name,1)!==null){
+    const fixed=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
+    return allowNpcSupport&&m.type===fixed.type&&m.category===fixed.category&&m.power===0&&m.accuracy===fixed.accuracy&&m.priority===fixed.priority;
+  }
   // Night Shade: ficha fixa.
   if(m.name==='night-shade'){
     const fixed=KANTO_BATTLE_MOVES['night-shade'];
@@ -296,9 +300,10 @@ export function kantoDamage(
   if(kantoReactiveDamageCategory(attacker.move.name))return {damage:0,critical:false,effectiveness:kantoTypeMultiplier(attacker.move.type,defender.types)};
   // D064AS: dano fixo igual ao nível, sem STAB/defesas/crítico/variação.
   // O tipo Ghost ainda bloqueia alvos imunes (Normal); não aplicar resistência.
-  if(attacker.move.name==='night-shade'){
-    const effectiveness=kantoTypeMultiplier('ghost',defender.types);
-    return {damage:effectiveness===0?0:attacker.level,
+  const fixedDamage=kantoFixedDamage(attacker.move.name,attacker.level);
+  if(fixedDamage!==null){
+    const effectiveness=kantoTypeMultiplier(attacker.move.type,defender.types);
+    return {damage:effectiveness===0?0:fixedDamage,
       critical:false,effectiveness};
   }
   const physical=attacker.move.category==='physical';
