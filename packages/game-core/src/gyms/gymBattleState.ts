@@ -38,7 +38,7 @@ export interface GymFighterState {
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
   /** Server-derived temporary combat view. Original combatant is never replaced. */
-  readonly transformation?:Combatant;
+  readonly transformation?:GymTransformation;
   readonly disabledSkill?:Readonly<{name:string;actions:number}>;
   /** Forced next action; not a new move slot or a second SP payment. */
   readonly pendingAction?:'solar-beam'|'dig'|'recharge';
@@ -170,6 +170,13 @@ export function applyGymDamage(
  * Cobrança de habilidade para o Pokémon ativo sem afetar seus companheiros.
  * A recuperação deliberada por Concentrar terá comando próprio do motor.
  */
+export type GymTransformation=Combatant&Readonly<{copiedSpeciesId:number;copiedMegaForm?:Combatant['megaForm']}>;
+export function gymBuildTransformation(own:Combatant,copy:Combatant):GymTransformation|null{
+ if(!(own.moves??[own.move]).some(m=>m.name==='transform'))return null;
+ const moves=(copy.moves??[copy.move]).filter(m=>!['transform','teleport'].includes(m.name));
+ if(!moves.length)return null;
+ return {...own,types:[...copy.types],stats:{...copy.stats,hp:own.stats.hp},move:moves[0]!,moves:[...moves],rank:0,ranks:{},copiedSpeciesId:copy.speciesId,...(copy.megaForm?{copiedMegaForm:copy.megaForm}:{})};
+}
 export function gymEffectiveCombatant(fighter:GymFighterState):Combatant{
  return fighter.transformation??fighter.combatant;
 }
@@ -180,11 +187,10 @@ export function transformGymFighter(state:GymBattleState,side:GymSide):GymBattle
  const foe=state[side==='player'?'leader':'player'],target=foe.fighters[foe.activeIndex]!;
  if(state.outcome!=='ongoing'||party.needsReplacement||foe.needsReplacement||old.hp<=0||target.hp<=0||old.transformation||target.transformation||target.substituteHp)return state;
  const own=old.combatant,copy=target.combatant;
- if(!(own.moves??[own.move]).some(m=>m.name==='transform'))return state;
- const moves=(copy.moves??[copy.move]).filter(m=>!['transform','teleport'].includes(m.name));
- if(!moves.length)return state;
- const transformation:Combatant={...own,types:[...copy.types],stats:{...copy.stats,hp:own.stats.hp},move:moves[0]!,moves:[...moves],rank:0,ranks:{}};
- return replaceSide(state,side,updateFighter(party,party.activeIndex,{...old,transformation,effects:{...target.effects??{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}}));
+ const transformation=gymBuildTransformation(own,copy);
+ if(!transformation)return state;
+ const {disabledSkill,lastSkill,lastUsedSkill,...clean}=old;
+ return replaceSide(state,side,updateFighter(party,party.activeIndex,{...clean,transformation,effects:{...(target.effects??{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0})}}));
 }
 export function gymSubstituteCost(fighter:GymFighterState):number{
  return Math.max(1,Math.floor(fighter.combatant.stats.hp/4));
