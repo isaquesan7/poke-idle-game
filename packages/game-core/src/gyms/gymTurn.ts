@@ -348,7 +348,7 @@ export function resolveGymTurn(
       const ownHp=state[side].fighters[state[side].activeIndex]!.hp;
       const foeHp=state[defendingSide].fighters[state[defendingSide].activeIndex]!.hp;
       state=applyGymResidual(state,side==='player'?{player:ownHp,leader:damage}:{player:damage,leader:ownHp});
-      record(side+' usou '+move.name+': '+why+'; desmaiou (-'+cost+' SP).',{moveName:move.name,moveType:move.type,kind:damage>0?'damage':'info',target:damage>0?(defendingSide==='player'?'player':'wild'):null,amount:Math.min(foeHp,damage)});
+      record(side+' usou '+move.name+': '+why+'; desmaiou (-'+cost+' SP).',{moveName:move.name,moveType:move.type,kind:damage>0?'attack':'info',target:damage>0?(defendingSide==='player'?'player':'wild'):null,amount:Math.min(foeHp,damage)});
       if(state.outcome==='draw')record('Empate: ambos os times desmaiaram.');
     };
     const supportEffect=kantoSupportEffect(move.name);
@@ -547,7 +547,7 @@ export function resolveGymTurn(
         active.status==='burn'&&move.category==='physical'?.5:1);
       const inflicted=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
       state=applyGymDamage(state,defendingSide,inflicted);
-      if(inflicted>0&&move.category!=='status')directDamage.set(defendingSide,{category:move.category,amount:(directDamage.get(defendingSide)?.amount??0)+Math.min(actual.hp,inflicted)});
+      if(inflicted>0)directDamage.set(defendingSide,{category:move.category,amount:(directDamage.get(defendingSide)?.amount??0)+Math.min(actual.hp,inflicted)});
       record(side+' usou '+move.name+' ('+hit+'/'+hits+'), causando '+
         inflicted+' de dano'+(hit===1?' (-'+cost+' SP)':'')+'.',{
           moveName:move.name,moveType:move.type,critical:damage.critical,
