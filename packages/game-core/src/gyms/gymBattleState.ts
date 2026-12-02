@@ -37,6 +37,8 @@ export interface GymFighterState {
   readonly lastSkill?:string;
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
+  /** Server-derived temporary combat view. Original combatant is never replaced. */
+  readonly transformation?:Combatant;
   readonly disabledSkill?:Readonly<{name:string;actions:number}>;
   /** Forced next action; not a new move slot or a second SP payment. */
   readonly pendingAction?:'solar-beam'|'dig'|'recharge';
@@ -131,7 +133,7 @@ function checkFighter(f:GymFighterState):void{
     ||(f.confusionTurns??0)>5
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
     ||(f.substituteHp!==undefined&&(!Number.isSafeInteger(f.substituteHp)||f.substituteHp<1||f.substituteHp>gymSubstituteCost(f)))
-    ||(f.disabledSkill!==undefined&&(!Number.isSafeInteger(f.disabledSkill.actions)||f.disabledSkill.actions<1||f.disabledSkill.actions>5||!(f.combatant.moves??[f.combatant.move]).some(m=>m.name===f.disabledSkill?.name)))
+    ||(f.disabledSkill!==undefined&&(!Number.isSafeInteger(f.disabledSkill.actions)||f.disabledSkill.actions<1||f.disabledSkill.actions>5||!(gymEffectiveCombatant(f).moves??[gymEffectiveCombatant(f).move]).some(m=>m.name===f.disabledSkill?.name)))
     ||!Number.isSafeInteger(f.focusUses)||f.focusUses<0
     ||f.focusUses>KANTO_SP_BALANCE.maxFocusUses
     ||!Number.isSafeInteger(f.lastFocusTurn))
@@ -168,6 +170,22 @@ export function applyGymDamage(
  * Cobrança de habilidade para o Pokémon ativo sem afetar seus companheiros.
  * A recuperação deliberada por Concentrar terá comando próprio do motor.
  */
+export function gymEffectiveCombatant(fighter:GymFighterState):Combatant{
+ return fighter.transformation??fighter.combatant;
+}
+/** Copy the target's frozen battle loadout, not its identity, level, HP,
+ * trainer progression or ranks. Escape/recursive Transform are not copied. */
+export function transformGymFighter(state:GymBattleState,side:GymSide):GymBattleState{
+ const party=state[side],old=party.fighters[party.activeIndex]!;
+ const foe=state[side==='player'?'leader':'player'],target=foe.fighters[foe.activeIndex]!;
+ if(state.outcome!=='ongoing'||party.needsReplacement||foe.needsReplacement||old.hp<=0||target.hp<=0||old.transformation||target.transformation||target.substituteHp)return state;
+ const own=old.combatant,copy=target.combatant;
+ if(!(own.moves??[own.move]).some(m=>m.name==='transform'))return state;
+ const moves=(copy.moves??[copy.move]).filter(m=>!['transform','teleport'].includes(m.name));
+ if(!moves.length)return state;
+ const transformation:Combatant={...own,types:[...copy.types],stats:{...copy.stats,hp:own.stats.hp},move:moves[0]!,moves:[...moves],rank:0,ranks:{}};
+ return replaceSide(state,side,updateFighter(party,party.activeIndex,{...old,transformation,effects:{...target.effects??{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}}));
+}
 export function gymSubstituteCost(fighter:GymFighterState):number{
  return Math.max(1,Math.floor(fighter.combatant.stats.hp/4));
 }
@@ -208,8 +226,8 @@ export function spendGymSp(
 export function forceGymSwitch(state:GymBattleState,side:GymSide,toIndex:number):GymBattleState{
  const party=state[side];
  if(state.outcome!=='ongoing'||party.needsReplacement||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
- const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,...clean}=party.fighters[party.activeIndex]!;
- return replaceSide(state,side,{...updateFighter(party,party.activeIndex,clean),activeIndex:toIndex});
+ const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,...clean}=party.fighters[party.activeIndex]!;
+ return replaceSide(state,side,{...updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),activeIndex:toIndex});
 }
 /** Recuperação por recolhimento somente em trocas VOLUNTÁRIAS;
  * o adversário tem exatamente o mesmo limite do jogador.
@@ -247,9 +265,9 @@ export function switchGymPokemon(
       retreatRecoveriesUsed:outgoing.retreatRecoveriesUsed+1
     });
   }
-  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined){
+  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined){
     const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,...clean}=updated.fighters[current.activeIndex]!;
-    updated=updateFighter(updated,current.activeIndex,clean);
+    updated=updateFighter(updated,current.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean);
   }
   updated={
     ...updated,activeIndex:toIndex,needsReplacement:false,
