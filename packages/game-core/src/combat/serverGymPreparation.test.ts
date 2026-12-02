@@ -19,7 +19,7 @@ import {gymApplyStageBoost,gymSpecialStat,gymDisable,gymTickDisable,gymRememberS
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
-import {createGymBattleState} from '../gyms/gymBattleState.js';
+import {createGymBattleState,createGymSubstitute,applyGymDirectDamage,applyGymDamage,gymSubstituteCost,switchGymPokemon,forceGymSwitch} from '../gyms/gymBattleState.js';
 import {KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
 import {gymLegalTurnActions,resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
@@ -546,5 +546,55 @@ describe('MOVES06 sacrifice and reactive damage',()=>{
    expect(taken).toBeGreaterThan(0);
    expect(result.state.leader.fighters[0].hp).toBe(100-(name==='counter'?Math.min(100,taken*2):0));
   }
+ });
+});
+
+describe('MOVES07 Substitute',()=>{
+ it('learns only at the canonical level and pays a positive SP cost',()=>{
+  const move=frozenValidatedEquippedMoves(122,8,['substitute'])?.[0];
+  expect(move?.name).toBe('substitute');
+  expect(kantoMoveSpCost(move!)).toBeGreaterThan(0);
+  expect(frozenValidatedEquippedMoves(122,7,['substitute'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(63,100,['substitute'])).toBeNull();
+ });
+ it('costs a quarter of max HP, absorbs direct hits without overflow, and is removed on switching',()=>{
+  const state=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const original=state.player.fighters[0],cost=gymSubstituteCost(original);
+  const protectedState=createGymSubstitute(state,'player');
+  expect(protectedState.player.fighters[0].hp).toBe(original.hp-cost);
+  expect(protectedState.player.fighters[0].substituteHp).toBe(cost);
+  expect(createGymSubstitute(protectedState,'player')).toBe(protectedState);
+  const partial=applyGymDirectDamage(protectedState,'player',1);
+  expect(partial.player.fighters[0].substituteHp).toBe(cost-1);
+  const broken=applyGymDirectDamage(partial,'player',cost*2);
+  expect(broken.player.fighters[0].substituteHp).toBeUndefined();
+  expect(broken.player.fighters[0].hp).toBe(original.hp-cost);
+  expect(applyGymDirectDamage(broken,'player',1).player.fighters[0].hp).toBe(original.hp-cost-1);
+  expect(applyGymDamage(protectedState,'player',1).player.fighters[0].hp).toBe(original.hp-cost-1);
+  const switched=switchGymPokemon(protectedState,'player',1);
+  expect(switched.status).toBe('applied');
+  expect(switched.state.player.fighters[0].substituteHp).toBeUndefined();
+  expect(forceGymSwitch(protectedState,'player',1).player.fighters[0].substituteHp).toBeUndefined();
+  const low=applyGymDamage(state,'player',original.hp-cost);
+  expect(createGymSubstitute(low,'player')).toBe(low);
+ });
+ it('executes the move in a shared turn and redirects a direct attack to the substitute',()=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const move=frozenValidatedEquippedMoves(122,8,['substitute'])![0]!;
+  const pc=base.player.fighters[0].combatant,lc=base.leader.fighters[0].combatant;
+  const p={...pc,move,moves:[move],rank:0,ranks:{},stats:{...pc.stats,hp:100,defense:1000,speed:1000}};
+  const l={...lc,move:{name:'tackle',type:'normal' as const,category:'physical' as const,power:40,accuracy:100,priority:0},rank:0,ranks:{},stats:{...lc.stats,attack:1,speed:1}};
+  const enemy={...l,moves:[l.move]};
+  const state=createGymBattleState([{uid:1,combatant:p},{uid:2,combatant:p},{uid:3,combatant:p}],[enemy,enemy,enemy]);
+  const action={kind:'move' as const,moveName:'substitute'};
+  const result=resolveGymTurn(state,action,{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Substitute rejected');
+  const after=result.state.player.fighters[0];
+  expect(after.hp).toBe(75);
+  expect(after.sp).toBe(state.player.fighters[0].sp-kantoMoveSpCost(move));
+  expect(after.substituteHp).toBeGreaterThan(0);
+  expect(after.substituteHp).toBeLessThan(25);
+  expect(gymLegalTurnActions(result.state,'player')).not.toContainEqual(action);
  });
 });
