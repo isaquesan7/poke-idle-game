@@ -32,6 +32,9 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
    return id;
   };
   const a=await make('Strong CI',100),b=await make('Offline CI',80),other=await make('Other CI',1);
+  const baseline=await readRankedOpponents(pool,other);
+  assert.equal(baseline.teamEligible,true);assert.deepEqual(baseline.opponents,[]);
+  assert.ok(baseline.diagnostics.outsideStrength>=2);
   const incomplete=await make('Incomplete CI',1);
   const incompleteRow=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[incomplete])).rows[0].state;
   const incompleteRaw=JSON.parse(incompleteRow.journal.raw);incompleteRaw.competitiveTeam=[1,2];incompleteRow.journal.raw=JSON.stringify(incompleteRaw);
@@ -40,8 +43,13 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
   assert.equal(missing.teamEligible,false);assert.equal(missing.diagnostics.reason,'incomplete-team');
   const weak=await readRankedOpponents(pool,other);
   assert.equal(weak.teamEligible,true);assert.deepEqual(weak.opponents,[]);
-  assert.equal(weak.diagnostics.examined,3);assert.equal(weak.diagnostics.incomplete,1);assert.equal(weak.diagnostics.outsideStrength,2);
+  assert.equal(weak.diagnostics.examined,baseline.diagnostics.examined+1);assert.equal(weak.diagnostics.incomplete,baseline.diagnostics.incomplete+1);assert.equal(weak.diagnostics.outsideStrength,baseline.diagnostics.outsideStrength);
   assert.equal(Object.hasOwn(weak.diagnostics,'state'),false);
+  const relaxed={allowUnequalStrength:true};
+  const invited=await readRankedOpponents(pool,other,relaxed);
+  assert.equal(invited.allowUnequalStrength,true);
+  assert.ok(invited.opponents.some(p=>p.accountId===a));assert.ok(invited.opponents.some(p=>p.accountId===b));
+  assert.ok(!invited.opponents.some(p=>p.accountId===incomplete));
   const before=(await pool.query('SELECT account_id,state,revision FROM game_saves WHERE account_id=ANY($1::uuid[]) ORDER BY account_id',[ids])).rows;
   const eligible=await readRankedOpponents(pool,a);
   assert.equal(eligible.teamEligible,true);assert.equal(eligible.remaining,20);
@@ -168,6 +176,14 @@ test('private ranked candidate: offline defense, immutable replay, unique reveng
    flags.forEach((key,i)=>{if(previousFlags[i]===undefined)delete process.env[key];else process.env[key]=previousFlags[i];});
   }
 
+  const relaxedMatch=await challengeRanked(pool,{accountId:other,opponentId:a,actionId:randomUUID(),revengeOf:null},relaxed);
+  assert.equal(relaxedMatch.status,'applied');
+  const relaxedReplay=await readRankedReplay(pool,other,relaxedMatch.match.id);
+  assert.equal(relaxedReplay.replay.initial.player.fighters[0].level,1);
+  assert.equal(relaxedReplay.replay.initial.leader.fighters[0].level,100);
+  assert.equal((await challengeRanked(pool,{accountId:other,opponentId:incomplete,actionId:randomUUID(),revengeOf:null},relaxed)).status,'invalid-team');
+  for(let i=0;i<2;i++)assert.equal((await challengeRanked(pool,{accountId:other,opponentId:a,actionId:randomUUID(),revengeOf:null},relaxed)).status,'applied');
+  assert.equal((await challengeRanked(pool,{accountId:other,opponentId:a,actionId:randomUUID(),revengeOf:null},relaxed)).status,'daily-limit');
  }finally{
   if(ids.length)await pool.query('DELETE FROM game_accounts WHERE id=ANY($1::uuid[])',[ids]);
   await pool.query('DROP TABLE IF EXISTS game_ranked_reward_claims,game_ranked_matches,game_ranked_standings');await pool.end();
