@@ -4,6 +4,8 @@ import {
   canonicalOnlineGymTrainerBonuses,canonicalOnlineGymEquippedMoves,
   canonicalOnlineGymPreparation,canonicalOnlineGymOpeningState,canonicalOnlineOwnedCombatant
 } from './serverGymPreparation.js';
+import {onlineNativeLevelMoves} from './onlineNativeLevelMoves.js';
+import {prepareRankedTeam} from './serverRankedBattle.js';
 import {regionalNativeMoves} from './serverInheritedMoves.js';
 import {createOnlineArenaGear} from '../inventory/onlineOwnership.js';
 import {ARENA_LEGENDARY_TEMPLATES} from '../shop/arenaGearCatalog.js';
@@ -298,5 +300,41 @@ describe('REF02B canonical reinforcement and Arena set combat parity',()=>{
    source.team=[1,2,3];
   }
   expect(source.inventory.gear[0]?.stats.hp).toBe(15);
+ });
+});
+
+describe('MOVES01 natural online psychic and support coverage',()=>{
+ it('unlocks exact FRLG levels across Kadabra and Alakazam without a TM',()=>{
+  for(const id of [64,65]){
+   expect(onlineNativeLevelMoves(id,16).map(e=>e.move.name)).toContain('confusion');
+   expect(onlineNativeLevelMoves(id,20).map(e=>e.move.name)).not.toContain('psybeam');
+   expect(onlineNativeLevelMoves(id,21).map(e=>e.move.name)).toContain('psybeam');
+   expect(onlineNativeLevelMoves(id,22).map(e=>e.move.name)).not.toContain('reflect');
+   expect(onlineNativeLevelMoves(id,23).map(e=>e.move.name)).toContain('reflect');
+   expect(onlineNativeLevelMoves(id,24).map(e=>e.move.name)).not.toContain('recover');
+   expect(onlineNativeLevelMoves(id,25).map(e=>e.move.name)).toContain('recover');
+   expect(onlineNativeLevelMoves(id,35).map(e=>e.move.name)).not.toContain('psychic');
+   expect(onlineNativeLevelMoves(id,36).map(e=>e.move.name)).toContain('psychic');
+   expect(onlineNativeLevelMoves(id,100).map(e=>e.move.name)).not.toContain('trick');
+  }
+  expect(onlineNativeLevelMoves(64,100).map(e=>e.move.name)).not.toContain('calm-mind');
+  expect(onlineNativeLevelMoves(65,32).map(e=>e.move.name)).not.toContain('calm-mind');
+  expect(onlineNativeLevelMoves(65,33).map(e=>e.move.name)).toContain('calm-mind');
+  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
+  expect(frozenValidatedEquippedMoves(64,36,['tackle'])).not.toBeNull();
+  expect(frozenValidatedEquippedMoves(64,35,['psychic'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(25,100,['psychic'])).toBeNull();
+ });
+ it('prepares ranked and Gym teams with the same native slots and executes a support turn',()=>{
+  const raw=fixture();
+  raw.roster[0]={uid:1,pokemonId:65,level:60,affinity:0,manual:blank(),moveName:'psychic',equippedMoveNames:['psychic','psybeam','reflect','calm-mind'],upgrades:{psychic:1}};
+  raw.seen=[65,7,25];
+  const ranked=prepareRankedTeam({...raw,competitiveTeam:[1,2,3]});
+  expect(ranked?.[0].combatant.moves?.map(m=>m.name)).toEqual(raw.roster[0].equippedMoveNames);
+  const opening=canonicalOnlineGymOpeningState(raw);
+  expect(opening).not.toBeNull();
+  expect(opening!.preparation.player[0].combatant.moves).toEqual(frozenValidatedEquippedMoves(65,60,raw.roster[0].equippedMoveNames));
+  const turn=resolveGymTurn(opening!.battle,{kind:'move',moveName:'calm-mind'},{kind:'basic'},17);
+  expect(turn.status).toBe('applied');
  });
 });
