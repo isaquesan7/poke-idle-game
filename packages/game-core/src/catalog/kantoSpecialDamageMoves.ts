@@ -13,6 +13,10 @@ export function kantoReactiveDamageCategory(name:string):'physical'|'special'|nu
 export function kantoFixedDamage(name:string,level:number):number|null{
  return name==='night-shade'||name==='seismic-toss'?level:name==='sonic-boom'?20:name==='dragon-rage'?40:null;
 }
+/** Exact FRLG level-up snapshot effect 44 (high critical rate). */
+export function kantoHighCriticalMove(name:string):boolean{
+ return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
+}
 export function kantoSpecialDamageDescription(name:string):string|null{
- return name==='seismic-toss'?'Dano fixo igual ao nível do usuário, respeitando imunidades.':name==='sonic-boom'?'Dano fixo de 20 HP, respeitando imunidades.':name==='dragon-rage'?'Dano fixo de 40 HP, respeitando imunidades.':kantoSacrificeMove(name)?'Dano elevado; o usuário desmaia mesmo se errar ou o alvo se proteger.':kantoReactiveDamageCategory(name)?'Devolve o dobro do dano direto '+(name==='counter'?'físico':'especial')+' recebido nesta rodada.':null;
+ return kantoHighCriticalMove(name)?'Chance de crítico dobrada (12,5% em vez de 6,25%).':name==='seismic-toss'?'Dano fixo igual ao nível do usuário, respeitando imunidades.':name==='sonic-boom'?'Dano fixo de 20 HP, respeitando imunidades.':name==='dragon-rage'?'Dano fixo de 40 HP, respeitando imunidades.':kantoSacrificeMove(name)?'Dano elevado; o usuário desmaia mesmo se errar ou o alvo se proteger.':kantoReactiveDamageCategory(name)?'Devolve o dobro do dano direto '+(name==='counter'?'físico':'especial')+' recebido nesta rodada.':null;
 }

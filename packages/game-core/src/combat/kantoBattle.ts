@@ -16,7 +16,7 @@ import { KANTO_POKEDEX } from '../catalog/kantoSpecies.js';
 import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
-import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage} from '../catalog/kantoSpecialDamageMoves.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoHighCriticalMove} from '../catalog/kantoSpecialDamageMoves.js';
 import {KANTO_EXTENDED_SUPPORT} from '../catalog/kantoExtendedSupport.js';
 import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {KANTO_STAGE_BOOST_MOVES} from '../catalog/kantoStageBoostMoves.js';
@@ -317,7 +317,7 @@ export function kantoDamage(
   // Não aplicar essa exceção a Tackle, Scratch ou outros golpes Normais.
   const basic=attacker.move.name===KANTO_BASIC_ATTACK.name;
   const stab=basic?1:attacker.types.includes(attacker.move.type)?1.5:1;
-  const critical=criticalRoll<.0625;
+  const critical=criticalRoll<(kantoHighCriticalMove(attacker.move.name)?.125:.0625);
   const effectiveness=basic?1:kantoTypeMultiplier(attacker.move.type,defender.types);
   const damage=effectiveness===0?0:
     Math.max(1,Math.floor(base*stab*(critical?1.5:1)*effectiveness*(.9+varianceRoll*.1)));
