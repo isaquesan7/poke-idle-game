@@ -88,6 +88,33 @@ export async function applyReservedWildTurn(pool,{
     const core=await loadCombatAdapter();
     if(typeof core.resolveFrozenWildTurn!=='function')
       throw new Error('Missing canonical Kanto wild turn resolver');
+    if(action.kind==='move'&&action.moveName==='teleport'){
+      const receipt=core.quoteFrozenTeleportEscape(encounter.battle_snapshot,session);
+      if(!receipt)return await rollback(client,{status:'blocked',reason:'illegal-teleport'});
+      // Cancellation already exists in the schema; keep the complete escape
+      // receipt and prior turn receipts, never create a payable terminal battle.
+      // The active session is cleared because cancelled rows cannot hold one.
+      let raw;try{raw=JSON.parse(save.journal.raw);}catch{return await rollback(client,{status:'invalid-save'});}
+      if(!Array.isArray(raw.seen))return await rollback(client,{status:'invalid-save'});
+      if(!raw.seen.includes(Number(encounter.species_id)))raw.seen.push(Number(encounter.species_id));
+      const nextRevision=revision+1;
+      const updated={...save,revision:nextRevision,journal:{...save.journal,raw:JSON.stringify(raw),revision:nextRevision}};
+      await client.query(
+        `UPDATE game_encounter_reservations SET status='cancelled',battle_turn_state=NULL,
+          battle_turn_started_at=NULL,battle_turn_entropy_proof=COALESCE(battle_turn_entropy_proof,$3)
+          WHERE account_id=$1 AND id=$2`,[accountId,encounterId,keyProof]);
+      await client.query('UPDATE game_saves SET revision=$3,state=$2::jsonb,updated_at=now() WHERE account_id=$1',
+        [accountId,JSON.stringify(updated),nextRevision]);
+      await client.query(
+        `INSERT INTO game_wild_turn_receipts
+          (account_id,encounter_id,action_id,turn_number,player_action,wild_action,turn_result,save_revision)
+          VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8)`,
+        [accountId,encounterId,actionId,receipt.turn,JSON.stringify(action),JSON.stringify(receipt.wildAction),JSON.stringify(receipt),nextRevision]);
+      await client.query("INSERT INTO game_action_receipts(account_id,action_id,kind,save_revision) VALUES($1,$2,'wild-turn',$3)",
+        [accountId,actionId,nextRevision]);
+      await client.query('COMMIT');
+      return {status:'applied',revision:nextRevision,result:receipt};
+    }
     const seed=createPrivateBattleRandom(entropyKey,{
       accountId,encounterId,phase:'wild-turn-'+(session.turn+1)
     }).integer(2**32);
