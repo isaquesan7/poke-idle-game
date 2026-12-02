@@ -7,12 +7,13 @@
  */
 import type {Combatant,KantoMove,KantoBattleVisualFrame} from '../combat/kantoBattle.js';
 import {kantoDamage,kantoTypeMultiplier} from '../combat/kantoBattle.js';
-import {gymApplyStatus,gymDropStat,gymDamageStat,GYM_EMPTY_EFFECTS,
+import {gymApplyStatus,gymDropStat,gymApplyStageBoost,GYM_EMPTY_EFFECTS,
   gymApplyConfusion,gymTickConfusion,gymConfusionSelfDamage,
   gymApplySleep,gymTickSleep,gymApplyToxic,gymTickToxic,gymCalmMind,gymSpecialStat,gymBulkUp,gymSteelWingBoost,gymOverheatDrop,gymBarrierActive,gymSetBarrier,gymBreakScreens,gymProtectedDamage,gymProtectAttempt,gymPendingAction,gymRestSleep,gymTaunt,gymTickTaunt,gymDoubleTeam,gymAccuracyAfterEvasion,gymThaw,gymTorment,gymRememberSkill} from './gymEffects.js';
 import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeatherDamage,gymWeatherResidual} from './gymWeather.js';
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
+import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
 import {gymPsychicSecondary} from './gymPsychicMoves.js';
 import {kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect} from '../combat/kantoStatusEffects.js';
@@ -128,7 +129,7 @@ function validateAction(
   if(move.category==='status'){
     if((active.tauntActions??0)>0)return null;
     const support=kantoSupportEffect(move.name);
-    if(!support&&!gymSignatureSupport(move.name))return null;
+    if(!support&&!gymSignatureSupport(move.name)&&!kantoStageBoost(move.name))return null;
     if(support?.kind==='heal'&&active.hp===active.combatant.stats.hp)return null;
     if(move.name==='rest'&&(active.status==='sleep'||active.hp===active.combatant.stats.hp&&active.status===null))return null;
   }
@@ -221,7 +222,7 @@ export function resolveGymTurn(
     const raw=f.status==='paralysis'
       ?Math.max(1,Math.floor(f.combatant.stats.speed/4))
       :f.combatant.stats.speed;
-    return gymDamageStat(raw,(f.effects??GYM_EMPTY_EFFECTS).speedDrops);
+    return gymSpecialStat(raw,f.effects?.speedBoosts??0,(f.effects??GYM_EMPTY_EFFECTS).speedDrops);
   };
   const pSpeed=speedOf('player');
   const lSpeed=speedOf('leader');
@@ -338,7 +339,8 @@ export function resolveGymTurn(
       continue;
     }
     const supportEffect=kantoSupportEffect(move.name);
-    const selfDirected=!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','rest','double-team','snatch'].includes(move.name);
+    const boost=kantoStageBoost(move.name);
+    const selfDirected=!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','rest','double-team','snatch'].includes(move.name);
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
     if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0))){
       record(side+' errou '+move.name+' (-'+cost+' SP).');
@@ -363,6 +365,11 @@ export function resolveGymTurn(
       const recipient=stolen?defendingSide:side;
       const beneficiary=state[recipient].fighters[state[recipient].activeIndex]!;
       if(stolen){snatching.delete(defendingSide);record(defendingSide+' roubou '+move.name+' com snatch.');}
+      if(boost){
+        state=gymApplyStageBoost(state,recipient,boost);
+        record(recipient+' recebeu '+move.name+': '+kantoStageBoostDescription(move.name)+'.');
+        continue;
+      }
       const weather=gymWeatherMove(move.name);
       if(weather){
         const next=gymSetWeather(state,weather);
