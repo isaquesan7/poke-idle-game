@@ -1,5 +1,6 @@
 /** Read-only learned move catalogue, using the same validator as combat. */
 import {KANTO_BATTLE_SPECIES} from './kantoBattle.js';
+import {kantoHiddenPowerType} from '../gyms/gymVariableMoves.js';
 import {onlineNativeLevelMoves} from './onlineNativeLevelMoves.js';
 import {frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
 import {validatedMachineLessons} from './serverMachineLessons.js';
@@ -23,7 +24,7 @@ export function onlineMoveProjection(raw:string){
   if(species)names.add(species.move.name);
   const learned=[...names].flatMap(name=>{
    const move=frozenValidatedEquippedMoves(p.pokemonId,p.level,[name],p.evolutionHistory,p.machineLessons)?.[0];
-   return move?[{name:move.name,type:move.type,category:move.category,power:move.power,accuracy:move.accuracy}]:[];
+   return move?[{name:move.name,type:move.name==='hidden-power'?(kantoHiddenPowerType(p.pokemonId)??move.type):move.type,category:move.category,power:move.power,accuracy:move.accuracy}]:[];
   });
   const equipped=p.equippedMoveNames===undefined?[p.moveName]:p.equippedMoveNames;
   const ranks=validatedOnlineMoveRanks(p.pokemonId,p.level,p.evolutionHistory,p.upgrades,p.machineLessons);

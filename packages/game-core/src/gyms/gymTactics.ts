@@ -274,7 +274,7 @@ export function gymAiDecision(args:{
   // A propriedade opcional 'moves' deve ser OMITIDA (exactOptionalPropertyTypes).
   const {moves: _loadout,...combatantWithoutSlots}=actor;
   const estimate=(move:KantoMove)=>kantoDamage(
-    {...combatantWithoutSlots,move:gymEffectiveMove(move,actor.affinity,args.actorStatus),rank:move.name===KANTO_BASIC_ATTACK.name?0:actor.ranks?.[move.name]??(move.name===actor.move.name?actor.rank:0)},defender,.5,.5);
+    {...combatantWithoutSlots,move:gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId),rank:move.name===KANTO_BASIC_ATTACK.name?0:actor.ranks?.[move.name]??(move.name===actor.move.name?actor.rank:0)},defender,.5,.5);
   // Ataque básico gratuito permanece disponível mesmo com SP esgotado.
   const basicDamage=estimate(KANTO_BASIC_ATTACK).damage;
   const decisions:GymAiDecision[]=[{action:'basic',score:Math.round(
@@ -345,7 +345,7 @@ export function gymAiDecision(args:{
     const expected=estimate(move);
     const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0,args.actorAccuracyDrops??0)/100;
     const delayed=move.name==='hyper-beam'||move.name==='dig'||move.name==='solar-beam'&&args.weather!=='sunny-day';
-    const damage=expected.damage*accuracy*gymWeatherMultiplier(args.weather??null,move.type)*(delayed?.5:1)*(move.name==='focus-punch'?.25:1);
+    const damage=expected.damage*accuracy*gymWeatherMultiplier(args.weather??null,move.name==='hidden-power'?gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId).type:move.type)*(delayed?.5:1)*(move.name==='focus-punch'?.25:1);
     const score=kantoSacrificeMove(move.name)&& (actorHp>actor.stats.hp*.25||!bench.some(b=>b.hp>0))?-100:expected.effectiveness===0?-100
       :Math.round(100*damage/Math.max(1,defender.stats.hp))
         +(expected.damage>=defender.stats.hp?30:0)

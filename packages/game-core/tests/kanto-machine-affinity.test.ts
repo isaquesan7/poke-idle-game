@@ -7,7 +7,8 @@ import type {Combatant,KantoMove} from '../src/combat/kantoBattle.js';
 import {kantoMovePp,kantoMoveSpCost} from '../src/combat/kantoSkillEnergy.js';
 import {createGymBattleState} from '../src/gyms/gymBattleState.js';
 import {resolveGymTurn} from '../src/gyms/gymTurn.js';
-import {gymEffectiveMove} from '../src/gyms/gymVariableMoves.js';
+import {gymEffectiveMove,kantoHiddenPowerType} from '../src/gyms/gymVariableMoves.js';
+import {regionalMachinePool} from '../src/inventory/machineLoot.js';
 import {gymApplyStatus} from '../src/gyms/gymEffects.js';
 const move=(name:string)=>executableMachineMove(name)!;
 const stats={hp:1600,attack:90,defense:60,specialAttack:90,specialDefense:60,speed:90};
@@ -65,4 +66,26 @@ describe('TM12 — affinity, Facade and Focus Punch',()=>{
   expect(hit.leader.fighters[0].hp).toBeLessThan(1600);
   expect(hit.player.fighters[0].pendingAction).toBeUndefined();
  });
+});
+
+
+it('TM10 Hidden Power uses the stable family type, fixed special power and normal SP',()=>{
+ const m=move('hidden-power');expect(m).toMatchObject({power:60,category:'special',type:'normal',accuracy:100});
+ expect(kantoMovePp(m.name)).toBe(15);
+ expect(regionalMachinePool(1,'common').map(x=>x.id)).toContain('tm10');
+ expect(compatibleMachineSpecies('tm10')).toContain(4);
+ expect(frozenValidatedEquippedMoves(4,10,[m.name])).toBeNull();
+ expect(frozenValidatedEquippedMoves(4,10,[m.name],undefined,[{tmId:'tm10',speciesId:4}])).toEqual([m]);
+ expect([4,5,6].map(kantoHiddenPowerType)).toEqual(['ground','ground','ground']);
+ expect(kantoHiddenPowerType(7)).toBe('poison');
+ expect(kantoHiddenPowerType(152)).toBeNull();
+ expect(()=>gymEffectiveMove(m,undefined,null)).toThrow();
+ expect(gymEffectiveMove(m,undefined,null,4)).toEqual({...m,type:'ground'});
+ const s=make(m),r=run(s,action(m.name),basic);
+ expect(r.state.leader.fighters[0].hp).toBeLessThan(1600);
+ expect(r.state.player.fighters[0].sp).toBe(s.player.fighters[0].sp-kantoMoveSpCost(m));
+ expect(r.state.player.fighters[0].combatant.move).toEqual(m);
+ const l:Combatant={...s.leader.fighters[0].combatant,types:['flying']};
+ const immune=createGymBattleState(s.player.fighters.map(f=>({uid:f.uid,combatant:f.combatant})) as unknown as readonly [{uid:number;combatant:Combatant},{uid:number;combatant:Combatant},{uid:number;combatant:Combatant}],[l,l,l]);
+ expect(run(immune,action(m.name),basic).state.leader.fighters[0].hp).toBe(1600);
 });
