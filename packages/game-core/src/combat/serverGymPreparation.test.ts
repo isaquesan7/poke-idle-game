@@ -15,6 +15,9 @@ import {kantoPokemonFormProfile} from '../catalog/kantoMegaForms.js';
 import {STATS} from '../stats/types.js';
 import {canonicalFrozenCombatants,frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
 import {gymPsychicLevelMoves} from '../gyms/gymPsychicMoves.js';
+import {gymApplyStageBoost,gymSpecialStat} from '../gyms/gymEffects.js';
+import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
+import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
 
@@ -351,5 +354,45 @@ describe('MOVES01 existing offensive effects are available by authentic level-up
    expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
   }
   expect(frozenValidatedEquippedMoves(25,100,['earthquake'])).toBeNull();
+ });
+});
+
+describe('MOVES02 stat-boost supports',()=>{
+ it('unlocks eleven new support effects only at legal FRLG levels',()=>{
+  for(const [id,level,name] of [[83,31,'swords-dance'],[130,50,'dragon-dance'],[15,40,'agility'],[11,1,'harden'],[7,10,'withdraw'],[72,36,'barrier'],[88,34,'acid-armor'],[143,5,'amnesia'],[106,6,'meditate'],[137,24,'sharpen'],[1,32,'growth']] as const){
+   const move=onlineNativeLevelMoves(id,level).find(e=>e.move.name===name);
+   expect(move?.learnedAt).toBe(level);
+   expect(move?.move.category).toBe('status');
+   expect(kantoStageBoost(name)).not.toBeNull();
+   expect(kantoMoveSpCost(move!.move)).toBeGreaterThan(0);
+   expect(frozenValidatedEquippedMoves(id,level,[name])).not.toBeNull();
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+  expect(frozenValidatedEquippedMoves(25,100,['swords-dance'])).toBeNull();
+  expect(kantoStageBoost('growth')).toEqual({specialAttackBoosts:1});
+ });
+ it('resolves Dragon Dance with SP, stage caps, and no permanent stat changes',()=>{
+  const raw=fixture();
+  raw.roster[0]={uid:1,pokemonId:130,level:60,affinity:0,manual:blank(),moveName:'hydro-pump',equippedMoveNames:['hydro-pump','dragon-dance'],upgrades:{}};
+  raw.seen=[130,7,25];
+  const opening=canonicalOnlineGymOpeningState(raw);
+  expect(opening).not.toBeNull();
+  const state=opening!.battle,before=state.player.fighters[0];
+  const result=resolveGymTurn(state,{kind:'move',moveName:'dragon-dance'},{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Dragon Dance turn rejected');
+  const after=result.state.player.fighters[0];
+  expect(after.effects?.attackBoosts).toBe(1);
+  expect(after.effects?.speedBoosts).toBe(1);
+  expect(after.sp).toBe(before.sp-kantoMoveSpCost(before.combatant.moves!.find(m=>m.name==='dragon-dance')!));
+  expect(after.combatant.stats).toEqual(before.combatant.stats);
+  expect(gymSpecialStat(100,after.effects!.speedBoosts!,0)).toBe(150);
+  let capped=result.state;
+  for(let i=0;i<5;i++)capped=gymApplyStageBoost(capped,'player',{attackBoosts:2,speedBoosts:2});
+  expect(capped.player.fighters[0].effects?.attackBoosts).toBe(6);
+  expect(capped.player.fighters[0].effects?.speedBoosts).toBe(6);
+  expect(capped.player.fighters[1].effects?.attackBoosts).toBeUndefined();
+  expect(before.effects?.attackBoosts).toBeUndefined();
+  expect(JSON.parse(JSON.stringify(capped))).toEqual(capped);
  });
 });
