@@ -1,4 +1,7 @@
 import {describe,expect,it} from 'vitest';
+import {createFrozenWildTurnSession} from '../src/combat/serverWildTurnSession.js';
+import {legalFrozenWildTurnActions,quoteFrozenTeleportEscape,chooseFrozenWildPlayerAction,resolveFrozenWildTurn} from '../src/combat/serverWildTurnResolver.js';
+import {kantoMoveSpCost} from '../src/combat/kantoSkillEnergy.js';
 import {
   canonicalFrozenCombatants,previewFrozenWildBattle,
   KANTO_BATTLE_SPECIES,kantoWildMoveLoadout,simulateKantoBattle,
