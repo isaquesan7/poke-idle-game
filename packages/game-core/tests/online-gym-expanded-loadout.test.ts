@@ -32,5 +32,6 @@ it('expanded gym leaders use only implemented level moves plus their own signatu
  }
  expect(changed).toBeGreaterThan(0);
  expect(gymLegalMoves(100,27,true).some(m=>m.name==='sonic-boom')).toBe(true);
- expect(gymLegalMoves(64,58,true).some(m=>m.name==='disable')).toBe(true);
+ expect(gymLegalMoves(64,17,true).some(m=>m.name==='disable')).toBe(false);
+ expect(gymLegalMoves(64,18,true).some(m=>m.name==='disable')).toBe(true);
 });

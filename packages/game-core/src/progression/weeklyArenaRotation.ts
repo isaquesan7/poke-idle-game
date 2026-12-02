@@ -17,6 +17,10 @@ import type {KantoMove} from '../combat/kantoBattle.js';
 import {STATS} from '../stats/types.js';
 
 export const ARENA_ROTATION_VERSION=2;
+export const ARENA_EXPANDED_ROTATION_VERSION=3;
+/** Switch only at the next Brasília Monday reset, never within an active week. */
+export const ARENA_EXPANDED_START_MS=Date.UTC(2026,11,7,3);
+function rotationVersion(weekStartMs:number){return weekStartMs>=ARENA_EXPANDED_START_MS?ARENA_EXPANDED_ROTATION_VERSION:ARENA_ROTATION_VERSION;}
 /** Legal training grows continuously; all endgame enemies use the full budget. */
 export function arenaTrainingFraction(floor:number){return Math.min(1,Math.max(0,(floor-1)/29));}
 const ranges:readonly (readonly [number,number])[]=[[5,25],[26,50],[51,75],[76,100]];
@@ -56,9 +60,9 @@ function eligibleSpecies(p:KantoCatalogSpecies,band:typeof bands[number],level:n
  return true;
 }
 type Lesson={id:KantoMachineId;move:KantoMove};
-function loadout(speciesId:number,level:number,floor:number,seed:number){
+function loadout(speciesId:number,level:number,floor:number,seed:number,expanded:boolean){
  let native:KantoMove[];
- try{native=[...gymTrainedMoves(speciesId,level)];}catch{return null;}
+ try{native=[...gymTrainedMoves(speciesId,level,undefined,expanded)];}catch{return null;}
  if(!native.some(offensive))return null;
  // Advanced opponents use the same compatible, executable TM moves as players.
  // Do not introduce terrain/weather rules; omit forced switching and
@@ -93,7 +97,8 @@ export function weeklyArenaRotation(weekStartMs:number,mode:ArenaMode='normal'){
  if(mode==='hard')return hardRotation(weekStartMs);
  if(arenaWeek(weekStartMs)?.startMs!==weekStartMs)return null;
  const week=Math.floor(weekStartMs/ARENA_WEEK_MS);
- const seedFor=(floor:number)=>mix(week^Math.imul(floor,0x9e3779b9)^ARENA_ROTATION_VERSION);
+ const version=rotationVersion(weekStartMs),expanded=version===ARENA_EXPANDED_ROTATION_VERSION;
+ const seedFor=(floor:number)=>mix(week^Math.imul(floor,0x9e3779b9)^version);
  const schedule:ArenaOpponent[]=[];
  // Choose the week's species within each band, then order by their base
  // strength. Validate the kit at every possible assigned level in that band,
@@ -101,13 +106,13 @@ export function weeklyArenaRotation(weekStartMs:number,mode:ArenaMode='normal'){
  for(const band of bands){
   const count=band.last-band.first+1;
   const pool=KANTO_POKEDEX.filter(p=>eligibleSpecies(p,band,arenaOpponentLevel(band.first)!))
-   .filter(p=>Array.from({length:count},(_,i)=>band.first+i).every(floor=>!!loadout(p.id,arenaOpponentLevel(floor)!,floor,mix(seedFor(floor)^p.id))));
+   .filter(p=>Array.from({length:count},(_,i)=>band.first+i).every(floor=>!!loadout(p.id,arenaOpponentLevel(floor)!,floor,mix(seedFor(floor)^p.id),expanded)));
   const choices=[...pool].sort((x,y)=>mix(seedFor(band.first)^x.id)-mix(seedFor(band.first)^y.id)||x.id-y.id).slice(0,count)
    .sort((x,y)=>totalBase(x)-totalBase(y)||mix(seedFor(band.last)^x.id)-mix(seedFor(band.last)^y.id)||x.id-y.id);
   if(choices.length!==count)return null;
   for(const [index,p] of choices.entries()){
    const floor=band.first+index,level=arenaOpponentLevel(floor)!;
-   const kit=loadout(p.id,level,floor,mix(seedFor(floor)^p.id));
+   const kit=loadout(p.id,level,floor,mix(seedFor(floor)^p.id),expanded);
    if(!kit)return null;
    schedule.push({floor,level,guardian:floor%10===0,speciesId:p.id,name:p.name,types:p.types,...kit,...(kit.tmIds[0]?{effectTmId:kit.tmIds[0]}:{})});
   }
@@ -119,23 +124,24 @@ export function weeklyArenaRotation(weekStartMs:number,mode:ArenaMode='normal'){
  for(const [index,id] of end.entries()){
   const floor=35+index,level=arenaOpponentLevel(floor)!;
   const p=KANTO_POKEDEX.find(x=>x.id===id);
-  const kit=loadout(id,level,floor,mix(seedFor(floor)^id));
+  const kit=loadout(id,level,floor,mix(seedFor(floor)^id),expanded);
   if(!p||!kit||kantoCaptureStartingLevel(id)>level)return null;
   schedule.push({floor,level,guardian:floor%10===0,speciesId:id,name:p.name,types:p.types,...kit,...(kit.tmIds[0]?{effectTmId:kit.tmIds[0]}:{})});
  }
- return {version:ARENA_ROTATION_VERSION,weekStartMs,opponents:schedule};
+ return {version,weekStartMs,opponents:schedule};
 }
 
 export interface ArenaOpponent {floor:number;level:number;guardian:boolean;speciesId:number;name:string;types:readonly string[];moves:KantoMove[];tmIds:KantoMachineId[];ranks:Record<string,number>;megaForm?:KantoMegaFormId;hard?:boolean;effectTmId?:KantoMachineId}
 function hardRotation(weekStartMs:number){
  if(arenaWeek(weekStartMs)?.startMs!==weekStartMs)return null;
  const week=Math.floor(weekStartMs/ARENA_WEEK_MS);
+ const version=rotationVersion(weekStartMs),expanded=version===ARENA_EXPANDED_ROTATION_VERSION;
  const birds=[144,145,146].sort((x,y)=>mix(week^x)-mix(week^y)||x-y);
  const roster:readonly (readonly [number,KantoMegaFormId?])[]=[[149],[birds[0]!],[birds[1]!],[birds[2]!],[3,'venusaur-mega'],[9,'blastoise-mega'],[6,'charizard-mega-x'],[6,'charizard-mega-y'],[151],[150]];
  const opponents:ArenaOpponent[]=[];
  for(const [index,[id,megaForm]] of roster.entries()){
   const floor=index+1,profile=kantoPokemonFormProfile(id,megaForm);if(!profile)return null;
-  const kit=loadout(id,100,40,mix(week^Math.imul(floor,0x9e3779b9)));if(!kit)return null;
+  const kit=loadout(id,100,40,mix(week^Math.imul(floor,0x9e3779b9)),expanded);if(!kit)return null;
   // Prefer existing defensive/offensive support effects, not newly invented terrain.
   const supportNames=['calm-mind','bulk-up','reflect','light-screen','toxic','protect','double-team'];
   const support=compatibleSpeciesMachines(id).flatMap(tm=>{const move=executableMachineMove(tm.moveName);return move&&supportNames.includes(move.name)?[{id:tm.id,move}]:[]});
@@ -146,5 +152,5 @@ function hardRotation(weekStartMs:number){
   const tmIds=[...new Set([effect.id,...kit.tmIds.filter(id=>moves.some(m=>compatibleSpeciesMachines(profile.speciesId).some(t=>t.id===id&&t.moveName===m.name)))])];
   opponents.push({floor,level:100,guardian:floor===10,speciesId:id,name:profile.name,types:profile.types,...(megaForm?{megaForm}:{}),hard:true,effectTmId:effect.id,moves,tmIds,ranks:gymOpponentRanks(id,100,moves)});
  }
- return {version:ARENA_ROTATION_VERSION,weekStartMs,opponents};
+ return {version,weekStartMs,opponents};
 }
