@@ -19,7 +19,7 @@ import {gymApplyStageBoost,gymSpecialStat,gymDisable,gymTickDisable,gymRememberS
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
-import {createGymBattleState,createGymSubstitute,applyGymDirectDamage,applyGymDamage,gymSubstituteCost,switchGymPokemon,forceGymSwitch} from '../gyms/gymBattleState.js';
+import {gymEffectiveCombatant,transformGymFighter,createGymBattleState,createGymSubstitute,applyGymDirectDamage,applyGymDamage,gymSubstituteCost,switchGymPokemon,forceGymSwitch} from '../gyms/gymBattleState.js';
 import {KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
 import {gymLegalTurnActions,resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
@@ -596,5 +596,54 @@ describe('MOVES07 Substitute',()=>{
   expect(after.substituteHp).toBeGreaterThan(0);
   expect(after.substituteHp).toBeLessThan(25);
   expect(gymLegalTurnActions(result.state,'player')).not.toContainEqual(action);
+ });
+});
+
+describe('MOVES08 Transform',()=>{
+ it('unlocks Ditto level 1 and Mew level 10 without teaching Abra',()=>{
+  expect(frozenValidatedEquippedMoves(132,1,['transform'])?.[0]?.name).toBe('transform');
+  expect(frozenValidatedEquippedMoves(151,9,['transform'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(151,10,['transform'])?.[0]?.name).toBe('transform');
+  expect(frozenValidatedEquippedMoves(63,100,['transform'])).toBeNull();
+ });
+ const setup=()=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const source=base.player.fighters[0].combatant,target=base.leader.fighters[0].combatant;
+  const move=frozenValidatedEquippedMoves(132,1,['transform'])![0]!;
+  const ditto={...source,speciesId:132,name:'Ditto',types:['normal'],move,moves:[move],rank:0,ranks:{},stats:{...source.stats,hp:100,speed:1000,defense:100}};
+  const enemy={...target,stats:{...target.stats,speed:1,attack:1},rank:0,ranks:{}};
+  return createGymBattleState([{uid:1,combatant:ditto},{uid:2,combatant:source},{uid:3,combatant:source}],[enemy,enemy,enemy]);
+ };
+ it('copies types, non-HP stats and slots without copying identity, HP, SP or ranks; clears on switch',()=>{
+  const state=setup(),own=state.player.fighters[0],foe=state.leader.fighters[0];
+  const next=transformGymFighter(state,'player'),after=next.player.fighters[0];
+  expect(after.combatant).toBe(own.combatant);
+  expect(after.hp).toBe(own.hp);
+  expect(after.sp).toBe(own.sp);
+  expect(after.maxSp).toBe(own.maxSp);
+  const view=gymEffectiveCombatant(after);
+  expect(view.speciesId).toBe(132);
+  expect(view.level).toBe(own.combatant.level);
+  expect(view.stats).toEqual({...foe.combatant.stats,hp:own.combatant.stats.hp});
+  expect(view.types).toEqual(foe.combatant.types);
+  expect(view.moves).toEqual(foe.combatant.moves??[foe.combatant.move]);
+  expect(view.ranks).toEqual({});
+  expect(after.transformation?.copiedSpeciesId).toBe(foe.combatant.speciesId);
+  expect(transformGymFighter(next,'player')).toBe(next);
+  expect(gymLegalTurnActions(next,'player')).not.toContainEqual({kind:'move',moveName:'transform'});
+  expect(switchGymPokemon(next,'player',1).state.player.fighters[0].transformation).toBeUndefined();
+  expect(forceGymSwitch(next,'player',1).player.fighters[0].transformation).toBeUndefined();
+  expect(transformGymFighter(createGymSubstitute(state,'leader'),'player').player.fighters[0].transformation).toBeUndefined();
+ });
+ it('executes Transform as a paid turn and offers copied legal skills',()=>{
+  const state=setup(),before=state.player.fighters[0];
+  const result=resolveGymTurn(state,{kind:'move',moveName:'transform'},{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Transform rejected');
+  const after=result.state.player.fighters[0];
+  expect(after.transformation).toBeDefined();
+  expect(after.sp).toBe(before.sp-kantoMoveSpCost(before.combatant.move));
+  expect(after.combatant).toBe(before.combatant);
+  expect(gymLegalTurnActions(result.state,'player').some(a=>a.kind==='move'&&a.moveName!=='transform')).toBe(true);
  });
 });
