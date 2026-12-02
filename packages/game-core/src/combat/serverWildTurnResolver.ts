@@ -10,7 +10,7 @@ import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {kantoMoveSpCost} from './kantoSkillEnergy.js';
 import {canonicalFrozenCombatants} from './serverFrozenBattle.js';
 import {createFrozenWildTurnSession} from './serverWildTurnSession.js';
-import {createGymBattleState} from '../gyms/gymBattleState.js';
+import {createGymBattleState,gymBuildTransformation} from '../gyms/gymBattleState.js';
 import {gymLegalTurnActions} from '../gyms/gymTurn.js';
 import {resolveGymAiTurn,gymChooseAiAction} from '../gyms/gymAiTurn.js';
 import type {GymBattleState,GymFighterState,GymSideState} from '../gyms/gymBattleState.js';
@@ -83,6 +83,10 @@ function verifyEngine(engine:GymBattleState,turn:number,snapshot:unknown):boolea
        actor.hp>base.stats.hp||!Number.isSafeInteger(actor.hp)||
        !Number.isSafeInteger(actor.sp)||actor.sp<0||actor.sp>actor.maxSp)
       return false;
+    if(actor.transformation){
+      const copied=gymBuildTransformation(base,side==='player'?actors.wild:actors.player);
+      if(!copied||!movesEqual(actor.transformation,copied)||actor.transformation.copiedSpeciesId!==copied.copiedSpeciesId||actor.transformation.copiedMegaForm!==copied.copiedMegaForm)return false;
+    }
     if(party.fighters[1]?.hp!==0||party.fighters[2]?.hp!==0)return false;
   }
   return engine.player.fighters[0]?.uid===
@@ -139,7 +143,7 @@ export function legalFrozenWildTurnActions(
   const fighter=engine.player.fighters[0]!;
   // Escape is an explicit regional action, never an automatic AI choice.
   // Do not skip incapacitation, a forced charge/recharge or Taunt/Torment.
-  if(fighter.combatant.moves?.some(m=>m.name==='teleport')&&fighter.sp>=kantoMoveSpCost(KANTO_TELEPORT)&&
+  if(!fighter.transformation&&fighter.combatant.moves?.some(m=>m.name==='teleport')&&fighter.sp>=kantoMoveSpCost(KANTO_TELEPORT)&&
      !fighter.pendingAction&&!['sleep','freeze','paralysis'].includes(fighter.status??'')&&
      !(fighter.confusionTurns??0)&&!(fighter.tauntActions??0)&&
      !(fighter.tormented&&fighter.lastSkill==='teleport')&&fighter.disabledSkill?.name!=='teleport')
