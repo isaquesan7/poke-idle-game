@@ -1,3 +1,4 @@
+import {kantoExtendedSupport} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 /** Project terrain mapping: one stable terrain per region, not per encounter.
  * FRLG Secret Power: grass poison, long grass sleep, rock flinch, water attack drop,
@@ -15,5 +16,5 @@ export function gymSecretPowerEffect(regionId:number|undefined):SecretPowerEffec
  }
 }
 export function gymSnatchable(name:string):boolean{
- return !!kantoStageBoost(name)||['recover','rest','bulk-up','calm-mind','double-team','reflect','light-screen','safeguard'].includes(name);
+ return kantoExtendedSupport(name)==='heal'||!!kantoStageBoost(name)||['recover','rest','bulk-up','calm-mind','double-team','reflect','light-screen','safeguard'].includes(name);
 }
