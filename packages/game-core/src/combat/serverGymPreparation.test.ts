@@ -15,10 +15,13 @@ import {kantoPokemonFormProfile} from '../catalog/kantoMegaForms.js';
 import {STATS} from '../stats/types.js';
 import {canonicalFrozenCombatants,frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
 import {gymPsychicLevelMoves} from '../gyms/gymPsychicMoves.js';
-import {gymApplyStageBoost,gymSpecialStat} from '../gyms/gymEffects.js';
+import {gymApplyStageBoost,gymSpecialStat,gymDisable,gymTickDisable,gymRememberSkill,gymDropAccuracy,gymAccuracyAfterEvasion} from '../gyms/gymEffects.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
-import {resolveGymTurn} from '../gyms/gymTurn.js';
+import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
+import {createGymBattleState} from '../gyms/gymBattleState.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
+import {gymLegalTurnActions,resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
 
 type Stats={hp:number;attack:number;defense:number;specialAttack:number;
@@ -324,7 +327,7 @@ describe('MOVES01 natural online psychic and support coverage',()=>{
   expect(onlineNativeLevelMoves(64,100).map(e=>e.move.name)).not.toContain('calm-mind');
   expect(onlineNativeLevelMoves(65,32).map(e=>e.move.name)).not.toContain('calm-mind');
   expect(onlineNativeLevelMoves(65,33).map(e=>e.move.name)).toContain('calm-mind');
-  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
+  expect(onlineNativeLevelMoves(63,100).map(e=>e.move.name)).toEqual(['teleport']);
   expect(frozenValidatedEquippedMoves(64,36,['tackle'])).not.toBeNull();
   expect(frozenValidatedEquippedMoves(64,35,['psychic'])).toBeNull();
   expect(frozenValidatedEquippedMoves(25,100,['psychic'])).toBeNull();
@@ -398,9 +401,9 @@ describe('MOVES02 stat-boost supports',()=>{
 });
 
 describe('MOVES03 Abra — TM-only attack and support before evolution',()=>{
- it('does not confuse a known but unimplemented Teleport with executable combat',()=>{
-  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
-  expect(frozenValidatedEquippedMoves(63,10,['teleport'])).toBeNull();
+ it('allows Teleport in slots without granting other natural attacks',()=>{
+  expect(onlineNativeLevelMoves(63,100).map(e=>e.move.name)).toEqual(['teleport']);
+  expect(frozenValidatedEquippedMoves(63,10,['teleport'])?.[0]?.name).toBe('teleport');
   expect(frozenValidatedEquippedMoves(63,10,['tackle'])?.[0]?.name).toBe('tackle');
  });
  it('accepts a verified Psychic and Calm Mind lesson for Abra without granting either by level',()=>{
@@ -411,5 +414,137 @@ describe('MOVES03 Abra — TM-only attack and support before evolution',()=>{
   expect(regional?.map(m=>m.name)).toEqual(slots);
   expect(canonicalOnlineGymEquippedMoves(63,10,slots,undefined,lessons)).toEqual(regional);
   expect(frozenValidatedEquippedMoves(63,10,['earthquake'],undefined,[{speciesId:63,tmId:'tm26'}])).toBeNull();
+ });
+});
+
+describe('MOVES04 natural recovery and control',()=>{
+ it('allows each of the six techniques at the authentic level with positive SP',()=>{
+  for(const [id,level,name] of [[113,13,'soft-boiled'],[1,39,'synthesis'],[35,37,'moonlight'],[37,21,'confuse-ray'],[12,18,'supersonic'],[23,25,'screech']] as const){
+   const move=onlineNativeLevelMoves(id,level).find(e=>e.move.name===name);
+   expect(move?.learnedAt).toBe(level);
+   expect(move?.move.category).toBe('status');
+   expect(kantoMoveSpCost(move!.move)).toBeGreaterThan(0);
+   expect(frozenValidatedEquippedMoves(id,level,[name])).not.toBeNull();
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+  expect(onlineNativeLevelMoves(35,37).find(e=>e.move.name==='moonlight')?.move.type).toBe('normal');
+  for(const name of ['moonlight','synthesis']){
+   expect(kantoExtendedHealingFraction(name,null)).toBe(.5);
+   expect(kantoExtendedHealingFraction(name,'sunny-day')).toBe(2/3);
+   expect(kantoExtendedHealingFraction(name,'rain-dance')).toBe(.25);
+   expect(kantoExtendedHealingFraction(name,'hail')).toBe(.25);
+  }
+  expect(kantoExtendedHealingFraction('soft-boiled','sunny-day')).toBe(.5);
+ });
+ it('recovers HP using the shared turn engine and rejects unnecessary healing',()=>{
+  const raw=fixture();
+  raw.roster[0]={uid:1,pokemonId:113,level:60,affinity:0,manual:blank(),moveName:'pound',equippedMoveNames:['pound','soft-boiled'],upgrades:{}};
+  raw.seen=[113,7,25];
+  const opening=canonicalOnlineGymOpeningState(raw)!;
+  const state=opening.battle,before=state.player.fighters[0];
+  const action={kind:'move' as const,moveName:'soft-boiled'};
+  expect(gymLegalTurnActions(state,'player')).not.toContainEqual(action);
+  const injured={...state,player:{...state.player,fighters:[{...before,hp:Math.floor(before.hp/2)},state.player.fighters[1],state.player.fighters[2]] as typeof state.player.fighters}};
+  expect(gymLegalTurnActions(injured,'player')).toContainEqual(action);
+  const turn=resolveGymTurn(injured,action,{kind:'basic'},17);
+  expect(turn.status).toBe('applied');
+  if(turn.status!=='applied')throw Error('Soft-Boiled rejected');
+  expect(turn.state.player.fighters[0].hp).toBeGreaterThan(injured.player.fighters[0].hp);
+  expect(turn.state.player.fighters[0].sp).toBe(before.sp-kantoMoveSpCost(before.combatant.moves!.find(m=>m.name==='soft-boiled')!));
+ });
+ it('applies confusion and defense drops through the same resolver',()=>{
+  for(const [id,moveName,attack] of [[37,'confuse-ray','ember'],[23,'screech','poison-sting']] as const){
+   const raw=fixture();
+   raw.roster[0]={uid:1,pokemonId:id,level:60,affinity:0,manual:blank(),moveName:attack,equippedMoveNames:[attack,moveName],upgrades:{}};
+   raw.seen=[id,7,25];
+   const state=canonicalOnlineGymOpeningState(raw)!.battle;
+   const result=resolveGymTurn(state,{kind:'move',moveName},{kind:'basic'},17);
+   expect(result.status).toBe('applied');
+   if(result.status!=='applied')throw Error('Control move rejected');
+   const target=result.state.leader.fighters[0];
+   if(moveName==='confuse-ray')expect(target.confusionTurns).toBeGreaterThan(0);
+   else expect(target.effects?.defenseDrops).toBe(2);
+  }
+ });
+});
+
+describe('MOVES05 Disable and accuracy control',()=>{
+ it('unlocks Kadabra and Alakazam control skills at FRLG levels',()=>{
+  for(const id of [64,65]){
+   expect(onlineNativeLevelMoves(id,1).find(e=>e.move.name==='kinesis')?.move.accuracy).toBe(80);
+   expect(frozenValidatedEquippedMoves(id,17,['disable'])).toBeNull();
+   expect(frozenValidatedEquippedMoves(id,18,['disable'])?.[0]?.accuracy).toBe(55);
+  }
+  expect(frozenValidatedEquippedMoves(16,100,['sand-attack'])).not.toBeNull();
+  expect(frozenValidatedEquippedMoves(4,100,['smokescreen'])).not.toBeNull();
+  expect(frozenValidatedEquippedMoves(63,100,['disable'])).toBeNull();
+ });
+ it('locks a real equipped skill, leaves the free basic action, expires and does not stack',()=>{
+  const raw=fixture();
+  const state=canonicalOnlineGymOpeningState(raw)!.battle;
+  expect(gymDisable(state,'player',3)).toBe(state);
+  const used=gymRememberSkill(state,'player','ember');
+  const blocked=gymDisable(used,'player',3);
+  expect(blocked.player.fighters[0].disabledSkill).toEqual({name:'ember',actions:3});
+  expect(gymDisable(blocked,'player',5)).toBe(blocked);
+  expect(gymLegalTurnActions(blocked,'player')).not.toContainEqual({kind:'move',moveName:'ember'});
+  expect(gymLegalTurnActions(blocked,'player')).toContainEqual({kind:'basic'});
+  const expired=gymTickDisable(gymTickDisable(gymTickDisable(blocked,'player'),'player'),'player');
+  expect(expired.player.fighters[0].disabledSkill).toBeUndefined();
+  expect(gymLegalTurnActions(expired,'player')).toContainEqual({kind:'move',moveName:'ember'});
+  expect(JSON.parse(JSON.stringify(blocked))).toEqual(blocked);
+ });
+ it('caps accuracy drops and retains never-miss moves',()=>{
+  let state=canonicalOnlineGymOpeningState(fixture())!.battle;
+  for(let i=0;i<8;i++)state=gymDropAccuracy(state,'player');
+  expect(state.player.fighters[0].effects?.accuracyDrops).toBe(6);
+  expect(state.player.fighters[1].effects?.accuracyDrops).toBeUndefined();
+  expect(gymAccuracyAfterEvasion('tackle',100,0,1)).toBe(75);
+  expect(gymAccuracyAfterEvasion('tackle',100,3,3)).toBeCloseTo(100/3);
+  expect(gymAccuracyAfterEvasion('swift',100,6,6)).toBe(100);
+ });
+});
+
+describe('MOVES06 sacrifice and reactive damage',()=>{
+ it('enforces the authentic levels and canonical costs of four skills',()=>{
+  for(const [id,level,name] of [[74,21,'self-destruct'],[74,41,'explosion'],[107,50,'counter'],[100,49,'mirror-coat']] as const){
+   expect(onlineNativeLevelMoves(id,level).find(e=>e.move.name===name)?.learnedAt).toBe(level);
+   const move=frozenValidatedEquippedMoves(id,level,[name])?.[0];
+   expect(move).toEqual(KANTO_SPECIAL_DAMAGE_MOVES[name]);
+   expect(kantoMoveSpCost(move!)).toBeGreaterThan(0);
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+ });
+ const battle=(name:string,last=false)=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const pc=base.player.fighters[0].combatant,lc=base.leader.fighters[0].combatant;
+  const move=KANTO_SPECIAL_DAMAGE_MOVES[name]!;
+  const p={...pc,move,moves:[move],rank:0,ranks:{},stats:{...pc.stats,hp:100,attack:100,speed:100,defense:100,specialDefense:100}};
+  const l={...lc,move:{name:'tackle',type:'normal' as const,category:'physical' as const,power:35,accuracy:100,priority:0},rank:0,ranks:{},types:['normal' as const],stats:{...lc.stats,hp:100,attack:30,speed:10,defense:100,specialDefense:100}};
+  const enemy={...l,moves:[l.move]};
+  const state=createGymBattleState([{uid:1,combatant:p},{uid:2,combatant:p},{uid:3,combatant:p}],[enemy,enemy,enemy]);
+  if(!last)return state;
+  return {...state,player:{...state.player,fighters:[state.player.fighters[0],{...state.player.fighters[1],hp:0},{...state.player.fighters[2],hp:0}] as typeof state.player.fighters},leader:{...state.leader,fighters:[{...state.leader.fighters[0],hp:1},{...state.leader.fighters[1],hp:0},{...state.leader.fighters[2],hp:0}] as typeof state.leader.fighters}};
+ };
+ it('sacrifice with both last fighters knocked out is a draw',()=>{
+  const state=battle('explosion',true);
+  const result=resolveGymTurn(state,{kind:'move',moveName:'explosion'},{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Explosion rejected');
+  expect(result.state.outcome).toBe('draw');
+  expect(result.state.player.fighters[0].hp).toBe(0);
+  expect(result.state.leader.fighters[0].hp).toBe(0);
+  expect(result.state.player.fighters[0].sp).toBe(state.player.fighters[0].sp-kantoMoveSpCost(KANTO_SPECIAL_DAMAGE_MOVES.explosion!));
+ });
+ it('Counter returns twice actual physical HP loss; Mirror Coat fails against physical damage',()=>{
+  for(const name of ['counter','mirror-coat']){
+   const state=battle(name);
+   const result=resolveGymTurn(state,{kind:'move',moveName:name},{kind:'basic'},17);
+   expect(result.status).toBe('applied');
+   if(result.status!=='applied')throw Error('Reactive move rejected');
+   const taken=state.player.fighters[0].hp-result.state.player.fighters[0].hp;
+   expect(taken).toBeGreaterThan(0);
+   expect(result.state.leader.fighters[0].hp).toBe(100-(name==='counter'?Math.min(100,taken*2):0));
+  }
  });
 });

@@ -18,6 +18,8 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureTm,gymSignatureSupport} from './gymSignatureTms.js';
@@ -247,6 +249,12 @@ export function gymAiDecision(args:{
   readonly calmMindStage?:number;
   readonly bulkUpStage?:number;
   readonly actorBoostStages?:StageBoost;
+  readonly targetConfusionTurns?:number;
+  readonly targetDefenseDrops?:number;
+  readonly targetAccuracyDrops?:number;
+  readonly actorAccuracyDrops?:number;
+  readonly targetLastUsedSkill?:string;
+  readonly targetDisabledSkill?:string;
   readonly activeBarriers?:readonly string[];
   readonly protectRepeated?:boolean;
   readonly weather?:GymWeather|null;
@@ -274,6 +282,17 @@ export function gymAiDecision(args:{
       const support=kantoSupportEffect(move.name);
       const signature=gymSignatureSupport(move.name);
       const boost=kantoStageBoost(move.name);
+      const extended=kantoExtendedSupport(move.name);
+      if(extended){
+        const ratio=actorHp/actor.stats.hp;
+        const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
+        const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
+          extended==='confusion'?((args.targetConfusionTurns??0)>0?-100:Math.round(38*move.accuracy/100)):
+          extended==='disable'?(!args.targetLastUsedSkill||args.targetDisabledSkill?-100:24):
+          extended==='accuracy-drop'?((args.targetAccuracyDrops??0)>=6?-100:22):
+          ((args.targetDefenseDrops??0)>=6||!moves.some(m=>m.category==='physical'&&m.power>0)?-100:24);
+        decisions.push({action:'move',moveName:move.name,score});continue;
+      }
       if(boost){
         const relevant=(key:StageBoostKey)=>key==='attackBoosts'?moves.some(m=>m.category==='physical'&&m.power>0):key==='specialAttackBoosts'?moves.some(m=>m.category==='special'&&m.power>0):key==='defenseBoosts'?defender.move.category==='physical':key==='specialDefenseBoosts'?defender.move.category==='special':actor.stats.speed<=defender.stats.speed;
         const useful=(Object.entries(boost) as [StageBoostKey,number][]).filter(([key])=>relevant(key)&&(args.actorBoostStages?.[key]??0)<6);
@@ -312,12 +331,14 @@ export function gymAiDecision(args:{
       decisions.push({action:'move',moveName:move.name,score});
       continue;
     }
+    const reactive=kantoReactiveDamageCategory(move.name);
+    if(reactive){decisions.push({action:'move',moveName:move.name,score:defender.move.category===reactive&&kantoTypeMultiplier(move.type,defender.types)>0&&actorHp>actor.stats.hp*.35?24:-100});continue;}
     // Dano previsível com rolls médios fixos, nunca os futuros resultados do RNG.
     const expected=estimate(move);
-    const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0)/100;
+    const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0,args.actorAccuracyDrops??0)/100;
     const delayed=move.name==='hyper-beam'||move.name==='dig'||move.name==='solar-beam'&&args.weather!=='sunny-day';
     const damage=expected.damage*accuracy*gymWeatherMultiplier(args.weather??null,move.type)*(delayed?.5:1)*(move.name==='focus-punch'?.25:1);
-    const score=expected.effectiveness===0?-100
+    const score=kantoSacrificeMove(move.name)&& (actorHp>actor.stats.hp*.25||!bench.some(b=>b.hp>0))?-100:expected.effectiveness===0?-100
       :Math.round(100*damage/Math.max(1,defender.stats.hp))
         +(expected.damage>=defender.stats.hp?30:0)
         -(cost/5);

@@ -6,7 +6,7 @@ import {
   expeditionRewards, LEGACY_EQUIPMENT_SLOTS,
   LEGACY_ITEMS, LEGACY_STARTERS, STATS, legacyPokemonManualBudget,
   KANTO_BATTLE_SPECIES, pokemonFinalStats, affinityRate, zeroStats,
-  kantoLevelMoves,kantoSupportMoves,onlineNativeLevelMoves,kantoStageBoostDescription,KANTO_SUPPORT_MOVES,pokemonMoveSlots,
+  kantoLevelMoves,kantoSupportMoves,onlineNativeLevelMoves,kantoStageBoostDescription,kantoExtendedSupportDescription,kantoSpecialDamageDescription,KANTO_SUPPORT_MOVES,pokemonMoveSlots,
   legacyMoveRankLimits,KANTO_BATTLE_MOVES,kantoMoveSecondaryEffect,kantoRankedMovePower,
   kantoMoveSpCost,kantoMovePp,
   KANTO_EVOLUTION_STONES, kantoEvolutionOptions,
@@ -339,6 +339,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
           if(partner&&Number.isSafeInteger(before.playerLevel)&&partner.level>before.playerLevel)setLevelUpNotice({battleId:before.id});
         }
       }
+      if(command==='turn'&&result?.escaped)setFeedback('Teleport: encontro encerrado sem recompensas.');
       if(command==='finish'){if(mode==='region'&&result?.rewardSummary)setRegionalReward(result.rewardSummary);else setFeedback(result?.capture==='captured'?'Pokémon capturado!':result?.capture==='failed'?'A captura falhou.':'Batalha encerrada.');}return true;}
     catch{await refreshOnline();setFeedback('Ação de combate não confirmada. Confira o estado atualizado.');return false;}
     finally{onlineLock.current=false;setBusy(false);}
@@ -1121,18 +1122,19 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                       const rank=moveRanks[move.name]??0;
                       const availablePoints=Math.max(0,(moveLimits?.skillPoints??0)-moveSpent);
                       const maxRank=moveLimits?.maxRankPerMove??0;
-                      const upgradeReason=!inSlots?'Equipe este golpe para aprimorar.'
+                      const fixedDamage=move.power===0;
+                      const upgradeReason=fixedDamage?'Golpe de dano fixo: não possui aprimoramento de poder.':!inSlots?'Equipe este golpe para aprimorar.'
                         :rank>=maxRank?'Rank máximo atingido.'
                         :availablePoints<1?'Pontos de aprimoramento insuficientes.':null;
                       return <div key={move.name} className={(inSlots?styles.moveEquipped:styles.moveOption)+' '+styles.pokemonMoveCard}>
                         <div><strong><i className="fa-solid fa-bolt" aria-hidden="true"/> {move.name}</strong>
                           {inSlots&&<span className={styles.pokemonMoveBadge}><i className="fa-solid fa-circle-check" aria-hidden="true"/> Equipado</span>}<small>{tmNames.has(move.name)?'Aprendido via TM':'Nv. '+learnedAt} · {move.type} ·
                           Precisão {move.accuracy}%</small>
-                          <div className={styles.moveRankPower} data-testid={'move-power-'+move.name}>{move.name==='night-shade'?<strong>Dano fixo: Nv. {focused.level}</strong>:<><small>Base {move.power}</small><strong>Poder efetivo {kantoRankedMovePower(move.power,rank)}{move.name==='double-kick'?' × 2 impactos':''}</strong><span>+{rank*5}% pelo rank</span>{rank<maxRank&&<small>Próximo rank: {kantoRankedMovePower(move.power,rank+1)} de poder</small>}</>}</div>
+                          <div className={styles.moveRankPower} data-testid={'move-power-'+move.name}>{kantoSpecialDamageDescription(move.name)?<strong>{kantoSpecialDamageDescription(move.name)}</strong>:move.name==='night-shade'?<strong>Dano fixo: Nv. {focused.level}</strong>:<><small>Base {move.power}</small><strong>Poder efetivo {kantoRankedMovePower(move.power,rank)}{move.name==='double-kick'?' × 2 impactos':''}</strong><span>+{rank*5}% pelo rank</span>{rank<maxRank&&<small>Próximo rank: {kantoRankedMovePower(move.power,rank+1)} de poder</small>}</>}</div>
                           <small>Rank {rank} · {move.category==='physical'?'Físico':'Especial'} ·
                             PP {kantoMovePp(move.name)??'não catalogado'} ·
                             Custo {kantoMoveSpCost(move)} SP em batalha</small>
-                          <small>{rank>=maxRank?'Rank máximo atingido': 'Custo do próximo aprimoramento: 1 ponto'} · Disponíveis: {availablePoints}</small>
+                          <small>{fixedDamage?'Dano determinado pelo efeito do golpe':rank>=maxRank?'Rank máximo atingido': 'Custo do próximo aprimoramento: 1 ponto'} · Disponíveis: {availablePoints}</small>
                           {upgradeReason&&<small className={styles.pokemonUpgradeReason} role="status">{upgradeReason}</small>}
                            {effectLabel(move.name)&&<small>{effectLabel(move.name)}</small>}
                         </div>
@@ -1151,7 +1153,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                             aria-label={'Aprimorar golpe '+move.name}
                             disabled={busy||upgradeReason!==null}
                             onClick={()=>dispatch({type:'move',uid:focused.uid,moveName:move.name,operation:'upgrade'})}>
-                            <i className="fa-solid fa-arrow-up" aria-hidden="true"/> {rank>=maxRank?'Rank máximo':'Aprimorar · 1 ponto'}</button>
+                            <i className="fa-solid fa-arrow-up" aria-hidden="true"/> {fixedDamage?'Sem aprimoramento':rank>=maxRank?'Rank máximo':'Aprimorar · 1 ponto'}</button>
                         </div>
                       </div>;
                     })}
@@ -1166,7 +1168,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                           <small>{tmNames.has(move.name)?'Aprendido via TM':'Nv. '+learnedAt} · {move.type} · Precisão {move.accuracy}% ·
                             PP {kantoMovePp(move.name)??'não catalogado'} ·
                             Custo {kantoMoveSpCost(move)} SP</small>
-                          <small>{kantoStageBoostDescription(move.name)??({growl:'Reduz Ataque','tail-whip':'Reduz Defesa',leer:'Reduz Defesa','thunder-wave':'Paralisa','stun-spore':'Paralisa',glare:'Paralisa',hypnosis:'Induz sono','sleep-powder':'Induz sono',spore:'Induz sono','poison-powder':'Envenena',toxic:'Veneno progressivo',recover:online?'Recupera até 50% do HP':'Recupera até 50% do HP, no máximo 1 vez por batalha',reflect:'Barreira contra ataques físicos','light-screen':'Barreira contra ataques especiais',safeguard:'Protege contra novos efeitos de status','calm-mind':'Eleva Ataque Especial e Defesa Especial','bulk-up':'Eleva Ataque e Defesa',protect:'Protege nesta rodada',rest:'Restaura HP e entra em sono','double-team':'Eleva evasão',roar:'Força troca do adversário',taunt:'Bloqueia golpes de suporte',torment:'Impede repetir o último golpe',snatch:'Rouba um suporte elegível','sunny-day':'Ativa sol','rain-dance':'Ativa chuva',sandstorm:'Ativa tempestade de areia',hail:'Ativa granizo'} as Record<string,string>)[move.name]??'Efeito de suporte'}</small></div>
+                          <small>{kantoStageBoostDescription(move.name)??kantoExtendedSupportDescription(move.name)??({growl:'Reduz Ataque','tail-whip':'Reduz Defesa',leer:'Reduz Defesa','thunder-wave':'Paralisa','stun-spore':'Paralisa',glare:'Paralisa',hypnosis:'Induz sono','sleep-powder':'Induz sono',spore:'Induz sono','poison-powder':'Envenena',toxic:'Veneno progressivo',teleport:'Foge de encontros selvagens sem recompensas; indisponível em confrontos 3×3',recover:online?'Recupera até 50% do HP':'Recupera até 50% do HP, no máximo 1 vez por batalha',reflect:'Barreira contra ataques físicos','light-screen':'Barreira contra ataques especiais',safeguard:'Protege contra novos efeitos de status','calm-mind':'Eleva Ataque Especial e Defesa Especial','bulk-up':'Eleva Ataque e Defesa',protect:'Protege nesta rodada',rest:'Restaura HP e entra em sono','double-team':'Eleva evasão',roar:'Força troca do adversário',taunt:'Bloqueia golpes de suporte',torment:'Impede repetir o último golpe',snatch:'Rouba um suporte elegível','sunny-day':'Ativa sol','rain-dance':'Ativa chuva',sandstorm:'Ativa tempestade de areia',hail:'Ativa granizo'} as Record<string,string>)[move.name]??'Efeito de suporte'}</small></div>
                         <div className={styles.moveActions}>
                           {inSlots?<small>Equipado</small>:
                             <button type="button" className={styles.secondary}

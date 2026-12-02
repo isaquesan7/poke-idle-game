@@ -5,7 +5,7 @@ import type {GymTurnAction,KantoBattleVisualFrame} from '@kanto/game-core';
 export type Actor={speciesId:number;megaForm?:KantoMegaFormId;level?:number;hp:number;maxHp:number;sp:number;maxSp:number;status:string|null;pendingAction?:'solar-beam'|'dig'|'recharge'|null};
 export type Party={activeIndex:number;needsReplacement:boolean;fighters:Actor[]};
 export type Encounter={id:string;phase:'reserved'|'await-player'|'resolved'|'certified'|'paid';turn:number;outcome:string|null;log:string[];recommendedAction:GymTurnAction|null};
-export type RegionEncounter=Encounter&{regionId:number;level:number;playerLevel:number;player:Actor|null;wild:Actor|null;frames:KantoBattleVisualFrame[];captureChoices:{ballId:string;quantity:number}[]};
+export type RegionEncounter=Encounter&{actions?:GymTurnAction[];regionId:number;level:number;playerLevel:number;player:Actor|null;wild:Actor|null;frames:KantoBattleVisualFrame[];captureChoices:{ballId:string;quantity:number}[]};
 export type GymDisplay={player:Party;opponent:Party};
 export type GymPresentation={before:GymDisplay;events:{display:GymDisplay;frame:KantoBattleVisualFrame}[];turn:number;logOffset:number};
 export type GymEncounter=Encounter&{presentation:GymPresentation|null;narration:({turn:number;side:'player'|'opponent';actor:number;foe:number;entered:number}|null)[];gymId:string;leader:string;actionNumber:number;player:Party|null;opponent:Party|null};
@@ -166,7 +166,7 @@ export async function onlineBattleCommand(mode:'region'|'gym',view:RegionView|Gy
   if(e?.phase==='reserved')await send('start',{[key]:e.id,expectedRevision:rev});return;
  }
  if(!e)throw Error('Combate indisponível');
- if(command==='turn'){if(e.phase!=='await-player'||!e.recommendedAction)throw Error('Sem ação legal');await send('turn',{[key]:e.id,actionId:aid(),expectedRevision:rev,action:e.recommendedAction});return;}
+ if(command==='turn'){const action=mode==='region'&&choice==='teleport'&&'actions' in e?e.actions?.find(a=>a.kind==='move'&&a.moveName==='teleport'):choice?null:e.recommendedAction;if(e.phase!=='await-player'||!action)throw Error('Sem ação legal');return await send('turn',{[key]:e.id,actionId:aid(),expectedRevision:rev,action});}
  if(command==='reward'){if(e.phase==='resolved'){const v=await send('certify',{[key]:e.id,actionId:aid(),expectedRevision:rev});rev=v.revision;}else if(e.phase!=='certified')throw Error('Resultado indisponível');await send('settle',{[key]:e.id,actionId:aid(),expectedRevision:rev});return;}
  if(mode==='region'&&e.phase==='paid'&&choice)return await send('finish',{[key]:e.id,actionId:aid(),expectedRevision:rev,choice});
  throw Error('Ação indisponível');

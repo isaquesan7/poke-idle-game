@@ -5,6 +5,7 @@
  */
 import type {KantoMove} from './kantoBattle.js';
 import {KANTO_POKEDEX} from '../catalog/kantoSpecies.js';
+import {kantoReactiveDamageCategory,KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {KANTO_MOVE_PP} from '../catalog/kantoMovePp.js';
 import {kantoMoveSecondaryEffect} from './kantoStatusEffects.js';
@@ -99,11 +100,16 @@ export function kantoMoveSpCost(move:KantoMove):number{
       toxic:18,'calm-mind':14,'bulk-up':14,
       reflect:14,'light-screen':14,safeguard:14,protect:14,
       'sunny-day':14,'rain-dance':14,sandstorm:14,hail:14,
-      recover:18,rest:22,taunt:14,'double-team':14,roar:14,torment:14,snatch:14
+      recover:18,rest:22,taunt:14,'double-team':14,roar:14,torment:14,snatch:14,teleport:14,'soft-boiled':18,synthesis:18,moonlight:18,'confuse-ray':18,supersonic:18,screech:14,disable:18,kinesis:14,'sand-attack':14,smokescreen:14
     };
     const weight=weights[move.name]??(kantoStageBoost(move.name)?14:undefined);
     if(weight===undefined)throw new RangeError('Suporte sem custo catalogado.');
-    return clamp(10,move.name==='recover'||move.name==='rest'?40:36,Math.round(scarcity+weight));
+    return clamp(10,['recover','rest','soft-boiled','synthesis','moonlight'].includes(move.name)?40:36,Math.round(scarcity+weight));
+  }
+  if(kantoReactiveDamageCategory(move.name)){
+    const fixed=KANTO_SPECIAL_DAMAGE_MOVES[move.name]!;
+    if(move.type!==fixed.type||move.category!==fixed.category||move.power!==0||move.accuracy!==fixed.accuracy||move.priority!==fixed.priority)throw new RangeError('Contra-ataque adulterado.');
+    return clamp(8,40,Math.round(scarcity+18));
   }
   // D064AS: Night Shade não utiliza power nem STAB; PP15 e efeito fixo.
   if(move.name==='night-shade'){

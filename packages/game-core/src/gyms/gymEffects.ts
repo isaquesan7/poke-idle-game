@@ -16,6 +16,7 @@ export interface GymEffects {
   readonly speedDrops:number;
   readonly specialDefenseDrops:number;
   readonly evasionBoosts?:number;
+  readonly accuracyDrops?:number;
   readonly attackBoosts?:number;
   readonly defenseBoosts?:number;
   readonly specialAttackDrops?:number;
@@ -46,6 +47,7 @@ export function gymReplaceFighter(
     ||replacement.hp!==old.hp||replacement.sp!==old.sp
     ||replacement.retreatRecoveriesUsed!==old.retreatRecoveriesUsed)
     throw new RangeError('Mutação de HP/SP ou identidade não permitida.');
+  if(replacement===old)return state;
   const fighters=[...party.fighters] as [
     GymFighterState,GymFighterState,GymFighterState
   ];
@@ -96,7 +98,28 @@ export function gymTorment(state:GymBattleState,side:GymSide):GymBattleState{
  return gymReplaceFighter(state,side,old=>old.tormented?old:{...old,tormented:true});
 }
 export function gymRememberSkill(state:GymBattleState,side:GymSide,name:string|null):GymBattleState{
- return gymReplaceFighter(state,side,old=>{const {lastSkill,...rest}=old;return name===null?rest:{...rest,lastSkill:name};});
+ return gymReplaceFighter(state,side,old=>{const {lastSkill,...rest}=old;return name===null?rest:{...rest,lastSkill:name,lastUsedSkill:name};});
+}
+/** Disable targets the last used equipped skill, not the free basic attack. */
+export function gymDisable(state:GymBattleState,side:GymSide,actions:number):GymBattleState{
+ if(!Number.isSafeInteger(actions)||actions<2||actions>5)throw new RangeError('Disable duration invalid');
+ return gymReplaceFighter(state,side,old=>{
+  const name=old.lastUsedSkill;
+  if(old.disabledSkill||!name||!(old.combatant.moves??[old.combatant.move]).some(m=>m.name===name))return old;
+  return {...old,disabledSkill:{name,actions}};
+ });
+}
+export function gymTickDisable(state:GymBattleState,side:GymSide):GymBattleState{
+ return gymReplaceFighter(state,side,old=>{
+  const {disabledSkill,...rest}=old;
+  return !disabledSkill?old:disabledSkill.actions<=1?rest:{...rest,disabledSkill:{...disabledSkill,actions:disabledSkill.actions-1}};
+ });
+}
+export function gymDropAccuracy(state:GymBattleState,side:GymSide):GymBattleState{
+ return gymReplaceFighter(state,side,old=>{
+  const effects=old.effects??GYM_EMPTY_EFFECTS;
+  return (effects.accuracyDrops??0)>=6?old:{...old,effects:{...effects,accuracyDrops:Math.min(6,(effects.accuracyDrops??0)+1)}};
+ });
 }
 export function gymTaunt(state:GymBattleState,side:GymSide):GymBattleState{
  return gymReplaceFighter(state,side,old=>(old.tauntActions??0)>0?old:{...old,tauntActions:2});
@@ -110,9 +133,9 @@ export function gymDoubleTeam(state:GymBattleState,side:GymSide):GymBattleState{
   return {...old,effects:{...e,evasionBoosts:Math.min(6,(e.evasionBoosts??0)+1)}};
  });
 }
-export function gymAccuracyAfterEvasion(name:string,accuracy:number,evasion:number):number{
+export function gymAccuracyAfterEvasion(name:string,accuracy:number,evasion:number,accuracyDrops=0):number{
  if(['shock-wave','aerial-ace','swift','feint-attack','faint-attack','magical-leaf'].includes(name))return 100;
- return accuracy*3/(3+Math.max(0,Math.min(6,evasion)));
+ return accuracy*3/(3+Math.max(0,Math.min(6,evasion+accuracyDrops)));
 }
 export function gymThaw(state:GymBattleState,side:GymSide):GymBattleState{
  return gymReplaceFighter(state,side,old=>old.status==='freeze'?{...old,status:null}:old);

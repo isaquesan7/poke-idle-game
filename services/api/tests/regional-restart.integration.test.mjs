@@ -99,5 +99,33 @@ test('D6L: real API restart retains regional session, rejects wrong key, replays
   assert.equal(final.battle_turn_entropy_proof,before.battle_turn_entropy_proof);
   assert.ok(final.battle_turn_payout_action_id&&final.battle_turn_final_action_id);
   assert.equal(new Set(pids).size,4,'four distinct API processes');
+  // Only disposable CI fixture: replace the selected starter by an Abra
+  // with a valid natural loadout; no client-defined species or skills.
+  const fixture=structuredClone(final.state),raw=JSON.parse(fixture.journal.raw);
+  const lead=raw.roster.find(p=>p.uid===raw.team[0]);
+  Object.assign(lead,{pokemonId:63,level:10,moveName:'tackle',equippedMoveNames:['tackle','teleport'],upgrades:{}});
+  if(!raw.seen.includes(63))raw.seen.push(63);
+  fixture.journal.raw=JSON.stringify(raw);
+  await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[accountId,JSON.stringify(fixture)]);
+  const reservedEscape=await post('reserve',{actionId:randomUUID(),expectedRevision:finished.revision,regionId:1},'reserved');
+  const escapeId=reservedEscape.encounter.id;
+  const startEscape=await post('start',{encounterId:escapeId,expectedRevision:reservedEscape.revision},'started');
+  assert.ok(startEscape.encounter.actions.some(a=>a.kind==='move'&&a.moveName==='teleport'));
+  const escapeArgs={encounterId:escapeId,actionId:randomUUID(),expectedRevision:startEscape.revision,action:{kind:'move',moveName:'teleport'}};
+  const escaped=await post('turn',escapeArgs);
+  assert.equal(escaped.escaped,true);assert.equal(escaped.encounter,null);
+  const cancelled=(await pool.query('SELECT status,battle_turn_state,battle_turn_payout_action_id,battle_turn_certificate_action_id,species_id FROM game_encounter_reservations WHERE id=$1',[escapeId])).rows[0];
+  assert.equal(cancelled.status,'cancelled');assert.equal(cancelled.battle_turn_state,null);
+  assert.equal(cancelled.battle_turn_payout_action_id,null);assert.equal(cancelled.battle_turn_certificate_action_id,null);
+  const saveAfter=(await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[accountId])).rows[0];
+  const expected=structuredClone(raw);
+  if(!expected.seen.includes(Number(cancelled.species_id)))expected.seen.push(Number(cancelled.species_id));
+  assert.deepEqual(JSON.parse(saveAfter.state.journal.raw),expected,'escape must only record the seen species');
+  const again=await post('turn',escapeArgs,'replay');assert.equal(again.escaped,true);
+  const denied=await call('/api/v1/region/certify',{encounterId:escapeId,actionId:randomUUID(),expectedRevision:escaped.revision});
+  assert.equal(denied.status,409);
+  assert.deepEqual((await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[accountId])).rows[0],saveAfter);
+  const next=await post('reserve',{actionId:randomUUID(),expectedRevision:escaped.revision,regionId:1},'reserved');
+  assert.ok(next.encounter.id!==escapeId,'escape releases reservation');
  }finally{await stop();if(accountId)await pool.query('DELETE FROM game_accounts WHERE id=$1',[accountId]);await pool.end();}
 });

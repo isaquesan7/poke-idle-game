@@ -16,6 +16,9 @@ import { KANTO_POKEDEX } from '../catalog/kantoSpecies.js';
 import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
+import {KANTO_EXTENDED_SUPPORT} from '../catalog/kantoExtendedSupport.js';
+import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {KANTO_STAGE_BOOST_MOVES} from '../catalog/kantoStageBoostMoves.js';
 import {KANTO_SUPPORT_MOVES,kantoSupportEffect} from '../catalog/kantoSupportMoves.js';
 import {KANTO_TM09_COMBAT_MOVE} from '../catalog/kantoMachineCombatMoves.js';
@@ -221,11 +224,15 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
       &&m.priority===KANTO_BASIC_ATTACK.priority;
   }
   if(m.category==='status'){
-    const canonical=KANTO_SUPPORT_MOVES[m.name]??(allowNpcSupport?(GYM_NPC_SUPPORT_MOVES[m.name]??KANTO_STAGE_BOOST_MOVES[m.name]):undefined);
+    const canonical=KANTO_SUPPORT_MOVES[m.name]??(allowNpcSupport?(GYM_NPC_SUPPORT_MOVES[m.name]??KANTO_STAGE_BOOST_MOVES[m.name]??KANTO_EXTENDED_SUPPORT[m.name]??(m.name==='teleport'?KANTO_TELEPORT:undefined)):undefined);
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
-  // Night Shade é a única ofensiva com power:0; validar sempre a ficha fixa.
+  if(kantoReactiveDamageCategory(m.name)){
+    const fixed=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
+    return allowNpcSupport&&m.type===fixed.type&&m.category===fixed.category&&m.power===0&&m.accuracy===fixed.accuracy&&m.priority===fixed.priority;
+  }
+  // Night Shade: ficha fixa.
   if(m.name==='night-shade'){
     const fixed=KANTO_BATTLE_MOVES['night-shade'];
     return !!fixed&&m.type===fixed.type&&m.category===fixed.category
@@ -285,6 +292,8 @@ export function kantoDamage(
     || (attackScale!==1&&attackScale!==0.5)) {
     throw new RangeError('Rolagens devem pertencer a [0,1).');
   }
+  // Reactive damage depends on actual earlier HP loss; no guessed formula damage.
+  if(kantoReactiveDamageCategory(attacker.move.name))return {damage:0,critical:false,effectiveness:kantoTypeMultiplier(attacker.move.type,defender.types)};
   // D064AS: dano fixo igual ao nível, sem STAB/defesas/crítico/variação.
   // O tipo Ghost ainda bloqueia alvos imunes (Normal); não aplicar resistência.
   if(attacker.move.name==='night-shade'){

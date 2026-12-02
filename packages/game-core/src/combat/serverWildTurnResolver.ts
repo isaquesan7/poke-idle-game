@@ -6,6 +6,8 @@
  * party switching until 4-slot/squad snapshots are fully implemented.
  * No outcome can be rewarded or captured through this adapter yet.
  */
+import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
+import {kantoMoveSpCost} from './kantoSkillEnergy.js';
 import {canonicalFrozenCombatants} from './serverFrozenBattle.js';
 import {createFrozenWildTurnSession} from './serverWildTurnSession.js';
 import {createGymBattleState} from '../gyms/gymBattleState.js';
@@ -130,10 +132,36 @@ export function legalFrozenWildTurnActions(
      engine.player.fighters[0]!.sp!==state.player.sp||
      engine.leader.fighters[0]!.sp!==state.wild.sp)
     return null;
-  return gymLegalTurnActions(engine,'player').flatMap<WildTurnPlayerAction>(a=>
+  const actions=gymLegalTurnActions(engine,'player').flatMap<WildTurnPlayerAction>(a=>
     a.kind==='move'?[{kind:'move',moveName:a.moveName}]
       :a.kind==='basic'?[{kind:'basic'}]
       :a.kind==='focus'?[{kind:'focus'}]:[]);
+  const fighter=engine.player.fighters[0]!;
+  // Escape is an explicit regional action, never an automatic AI choice.
+  // Do not skip incapacitation, a forced charge/recharge or Taunt/Torment.
+  if(fighter.combatant.moves?.some(m=>m.name==='teleport')&&fighter.sp>=kantoMoveSpCost(KANTO_TELEPORT)&&
+     !fighter.pendingAction&&!['sleep','freeze','paralysis'].includes(fighter.status??'')&&
+     !(fighter.confusionTurns??0)&&!(fighter.tauntActions??0)&&
+     !(fighter.tormented&&fighter.lastSkill==='teleport')&&fighter.disabledSkill?.name!=='teleport')
+    actions.push({kind:'move',moveName:'teleport'});
+  return actions;
+}
+
+/** Quote the terminal escape from the verified server snapshot only.
+ * The API commits cancellation and the receipt atomically, never payout.
+ */
+export function quoteFrozenTeleportEscape(snapshot:unknown,current:unknown){
+ const legal=legalFrozenWildTurnActions(snapshot,current);
+ if(!legal?.some(a=>a.kind==='move'&&a.moveName==='teleport'))return null;
+ const state=current as Persisted;
+ const pair=canonicalFrozenCombatants(snapshot)!;
+ const spCost=kantoMoveSpCost(KANTO_TELEPORT);
+ const player={...state.player,sp:state.player.sp-spCost};
+ const line=pair.player.name+' usou Teleport e escapou sem recompensas (-'+spCost+' SP).';
+ const frame:KantoBattleVisualFrame={kind:'info',target:null,amount:0,playerHp:player.hp,wildHp:state.wild.hp,playerSp:player.sp,wildSp:state.wild.sp,actor:'player',moveName:'teleport',moveType:'psychic'};
+ return {turn:state.turn+1,phase:'resolved',outcome:'escaped',player,wild:state.wild,
+  playerAction:{kind:'move',moveName:'teleport'},wildAction:{kind:'none'},
+  logDelta:[line],framesDelta:[frame],nextActions:[]};
 }
 
 /** Exactly one human action and one fair wild AI decision per round.
@@ -154,6 +182,7 @@ export function resolveFrozenWildTurn(
   if(!legal)return null;
   if(!validAction(action)||!legal.some(a=>equalActions(a,action)))
     return {status:'blocked',reason:'illegal-action'};
+  if(action.kind==='move'&&action.moveName==='teleport')return {status:'blocked',reason:'regional-escape-only'};
   const state=current as Persisted;
   const engine=state.engine??initializeEngine(snapshot);
   if(!engine)return null;
