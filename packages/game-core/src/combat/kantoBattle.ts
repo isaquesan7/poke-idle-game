@@ -16,6 +16,7 @@ import { KANTO_POKEDEX } from '../catalog/kantoSpecies.js';
 import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
+import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {KANTO_STAGE_BOOST_MOVES} from '../catalog/kantoStageBoostMoves.js';
 import {KANTO_SUPPORT_MOVES,kantoSupportEffect} from '../catalog/kantoSupportMoves.js';
 import {KANTO_TM09_COMBAT_MOVE} from '../catalog/kantoMachineCombatMoves.js';
@@ -221,7 +222,7 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
       &&m.priority===KANTO_BASIC_ATTACK.priority;
   }
   if(m.category==='status'){
-    const canonical=KANTO_SUPPORT_MOVES[m.name]??(allowNpcSupport?(GYM_NPC_SUPPORT_MOVES[m.name]??KANTO_STAGE_BOOST_MOVES[m.name]):undefined);
+    const canonical=KANTO_SUPPORT_MOVES[m.name]??(allowNpcSupport?(GYM_NPC_SUPPORT_MOVES[m.name]??KANTO_STAGE_BOOST_MOVES[m.name]??(m.name==='teleport'?KANTO_TELEPORT:undefined)):undefined);
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
