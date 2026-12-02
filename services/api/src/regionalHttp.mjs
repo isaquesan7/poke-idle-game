@@ -96,7 +96,7 @@ export async function runRegionalCommand(pool,accountId,command,data,entropyKey,
   if(pending.revision!==data.expectedRevision)return {status:'stale'};
   const materialized=await materializeReservedEncounter(pool,{accountId,encounterId:data.encounterId,entropyKey});
   if(!['materialized','replay'].includes(materialized.status))return {status:materialized.status};
-  const prepared=await prepareReservedBattle(pool,{accountId,encounterId:data.encounterId,tmLoot});
+  const prepared=await prepareReservedBattle(pool,{accountId,encounterId:data.encounterId,tmLoot,onlineWild:true});
   if(!['prepared','replay'].includes(prepared.status))return {status:prepared.status};
   result=await startReservedWildTurnSession(pool,params);
  }else if(command==='turn')result=await applyReservedWildTurn(pool,{...params,entropyKey});

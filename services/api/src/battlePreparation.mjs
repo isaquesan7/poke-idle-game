@@ -95,14 +95,14 @@ export function buildBattleSnapshot(save,encounter,regionalPolicy,tmLoot=false){
 }
 
 /** Only server code supplies the canonical regional validator. */
-export async function buildPersistedBattleSnapshot(save,encounter,tmLoot=machineHttpEnabled()){
+export async function buildPersistedBattleSnapshot(save,encounter,tmLoot=machineHttpEnabled(),onlineWild=false){
   const core=await loadCombatAdapter();
   const candidate=buildBattleSnapshot(save,encounter,core.serverRegionalOpponent,tmLoot);
-  const snapshot=candidate?{...candidate,reforgeLootVersion:1}:null;
+  const snapshot=candidate?{...candidate,reforgeLootVersion:1,...(onlineWild?{wildLoadoutVersion:1}:{})}:null;
   return snapshot&&core.canonicalFrozenCombatants(snapshot)?snapshot:null;
 }
 /** All account/encounter identifiers originate from the server session/DB. */
-export async function prepareReservedBattle(pool,{accountId,encounterId,tmLoot=machineHttpEnabled()}){
+export async function prepareReservedBattle(pool,{accountId,encounterId,tmLoot=machineHttpEnabled(),onlineWild=false}){
   if(typeof accountId!=='string'||!UUID.test(accountId)||
      typeof encounterId!=='string'||!UUID.test(encounterId))
     return {status:'invalid'};
@@ -140,7 +140,7 @@ export async function prepareReservedBattle(pool,{accountId,encounterId,tmLoot=m
       regionId:Number(encounter.region_id),
       speciesId:Number(encounter.species_id),
       level:Number(encounter.pokemon_level)
-    },tmLoot);
+    },tmLoot,onlineWild);
     if(!snapshot){
       await client.query('ROLLBACK');return {status:'invalid-save'};
     }

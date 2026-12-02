@@ -30,7 +30,7 @@ export function rankedRatingChange(a:number,b:number,outcome:'win'|'loss'|'draw'
  const delta=Math.max(-a,b-1000000,Math.min(b,1000000-a,rounded))||0;
  return {challengerDelta:delta,defenderDelta:-delta||0,challengerRating:a+delta,defenderRating:b-delta};
 }
-export function rankedMatchEligible(aRating:number,bRating:number,aStrength:number,bStrength:number){
+export function rankedMatchEligible(aRating:number,bRating:number,aStrength:number,bStrength:number,allowUnequalStrength=false){
  if(!validRating(aRating)||!validRating(bRating)||!Number.isFinite(aStrength)||!Number.isFinite(bStrength)||aStrength<=0||bStrength<=0)return false;
- return Math.abs(aRating-bRating)<=RANKED_LIMITS.ratingWindow&&Math.max(aStrength,bStrength)/Math.min(aStrength,bStrength)<=RANKED_LIMITS.teamStrengthRatio;
+ return Math.abs(aRating-bRating)<=RANKED_LIMITS.ratingWindow&&(allowUnequalStrength||Math.max(aStrength,bStrength)/Math.min(aStrength,bStrength)<=RANKED_LIMITS.teamStrengthRatio);
 }

@@ -34,7 +34,7 @@ const visualState=s=>({round:s.turn,player:{activeIndex:s.player.activeIndex,fig
  * Direct opponent selection is PRIVATE only pending matchmaking/anti-farm gates.
  * No save mutations, PvE locks or item rewards. Offline defense is supported.
  */
-export async function challengeRanked(pool,params){
+export async function challengeRanked(pool,params,{allowUnequalStrength=false}={}){
  if(!params||Object.keys(params).sort().join(',')!=='accountId,actionId,opponentId,revengeOf'||
   !uuid(params.accountId)||!uuid(params.opponentId)||!action(params.actionId)||
   !(params.revengeOf===null||uuid(params.revengeOf))||
@@ -82,7 +82,7 @@ export async function challengeRanked(pool,params){
   const ar=standings.find(s=>s.account_id===accountId).rating,br=standings.find(s=>s.account_id===opponentId).rating;
   const strength=side=>side.fighters.reduce((sum,f)=>sum+Object.values(f.combatant.stats).reduce((a,b)=>a+b,0),0);
   // The revenge uses the same fairness window, never bypasses the daily cap.
-  if(!core.rankedMatchEligible(ar,br,strength(start.player),strength(start.leader)))
+  if(!core.rankedMatchEligible(ar,br,strength(start.player),strength(start.leader),allowUnequalStrength))
    return await rollback(c,{status:'outside-matchmaking'});
   const fight=core.resolvePreparedRankedBattle(start,()=>randomInt(2**32));
   if(fight.status!=='ok')return await rollback(c,{status:fight.status});
@@ -141,7 +141,7 @@ export async function readRankedLadder(pool,accountId,limit=50){
 }
 
 /** Bounded list of eligible real opponents; private saves never leave server. */
-export async function readRankedOpponents(pool,accountId){
+export async function readRankedOpponents(pool,accountId,{allowUnequalStrength=false}={}){
  if(!uuid(accountId))return {status:'invalid'};
  accountId=accountId.toLowerCase();
  const core=await loadCombatAdapter();
@@ -150,10 +150,11 @@ export async function readRankedOpponents(pool,accountId){
  const own=(await pool.query(`SELECT s.*,COALESCE(t.rating,1000) AS rating FROM game_saves s
  LEFT JOIN game_ranked_standings t ON t.account_id=s.account_id AND t.season=$2
  WHERE s.account_id=$1`,[accountId,season])).rows[0];
- const team=own?core.prepareRankedTeam(snapshot(own)):null;
+ const ownSave=own?snapshot(own):null;
+ const team=ownSave?core.prepareRankedTeam(ownSave):null;
  const daily=Number((await pool.query('SELECT count(*) AS n FROM game_ranked_matches WHERE challenger_id=$1 AND created_at>=to_timestamp($2::double precision/1000)',[accountId,dayStart])).rows[0].n);
  const remaining=Math.max(0,core.RANKED_LIMITS.dailyChallenges-daily);
- if(!team||!remaining)return {status:'ok',teamEligible:!!team,remaining,opponents:[]};
+ if(!team||!remaining)return {status:'ok',teamEligible:!!team,remaining,opponents:[],allowUnequalStrength,diagnostics:{reason:!team?(Array.isArray(ownSave?.competitiveTeam)&&ownSave.competitiveTeam.length===3?'invalid-team':'incomplete-team'):'daily-limit'}};
  const rows=await pool.query(`SELECT s.account_id,s.schema_version,s.revision,s.state,p.trainer_name,COALESCE(t.rating,1000) AS rating
  FROM game_saves s JOIN game_accounts a ON a.id=s.account_id JOIN game_profiles p ON p.account_id=s.account_id
  LEFT JOIN game_ranked_standings t ON t.account_id=s.account_id AND t.season=$2
@@ -166,10 +167,30 @@ export async function readRankedOpponents(pool,accountId){
  const opponents=[];
  for(const row of rows.rows){
   const other=core.prepareRankedTeam(snapshot(row));
-  if(!other||!core.rankedMatchEligible(own.rating,row.rating,strength(team),strength(other)))continue;
+  if(!other||!core.rankedMatchEligible(own.rating,row.rating,strength(team),strength(other),allowUnequalStrength))continue;
   opponents.push({accountId:row.account_id,name:row.trainer_name,rating:row.rating,division:core.rankedDivision(row.rating).id,
    team:other.map(p=>({speciesId:p.combatant.speciesId,name:p.combatant.name,level:p.combatant.level,megaForm:p.combatant.megaForm}))});
   if(opponents.length>=10)break;
  }
- return {status:'ok',teamEligible:true,remaining,opponents};
+ // Explain an empty list without exposing other accounts' private saves, stats or identity.
+ if(!opponents.length){
+  const examined=await pool.query(`SELECT s.schema_version,s.revision,s.state,COALESCE(t.rating,1000) AS rating,
+   (SELECT count(*)::int FROM game_ranked_matches m WHERE m.created_at>=to_timestamp($3::double precision/1000)
+    AND ((m.challenger_id=$1 AND m.defender_id=s.account_id) OR (m.defender_id=$1 AND m.challenger_id=s.account_id))) AS pair_count
+   FROM game_saves s JOIN game_accounts a ON a.id=s.account_id JOIN game_profiles p ON p.account_id=s.account_id
+   LEFT JOIN game_ranked_standings t ON t.account_id=s.account_id AND t.season=$2
+   WHERE s.account_id<>$1 AND a.disabled_at IS NULL AND a.email_verified_at IS NOT NULL
+   ORDER BY abs(COALESCE(t.rating,1000)-$4),s.account_id LIMIT 100`,[accountId,season,dayStart,own.rating]);
+  const diagnostics={reason:'no-eligible-opponents',examined:examined.rowCount,incomplete:0,outsideRating:0,outsideStrength:0,pairLimit:0,other:0};
+  for(const row of examined.rows){
+   const other=core.prepareRankedTeam(snapshot(row));
+   if(!other){diagnostics.incomplete++;continue;}
+   if(Math.abs(own.rating-row.rating)>core.RANKED_LIMITS.ratingWindow){diagnostics.outsideRating++;continue;}
+   if(!core.rankedMatchEligible(own.rating,row.rating,strength(team),strength(other),allowUnequalStrength)){diagnostics.outsideStrength++;continue;}
+   if(row.pair_count>=core.RANKED_LIMITS.pairMatchesPerUtcDay){diagnostics.pairLimit++;continue;}
+   diagnostics.other++;
+  }
+  return {status:'ok',teamEligible:true,remaining,opponents,allowUnequalStrength,diagnostics};
+ }
+ return {status:'ok',teamEligible:true,remaining,opponents,allowUnequalStrength};
 }

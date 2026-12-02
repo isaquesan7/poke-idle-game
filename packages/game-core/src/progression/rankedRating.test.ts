@@ -25,5 +25,8 @@ describe('ranked rating candidate',()=>{
   expect(rankedMatchEligible(1000,1401,100,150)).toBe(false);
   expect(rankedMatchEligible(1000,1000,100,151)).toBe(false);
   expect(rankedMatchEligible(1000,1000,0,100)).toBe(false);
+  expect(rankedMatchEligible(1000,1000,100,10000,true)).toBe(true);
+  expect(rankedMatchEligible(1000,1401,100,10000,true)).toBe(false);
+  expect(rankedMatchEligible(1000,1000,0,100,true)).toBe(false);
  });
 });

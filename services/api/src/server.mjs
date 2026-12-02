@@ -477,15 +477,17 @@ const server=createServer(async(req,res)=>{
       if(!account)return json(res,401,{error:'Não autenticado'});
       if(!account.email_verified_at)return json(res,403,{error:'E-mail não verificado'});
       if(!await enforceThrottle(req,res,{scope:'ranked-account',identifier:account.id,limit:90}))return;
+      // This policy comes only from the verified startup release, never the client.
+      const matchmaking={allowUnequalStrength:release.privateHomologation===true&&release.rankedEnabled===true};
       if(read){
-        const [ladder,history,opponents,rewards]=await Promise.all([readRankedLadder(pool,account.id),readRankedHistory(pool,account.id),readRankedOpponents(pool,account.id),readRankedRewards(pool,account.id)]);
+        const [ladder,history,opponents,rewards]=await Promise.all([readRankedLadder(pool,account.id),readRankedHistory(pool,account.id),readRankedOpponents(pool,account.id,matchmaking),readRankedRewards(pool,account.id)]);
         return json(res,200,{status:'ok',ladder,history,opponents,rewards});
       }
       const data=await readJson(req);
       let result;
       if(pathname.endsWith('/challenge')){
         if(Object.keys(data).sort().join(',')!=='actionId,opponentId,revengeOf')return json(res,400,{error:'Ação inválida'});
-        result=await challengeRanked(pool,{accountId:account.id,...data});
+        result=await challengeRanked(pool,{accountId:account.id,...data},matchmaking);
       }else if(pathname.endsWith('/claim')){
         if(Object.keys(data).sort().join(',')!=='expectedRevision,season')return json(res,400,{error:'Ação inválida'});
         result=await claimRankedReward(pool,{accountId:account.id,...data});

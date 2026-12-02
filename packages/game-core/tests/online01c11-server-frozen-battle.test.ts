@@ -1,4 +1,6 @@
 import {describe,expect,it} from 'vitest';
+import {onlineWildMoveLoadout} from '../src/combat/onlineWildMoveLoadout.js';
+import {onlineNativeLevelMoves} from '../src/combat/onlineNativeLevelMoves.js';
 import {createFrozenWildTurnSession} from '../src/combat/serverWildTurnSession.js';
 import {legalFrozenWildTurnActions,quoteFrozenTeleportEscape,chooseFrozenWildPlayerAction,resolveFrozenWildTurn} from '../src/combat/serverWildTurnResolver.js';
 import {kantoMoveSpCost} from '../src/combat/kantoSkillEnergy.js';
@@ -152,4 +154,30 @@ it('MOVES08: regional Transform keeps frozen identity and verifies copied moves 
  forged.engine.player.fighters[0].transformation.stats.attack+=1;
  expect(legalFrozenWildTurnActions(input,forged)).toBeNull();
  expect(legalFrozenWildTurnActions(input,next)).not.toContainEqual({kind:'move',moveName:'transform'});
+});
+
+
+it('MOVES10: wild turn loadouts are deterministic, level-legal and never auto-equip Teleport',()=>{
+ for(let species=1;species<=151;species++)for(const level of [1,10,30,50,100]){
+  const fallback=KANTO_BATTLE_SPECIES[species]!.move;
+  const moves=onlineWildMoveLoadout(species,level,fallback);
+  const legal=new Set(onlineNativeLevelMoves(species,level).map(e=>e.move.name));
+  expect(moves.length).toBeGreaterThan(0);
+  expect(moves.length).toBeLessThanOrEqual(4);
+  expect(new Set(moves.map(m=>m.name)).size).toBe(moves.length);
+  expect(moves.every(m=>m.name!=='teleport'&&(legal.has(m.name)||m.name===fallback.name))).toBe(true);
+  expect(moves.some(m=>m.category!=='status')).toBe(true);
+  expect(onlineWildMoveLoadout(species,level,fallback)).toEqual(moves);
+ }
+ expect(onlineWildMoveLoadout(132,10,KANTO_BATTLE_SPECIES[132]!.move).map(m=>m.name)).toContain('transform');
+ expect(onlineWildMoveLoadout(64,30,KANTO_BATTLE_SPECIES[64]!.move).map(m=>m.name)).toContain('psybeam');
+});
+it('MOVES10: new regional snapshots freeze the expanded enemy slots and exclude legacy preview',()=>{
+ const input={...fresh(),opponent:{speciesId:132,level:10},wildLoadoutVersion:1 as const};
+ const pair=canonicalFrozenCombatants(input)!;
+ expect(pair.wild.moves?.map(m=>m.name)).toContain('transform');
+ expect(createFrozenWildTurnSession(input)?.wild.equippedMoves).toEqual(pair.wild.moves?.map(m=>m.name));
+ expect(previewFrozenWildBattle(input,1)).toBeNull();
+ expect(canonicalFrozenCombatants({...input,wildLoadoutVersion:2})).toBeNull();
+ expect(canonicalFrozenCombatants({...fresh(),opponent:input.opponent})?.wild.moves).toEqual(kantoWildMoveLoadout(132,10,KANTO_BATTLE_SPECIES[132]!.move));
 });

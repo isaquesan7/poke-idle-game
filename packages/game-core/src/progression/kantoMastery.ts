@@ -67,7 +67,8 @@ function inspect(snapshot:ResearchSnapshot){
   roster.set(p.uid,p);counts.set(family.id,(counts.get(family.id)??0)+1);
  }
  const validUids=(ids:readonly number[])=>new Set(ids).size===ids.length&&ids.every(id=>positive(id)&&roster.has(id));
- if(snapshot.team.length>3||!validUids(snapshot.team)||!validUids(snapshot.favorites))return null;
+ // Research protects the union of adventure and ranked teams (3 + 3).
+ if(snapshot.team.length>6||!validUids(snapshot.team)||!validUids(snapshot.favorites))return null;
  for(const [key,n] of Object.entries(snapshot.points)){
   const id=Number(key);if(String(id)!==key||!roots.has(id)||!safePoints(n))return null;
  }

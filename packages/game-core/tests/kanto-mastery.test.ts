@@ -65,3 +65,13 @@ it('research titles unlock only at completed family milestones',()=>{
  const all=masteryAchievements(Object.fromEntries(KANTO_MASTERY_FAMILIES.map(f=>[String(f.id),100])));
  expect(all.every(a=>a.unlocked)).toBe(true);expect(all[3]?.target).toBe(KANTO_MASTERY_FAMILIES.length);
 });
+
+
+it('research protects both teams while allowing surplus specimens with six distinct protected UIDs',()=>{
+ const s:ResearchSnapshot={roster:Array.from({length:8},(_,i)=>({uid:i+1,pokemonId:25})),team:[1,2,3,4,5,6],favorites:[],points:{},busy:false};
+ for(const uid of s.team)expect(quoteKantoResearch(s,[uid]).status).toBe('protected');
+ const q=quoteKantoResearch(s,[7,8]);expect(q.status).toBe('ok');
+ if(q.status==='ok')expect(q.items.map(p=>p.uid)).toEqual([7,8]);
+ expect(quoteKantoResearch({...s,team:[1,2,3,4,5,6,7]},[8]).status).toBe('invalid-state');
+ expect(quoteKantoResearch({...s,team:[1,2,3,4,5,5]},[8]).status).toBe('invalid-state');
+});
