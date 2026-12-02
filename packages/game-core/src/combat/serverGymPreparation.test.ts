@@ -21,6 +21,7 @@ import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {gymEffectiveCombatant,transformGymFighter,createGymBattleState,createGymSubstitute,applyGymDirectDamage,applyGymDamage,gymSubstituteCost,switchGymPokemon,forceGymSwitch} from '../gyms/gymBattleState.js';
 import {KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
+import {GYM_METRONOME_MOVES,gymMetronomeMove} from '../gyms/gymMetronome.js';
 import {gymLegalTurnActions,resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
 
@@ -645,5 +646,47 @@ describe('MOVES08 Transform',()=>{
   expect(after.sp).toBe(before.sp-kantoMoveSpCost(before.combatant.move));
   expect(after.combatant).toBe(before.combatant);
   expect(gymLegalTurnActions(result.state,'player').some(a=>a.kind==='move'&&a.moveName!=='transform')).toBe(true);
+ });
+});
+
+describe('MOVES09 Metronome',()=>{
+ it('unlocks only natural FRLG learners at their levels',()=>{
+  expect(frozenValidatedEquippedMoves(35,28,['metronome'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(35,29,['metronome'])?.[0]?.name).toBe('metronome');
+  expect(frozenValidatedEquippedMoves(36,1,['metronome'])?.[0]?.name).toBe('metronome');
+  expect(frozenValidatedEquippedMoves(151,29,['metronome'])).toBeNull();
+  expect(frozenValidatedEquippedMoves(151,30,['metronome'])?.[0]?.name).toBe('metronome');
+  expect(frozenValidatedEquippedMoves(132,100,['metronome'])).toBeNull();
+ });
+ it('samples a stable uniform pool of immediate executable moves, not recursion or escape',()=>{
+  expect(GYM_METRONOME_MOVES).toHaveLength(50);
+  expect(new Set(GYM_METRONOME_MOVES.map(m=>m.name)).size).toBe(50);
+  const excluded=['metronome','transform','teleport','explosion','self-destruct','dig','solar-beam','hyper-beam','counter','mirror-coat','focus-punch'];
+  for(const [i,move] of GYM_METRONOME_MOVES.entries()){
+   expect(excluded).not.toContain(move.name);
+   expect(move.priority).toBe(0);
+   expect(gymMetronomeMove((i+.5)/50)).toEqual(move);
+   expect(kantoMoveSpCost(move)).toBeGreaterThan(0);
+  }
+  expect(()=>gymMetronomeMove(1)).toThrow();
+ });
+ it('executes one deterministic call, with one SP payment and no permanent move grant',()=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const move=frozenValidatedEquippedMoves(35,29,['metronome'])![0]!;
+  const pc=base.player.fighters[0].combatant,lc=base.leader.fighters[0].combatant;
+  const p={...pc,speciesId:35,level:100,name:'Clefairy',types:['normal'],move,moves:[move],rank:0,ranks:{},stats:{...pc.stats,hp:1000,attack:100,specialAttack:100,speed:1000,defense:1000,specialDefense:1000}};
+  const l={...lc,move:{name:'tackle',type:'normal' as const,category:'physical' as const,power:40,accuracy:100,priority:0},rank:0,ranks:{},types:['normal'],stats:{...lc.stats,hp:1000,attack:1,speed:1,defense:100,specialDefense:100}};
+  const enemy={...l,moves:[l.move]};
+  const state=createGymBattleState([{uid:1,combatant:p},{uid:2,combatant:p},{uid:3,combatant:p}],[enemy,enemy,enemy]);
+  const action={kind:'move' as const,moveName:'metronome'};
+  const result=resolveGymTurn(state,action,{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Metronome rejected');
+  expect(result).toEqual(resolveGymTurn(state,action,{kind:'basic'},17));
+  expect(result.state.player.fighters[0].sp).toBe(state.player.fighters[0].sp-kantoMoveSpCost(move));
+  expect(result.state.player.fighters[0].combatant).toBe(p);
+  expect(result.state.player.fighters[0].lastUsedSkill).toBe('metronome');
+  expect(result.log.some(line=>line.includes('metronome e sorteou'))).toBe(true);
+  expect(gymLegalTurnActions(result.state,'player').filter(a=>a.kind==='move')).toEqual([action]);
  });
 });
