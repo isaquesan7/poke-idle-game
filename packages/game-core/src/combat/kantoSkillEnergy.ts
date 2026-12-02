@@ -5,6 +5,7 @@
  */
 import type {KantoMove} from './kantoBattle.js';
 import {KANTO_POKEDEX} from '../catalog/kantoSpecies.js';
+import {kantoReactiveDamageCategory,KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {KANTO_MOVE_PP} from '../catalog/kantoMovePp.js';
 import {kantoMoveSecondaryEffect} from './kantoStatusEffects.js';
@@ -104,6 +105,11 @@ export function kantoMoveSpCost(move:KantoMove):number{
     const weight=weights[move.name]??(kantoStageBoost(move.name)?14:undefined);
     if(weight===undefined)throw new RangeError('Suporte sem custo catalogado.');
     return clamp(10,['recover','rest','soft-boiled','synthesis','moonlight'].includes(move.name)?40:36,Math.round(scarcity+weight));
+  }
+  if(kantoReactiveDamageCategory(move.name)){
+    const fixed=KANTO_SPECIAL_DAMAGE_MOVES[move.name]!;
+    if(move.type!==fixed.type||move.category!==fixed.category||move.power!==0||move.accuracy!==fixed.accuracy||move.priority!==fixed.priority)throw new RangeError('Contra-ataque adulterado.');
+    return clamp(8,40,Math.round(scarcity+18));
   }
   // D064AS: Night Shade não utiliza power nem STAB; PP15 e efeito fixo.
   if(move.name==='night-shade'){
