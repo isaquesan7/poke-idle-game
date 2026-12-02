@@ -324,7 +324,7 @@ describe('MOVES01 natural online psychic and support coverage',()=>{
   expect(onlineNativeLevelMoves(64,100).map(e=>e.move.name)).not.toContain('calm-mind');
   expect(onlineNativeLevelMoves(65,32).map(e=>e.move.name)).not.toContain('calm-mind');
   expect(onlineNativeLevelMoves(65,33).map(e=>e.move.name)).toContain('calm-mind');
-  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
+  expect(onlineNativeLevelMoves(63,100).map(e=>e.move.name)).toEqual(['teleport']);
   expect(frozenValidatedEquippedMoves(64,36,['tackle'])).not.toBeNull();
   expect(frozenValidatedEquippedMoves(64,35,['psychic'])).toBeNull();
   expect(frozenValidatedEquippedMoves(25,100,['psychic'])).toBeNull();
@@ -398,9 +398,9 @@ describe('MOVES02 stat-boost supports',()=>{
 });
 
 describe('MOVES03 Abra — TM-only attack and support before evolution',()=>{
- it('does not confuse a known but unimplemented Teleport with executable combat',()=>{
-  expect(onlineNativeLevelMoves(63,100)).toEqual([]);
-  expect(frozenValidatedEquippedMoves(63,10,['teleport'])).toBeNull();
+ it('allows Teleport in slots without granting other natural attacks',()=>{
+  expect(onlineNativeLevelMoves(63,100).map(e=>e.move.name)).toEqual(['teleport']);
+  expect(frozenValidatedEquippedMoves(63,10,['teleport'])?.[0]?.name).toBe('teleport');
   expect(frozenValidatedEquippedMoves(63,10,['tackle'])?.[0]?.name).toBe('tackle');
  });
  it('accepts a verified Psychic and Calm Mind lesson for Abra without granting either by level',()=>{
