@@ -142,7 +142,7 @@ export function legalFrozenWildTurnActions(
   if(fighter.combatant.moves?.some(m=>m.name==='teleport')&&fighter.sp>=kantoMoveSpCost(KANTO_TELEPORT)&&
      !fighter.pendingAction&&!['sleep','freeze','paralysis'].includes(fighter.status??'')&&
      !(fighter.confusionTurns??0)&&!(fighter.tauntActions??0)&&
-     !(fighter.tormented&&fighter.lastSkill==='teleport'))
+     !(fighter.tormented&&fighter.lastSkill==='teleport')&&fighter.disabledSkill?.name!=='teleport')
     actions.push({kind:'move',moveName:'teleport'});
   return actions;
 }
