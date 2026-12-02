@@ -9,7 +9,7 @@ import type {Combatant,KantoMove,KantoBattleVisualFrame} from '../combat/kantoBa
 import {kantoDamage,kantoTypeMultiplier} from '../combat/kantoBattle.js';
 import {gymApplyStatus,gymDropStat,gymApplyStageBoost,GYM_EMPTY_EFFECTS,
   gymApplyConfusion,gymTickConfusion,gymConfusionSelfDamage,
-  gymApplySleep,gymTickSleep,gymApplyToxic,gymTickToxic,gymCalmMind,gymSpecialStat,gymBulkUp,gymSteelWingBoost,gymOverheatDrop,gymBarrierActive,gymSetBarrier,gymBreakScreens,gymProtectedDamage,gymProtectAttempt,gymPendingAction,gymRestSleep,gymTaunt,gymTickTaunt,gymDoubleTeam,gymAccuracyAfterEvasion,gymThaw,gymTorment,gymRememberSkill} from './gymEffects.js';
+  gymApplySleep,gymTickSleep,gymApplyToxic,gymTickToxic,gymCalmMind,gymSpecialStat,gymBulkUp,gymSteelWingBoost,gymOverheatDrop,gymBarrierActive,gymSetBarrier,gymBreakScreens,gymProtectedDamage,gymProtectAttempt,gymPendingAction,gymRestSleep,gymTaunt,gymTickTaunt,gymDoubleTeam,gymAccuracyAfterEvasion,gymThaw,gymTorment,gymRememberSkill,gymDisable,gymTickDisable,gymDropAccuracy} from './gymEffects.js';
 import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeatherDamage,gymWeatherResidual} from './gymWeather.js';
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
@@ -126,7 +126,7 @@ function validateAction(
     .find(m=>m.name===action.moveName);
   if(!move||move.name===KANTO_BASIC_ATTACK.name
     ||kantoMoveSpCost(move)>active.sp)return null;
-  if(active.tormented&&active.lastSkill===move.name)return null;
+  if(active.disabledSkill?.name===move.name||active.tormented&&active.lastSkill===move.name)return null;
   if(move.category==='status'){
     if((active.tauntActions??0)>0)return null;
     const support=kantoSupportEffect(move.name);
@@ -260,6 +260,7 @@ export function resolveGymTurn(
     const active=state[side].fighters[state[side].activeIndex]!;
     if(active.hp<=0)continue;
     const pending=active.pendingAction;
+    if(active.disabledSkill)state=gymTickDisable(state,side);
     if(flinched.has(side)){
       if(pending)state=gymPendingAction(state,side,undefined);
       record(side+' recuou e perdeu a ação.');continue;
@@ -320,6 +321,7 @@ export function resolveGymTurn(
     if(state[defendingSide].needsReplacement)break;
     const target=state[defendingSide].fighters[state[defendingSide].activeIndex]!;
     const move=chosen.move!;
+    if(!pending&&active.disabledSkill?.name===move.name){record(side+' não pôde usar '+move.name+' devido a Disable.');continue;}
     if(!pending&&active.tormented&&active.lastSkill===move.name){record(side+' não pôde repetir '+move.name+' devido a Torment.');continue;}
     if(taunted&&move.category==='status'){record(side+' não pôde usar '+move.name+' devido a Taunt.');continue;}
     const cost=pending?0:kantoMoveSpCost(move);
@@ -344,7 +346,7 @@ export function resolveGymTurn(
     const extended=kantoExtendedSupport(move.name);
     const selfDirected=extended==='heal'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','rest','double-team','snatch'].includes(move.name);
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
-    if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0))){
+    if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0,active.effects?.accuracyDrops??0))){
       record(side+' errou '+move.name+' (-'+cost+' SP).');
       continue;
     }
@@ -377,6 +379,17 @@ export function resolveGymTurn(
         const next=gymApplyConfusion(state,defendingSide,2+Math.floor(roll()*4));
         record(side+' usou '+move.name+(next[defendingSide].fighters[next[defendingSide].activeIndex]!.confusionTurns!==target.confusionTurns?' e confundiu o alvo.':': sem efeito.'));
         state=next;
+        continue;
+      }
+      if(extended==='disable'){
+        const next=gymDisable(state,defendingSide,2+Math.floor(roll()*4));
+        record(side+' usou disable'+(next===state?': sem efeito.':' e bloqueou '+target.lastUsedSkill+'.'));
+        state=next;
+        continue;
+      }
+      if(extended==='accuracy-drop'){
+        state=gymDropAccuracy(state,defendingSide);
+        record(side+' usou '+move.name+' e reduziu Precisão.');
         continue;
       }
       if(extended==='defense-drop'){
