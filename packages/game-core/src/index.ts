@@ -234,3 +234,5 @@ export {onlineNativeLevelMoves} from './combat/onlineNativeLevelMoves.js';
 export {kantoStageBoostDescription} from './catalog/kantoStageBoostMoves.js';
 
 export {kantoExtendedSupportDescription} from './catalog/kantoExtendedSupport.js';
+
+export {kantoSpecialDamageDescription} from './catalog/kantoSpecialDamageMoves.js';
