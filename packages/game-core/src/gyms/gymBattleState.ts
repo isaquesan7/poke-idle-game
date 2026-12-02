@@ -36,6 +36,7 @@ export interface GymFighterState {
   readonly tormented?:boolean;
   readonly lastSkill?:string;
   readonly lastUsedSkill?:string;
+  readonly substituteHp?:number;
   readonly disabledSkill?:Readonly<{name:string;actions:number}>;
   /** Forced next action; not a new move slot or a second SP payment. */
   readonly pendingAction?:'solar-beam'|'dig'|'recharge';
@@ -129,6 +130,7 @@ function checkFighter(f:GymFighterState):void{
     ||!Number.isSafeInteger(f.confusionTurns??0)||(f.confusionTurns??0)<0
     ||(f.confusionTurns??0)>5
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
+    ||(f.substituteHp!==undefined&&(!Number.isSafeInteger(f.substituteHp)||f.substituteHp<1||f.substituteHp>gymSubstituteCost(f)))
     ||(f.disabledSkill!==undefined&&(!Number.isSafeInteger(f.disabledSkill.actions)||f.disabledSkill.actions<1||f.disabledSkill.actions>5||!(f.combatant.moves??[f.combatant.move]).some(m=>m.name===f.disabledSkill?.name)))
     ||!Number.isSafeInteger(f.focusUses)||f.focusUses<0
     ||f.focusUses>KANTO_SP_BALANCE.maxFocusUses
@@ -166,6 +168,28 @@ export function applyGymDamage(
  * Cobrança de habilidade para o Pokémon ativo sem afetar seus companheiros.
  * A recuperação deliberada por Concentrar terá comando próprio do motor.
  */
+export function gymSubstituteCost(fighter:GymFighterState):number{
+ return Math.max(1,Math.floor(fighter.combatant.stats.hp/4));
+}
+export function createGymSubstitute(state:GymBattleState,side:GymSide):GymBattleState{
+ const party=state[side],fighter=party.fighters[party.activeIndex]!;
+ checkFighter(fighter);
+ const cost=gymSubstituteCost(fighter);
+ if(state.outcome!=='ongoing'||party.needsReplacement||fighter.substituteHp||fighter.hp<=cost)return state;
+ return replaceSide(state,side,updateFighter(party,party.activeIndex,{...fighter,hp:fighter.hp-cost,substituteHp:cost}));
+}
+/** Only direct enemy damage uses this function; residual and self-cost bypass it.
+ * Excess from a single hit is discarded, subsequent multi-hits can hit the user. */
+export function applyGymDirectDamage(state:GymBattleState,side:GymSide,amount:number):GymBattleState{
+ const party=state[side],fighter=party.fighters[party.activeIndex]!;
+ if(!fighter.substituteHp)return applyGymDamage(state,side,amount);
+ if(state.outcome!=='ongoing'||party.needsReplacement||!Number.isSafeInteger(amount)||amount<0||fighter.hp<=0)throw new RangeError('Dano inválido no substituto.');
+ checkFighter(fighter);
+ if(amount===0)return state;
+ const {substituteHp,...rest}=fighter;
+ const left=substituteHp-amount;
+ return replaceSide(state,side,updateFighter(party,party.activeIndex,left>0?{...rest,substituteHp:left}:rest));
+}
 export function spendGymSp(
   state:GymBattleState,side:GymSide,amount:number
 ):GymBattleState{
@@ -184,7 +208,7 @@ export function spendGymSp(
 export function forceGymSwitch(state:GymBattleState,side:GymSide,toIndex:number):GymBattleState{
  const party=state[side];
  if(state.outcome!=='ongoing'||party.needsReplacement||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
- const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,...clean}=party.fighters[party.activeIndex]!;
+ const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,...clean}=party.fighters[party.activeIndex]!;
  return replaceSide(state,side,{...updateFighter(party,party.activeIndex,clean),activeIndex:toIndex});
 }
 /** Recuperação por recolhimento somente em trocas VOLUNTÁRIAS;
@@ -223,7 +247,7 @@ export function switchGymPokemon(
       retreatRecoveriesUsed:outgoing.retreatRecoveriesUsed+1
     });
   }
-  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined){
+  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined){
     const {tormented,lastSkill,lastUsedSkill,disabledSkill,...clean}=updated.fighters[current.activeIndex]!;
     updated=updateFighter(updated,current.activeIndex,clean);
   }
