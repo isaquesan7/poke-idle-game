@@ -19,6 +19,8 @@ import {gymApplyStageBoost,gymSpecialStat,gymDisable,gymTickDisable,gymRememberS
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {kantoMoveSpCost} from '../combat/kantoSkillEnergy.js';
 import {kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
+import {createGymBattleState} from '../gyms/gymBattleState.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES} from '../catalog/kantoSpecialDamageMoves.js';
 import {gymLegalTurnActions,resolveGymTurn} from '../gyms/gymTurn.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../gyms/kantoGyms.js';
 
@@ -500,5 +502,49 @@ describe('MOVES05 Disable and accuracy control',()=>{
   expect(gymAccuracyAfterEvasion('tackle',100,0,1)).toBe(75);
   expect(gymAccuracyAfterEvasion('tackle',100,3,3)).toBeCloseTo(100/3);
   expect(gymAccuracyAfterEvasion('swift',100,6,6)).toBe(100);
+ });
+});
+
+describe('MOVES06 sacrifice and reactive damage',()=>{
+ it('enforces the authentic levels and canonical costs of four skills',()=>{
+  for(const [id,level,name] of [[74,21,'self-destruct'],[74,41,'explosion'],[107,50,'counter'],[100,49,'mirror-coat']] as const){
+   expect(onlineNativeLevelMoves(id,level).find(e=>e.move.name===name)?.learnedAt).toBe(level);
+   const move=frozenValidatedEquippedMoves(id,level,[name])?.[0];
+   expect(move).toEqual(KANTO_SPECIAL_DAMAGE_MOVES[name]);
+   expect(kantoMoveSpCost(move!)).toBeGreaterThan(0);
+   expect(frozenValidatedEquippedMoves(id,level-1,[name])).toBeNull();
+  }
+ });
+ const battle=(name:string,last=false)=>{
+  const base=canonicalOnlineGymOpeningState(fixture())!.battle;
+  const pc=base.player.fighters[0].combatant,lc=base.leader.fighters[0].combatant;
+  const move=KANTO_SPECIAL_DAMAGE_MOVES[name]!;
+  const p={...pc,move,moves:[move],rank:0,ranks:{},stats:{...pc.stats,hp:100,attack:100,speed:100,defense:100,specialDefense:100}};
+  const l={...lc,move:{name:'tackle',type:'normal' as const,category:'physical' as const,power:35,accuracy:100,priority:0},rank:0,ranks:{},types:['normal' as const],stats:{...lc.stats,hp:100,attack:30,speed:10,defense:100,specialDefense:100}};
+  const enemy={...l,moves:[l.move]};
+  const state=createGymBattleState([{uid:1,combatant:p},{uid:2,combatant:p},{uid:3,combatant:p}],[enemy,enemy,enemy]);
+  if(!last)return state;
+  return {...state,player:{...state.player,fighters:[state.player.fighters[0],{...state.player.fighters[1],hp:0},{...state.player.fighters[2],hp:0}] as typeof state.player.fighters},leader:{...state.leader,fighters:[{...state.leader.fighters[0],hp:1},{...state.leader.fighters[1],hp:0},{...state.leader.fighters[2],hp:0}] as typeof state.leader.fighters}};
+ };
+ it('sacrifice with both last fighters knocked out is a draw',()=>{
+  const state=battle('explosion',true);
+  const result=resolveGymTurn(state,{kind:'move',moveName:'explosion'},{kind:'basic'},17);
+  expect(result.status).toBe('applied');
+  if(result.status!=='applied')throw Error('Explosion rejected');
+  expect(result.state.outcome).toBe('draw');
+  expect(result.state.player.fighters[0].hp).toBe(0);
+  expect(result.state.leader.fighters[0].hp).toBe(0);
+  expect(result.state.player.fighters[0].sp).toBe(state.player.fighters[0].sp-kantoMoveSpCost(KANTO_SPECIAL_DAMAGE_MOVES.explosion!));
+ });
+ it('Counter returns twice actual physical HP loss; Mirror Coat fails against physical damage',()=>{
+  for(const name of ['counter','mirror-coat']){
+   const state=battle(name);
+   const result=resolveGymTurn(state,{kind:'move',moveName:name},{kind:'basic'},17);
+   expect(result.status).toBe('applied');
+   if(result.status!=='applied')throw Error('Reactive move rejected');
+   const taken=state.player.fighters[0].hp-result.state.player.fighters[0].hp;
+   expect(taken).toBeGreaterThan(0);
+   expect(result.state.leader.fighters[0].hp).toBe(100-(name==='counter'?Math.min(100,taken*2):0));
+  }
  });
 });
