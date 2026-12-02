@@ -522,6 +522,12 @@ try{
   const rewardAlpha=await context.newPage();
   await rewardAlpha.goto(origin+'/online',{waitUntil:'domcontentloaded'});
   const skip=rewardAlpha.getByRole('button',{name:'Seguir sem capturar'});
+  // Reloading a paid encounter replays the full persisted diary. Longer
+  // legal wild loadouts can exceed the default 15s browser timeout.
+  // Exercise the actual skip control rather than waiting for all animations.
+  const skipDiary=rewardAlpha.getByRole('button',{name:'Pular apresentação',exact:true}).and(rewardAlpha.locator('button:enabled'));
+  await skip.or(skipDiary).first().waitFor();
+  if(await skipDiary.isVisible()&&await skipDiary.isEnabled())await skipDiary.click();
   await skip.waitFor();
   const closedRegion=await responseFor(rewardAlpha,'/api/v1/region/finish',()=>skip.click());
   const summary=rewardAlpha.getByRole('dialog',{name:'Resultado da batalha'});
