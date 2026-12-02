@@ -6,7 +6,7 @@ import {
   expeditionRewards, LEGACY_EQUIPMENT_SLOTS,
   LEGACY_ITEMS, LEGACY_STARTERS, STATS, legacyPokemonManualBudget,
   KANTO_BATTLE_SPECIES, pokemonFinalStats, affinityRate, zeroStats,
-  kantoLevelMoves,kantoSupportMoves,onlineNativeLevelMoves,kantoStageBoostDescription,kantoExtendedSupportDescription,KANTO_SUPPORT_MOVES,pokemonMoveSlots,
+  kantoLevelMoves,kantoSupportMoves,onlineNativeLevelMoves,kantoStageBoostDescription,kantoExtendedSupportDescription,kantoSpecialDamageDescription,KANTO_SUPPORT_MOVES,pokemonMoveSlots,
   legacyMoveRankLimits,KANTO_BATTLE_MOVES,kantoMoveSecondaryEffect,kantoRankedMovePower,
   kantoMoveSpCost,kantoMovePp,
   KANTO_EVOLUTION_STONES, kantoEvolutionOptions,
@@ -1129,7 +1129,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                         <div><strong><i className="fa-solid fa-bolt" aria-hidden="true"/> {move.name}</strong>
                           {inSlots&&<span className={styles.pokemonMoveBadge}><i className="fa-solid fa-circle-check" aria-hidden="true"/> Equipado</span>}<small>{tmNames.has(move.name)?'Aprendido via TM':'Nv. '+learnedAt} · {move.type} ·
                           Precisão {move.accuracy}%</small>
-                          <div className={styles.moveRankPower} data-testid={'move-power-'+move.name}>{move.name==='night-shade'?<strong>Dano fixo: Nv. {focused.level}</strong>:<><small>Base {move.power}</small><strong>Poder efetivo {kantoRankedMovePower(move.power,rank)}{move.name==='double-kick'?' × 2 impactos':''}</strong><span>+{rank*5}% pelo rank</span>{rank<maxRank&&<small>Próximo rank: {kantoRankedMovePower(move.power,rank+1)} de poder</small>}</>}</div>
+                          <div className={styles.moveRankPower} data-testid={'move-power-'+move.name}>{kantoSpecialDamageDescription(move.name)?<strong>{kantoSpecialDamageDescription(move.name)}</strong>:move.name==='night-shade'?<strong>Dano fixo: Nv. {focused.level}</strong>:<><small>Base {move.power}</small><strong>Poder efetivo {kantoRankedMovePower(move.power,rank)}{move.name==='double-kick'?' × 2 impactos':''}</strong><span>+{rank*5}% pelo rank</span>{rank<maxRank&&<small>Próximo rank: {kantoRankedMovePower(move.power,rank+1)} de poder</small>}</>}</div>
                           <small>Rank {rank} · {move.category==='physical'?'Físico':'Especial'} ·
                             PP {kantoMovePp(move.name)??'não catalogado'} ·
                             Custo {kantoMoveSpCost(move)} SP em batalha</small>
