@@ -47,6 +47,7 @@ export function gymReplaceFighter(
     ||replacement.hp!==old.hp||replacement.sp!==old.sp
     ||replacement.retreatRecoveriesUsed!==old.retreatRecoveriesUsed)
     throw new RangeError('Mutação de HP/SP ou identidade não permitida.');
+  if(replacement===old)return state;
   const fighters=[...party.fighters] as [
     GymFighterState,GymFighterState,GymFighterState
   ];
