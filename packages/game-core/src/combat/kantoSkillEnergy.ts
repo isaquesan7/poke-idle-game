@@ -5,7 +5,7 @@
  */
 import type {KantoMove} from './kantoBattle.js';
 import {KANTO_POKEDEX} from '../catalog/kantoSpecies.js';
-import {kantoReactiveDamageCategory,KANTO_SPECIAL_DAMAGE_MOVES,kantoNonScalingDamage,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoReactiveDamageCategory,KANTO_SPECIAL_DAMAGE_MOVES,kantoNonScalingDamage,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalStatDrop} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {KANTO_MOVE_PP} from '../catalog/kantoMovePp.js';
@@ -128,7 +128,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
     ||!Number.isFinite(move.power)||move.power<=0||move.power>250)
     throw new RangeError('Golpe ofensivo inválido.');
   // Efeito por acerto usa o mesmo adicional fixo de secundário, uma vez.
-  const secondary=(kantoOnlineFlinchChance(move.name)>0||kantoOnlineFreezeChance(move.name)>0||kantoMoveSecondaryEffect(move.name)||['twineedle','shadow-ball','iron-tail','steel-wing','thunder','ice-beam','blizzard','secret-power'].includes(move.name))?4:0;
+  const secondary=(kantoOnlineDamageDrop(move.name)||kantoOnlineConfusionChance(move.name)>0||kantoOnlineFlinchChance(move.name)>0||kantoOnlineFreezeChance(move.name)>0||kantoMoveSecondaryEffect(move.name)||['twineedle','shadow-ball','iron-tail','steel-wing','thunder','ice-beam','blizzard','secret-power'].includes(move.name))?4:0;
   const priority=move.priority>0?3:0;
   return clamp(KANTO_SP_BALANCE.minMoveSpCost,KANTO_SP_BALANCE.maxMoveSpCost,
     Math.round(scarcity+.18*move.power*kantoMoveExpectedHits(move.name)+secondary+priority));

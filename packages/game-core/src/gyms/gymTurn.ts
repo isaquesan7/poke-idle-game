@@ -14,7 +14,7 @@ import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeat
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
@@ -640,6 +640,17 @@ export function resolveGymTurn(
       }
       if(landed&&move.type==='fire'&&hitTarget.status==='freeze'){
         state=gymThaw(state,defendingSide);record(defendingSide+' descongelou pelo ataque de fogo.');
+      }
+      const damageDrop=kantoOnlineDamageDrop(move.name);
+      if(landed&&damageDrop&&roll()*100<damageDrop.chance){
+        state=damageDrop.stat==='accuracyDrops'?gymDropAccuracy(state,defendingSide):gymDropStat(state,defendingSide,damageDrop.stat);
+        record(defendingSide+' teve atributo reduzido por '+move.name+'.');
+      }
+      const confusionChance=kantoOnlineConfusionChance(move.name);
+      if(landed&&confusionChance>0&&roll()*100<confusionChance){
+        const duration=2+Math.floor(roll()*4);
+        const next=gymApplyConfusion(state,defendingSide,duration);
+        if(next!==state){state=next;record(defendingSide+' ficou confuso por '+duration+' ações.');}
       }
       const flinchChance=kantoOnlineFlinchChance(move.name);
       if(landed&&side===first&&flinchChance>0&&roll()*100<flinchChance){

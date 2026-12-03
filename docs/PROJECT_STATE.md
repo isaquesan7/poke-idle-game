@@ -2867,3 +2867,7 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 
 ## MOVES20 — suportes de estágios naturais (03/12/2026)
 - Consolidada #367 antes de merge: String Shot (-1 velocidade FRLG), Scary Face (-2), Feather Dance (-2 ataque), Fake Tears/Metal Sound (-2 defesa especial), Tickle (-1 ataque/defesa), Cosmic Power (+1 defesa/defesa especial). Efeitos existentes por turno, caps 6, precisão/proteção/substituto, IA considera caps, SP e descrição Pokédex comuns. Testes de nível, custo e turno real. CI integral do HEAD novo obrigatório. Próximo efeitos secundários ofensivos (Acid, Aurora Beam, Crunch, Mud-Slap) e confusão. Sem SQL, cadastro, economia.
+
+
+## MOVES21 — efeitos ofensivos naturais (03/12/2026)
+- #367 HEAD f1e28938064dc200df0e8794bfae15a5f2b4c26f três workflows SUCCESS 47029220484/47029220504/47029220528. Consolidada no mesmo PR: Acid (10% Sp.Def), Aurora Beam (10% ataque), Crunch (20% defesa), Mud-Slap (100% precisão), Dizzy Punch (20% confusão), Dynamic Punch (100% confusão quando acerta), Signal Beam (10% confusão). Metadados modernos do snapshot FRLG, efeitos só após dano real, reaproveita caps e confusão 2–5 ações, custo SP secundário, Pokédex automática. Preview legado rejeita. Regressão de níveis, custo e turno real/imunidade. CI final obrigatório antes de merge; sem SQL/cadastro/economia. Próximos: efeitos de boosts ofensivos, curas e suportes naturais restantes.
