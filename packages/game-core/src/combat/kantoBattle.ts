@@ -16,6 +16,7 @@ import { KANTO_POKEDEX } from '../catalog/kantoSpecies.js';
 import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
+import {kantoWeightHg,lowKickPower} from '../catalog/kantoWeights.js';
 import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoNonScalingDamage,kantoHighCriticalMove} from '../catalog/kantoSpecialDamageMoves.js';
 import {KANTO_EXTENDED_SUPPORT} from '../catalog/kantoExtendedSupport.js';
 import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
@@ -228,6 +229,10 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
+  if(m.name==='low-kick'){
+    const canonical=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
+    return allowNpcSupport&&m.type===canonical.type&&m.category===canonical.category&&m.power===canonical.power&&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
+  }
   if(kantoReactiveDamageCategory(m.name)){
     const fixed=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===fixed.type&&m.category===fixed.category&&m.power===0&&m.accuracy===fixed.accuracy&&m.priority===fixed.priority;
@@ -313,7 +318,9 @@ export function kantoDamage(
     (physical?attacker.stats.attack:attacker.stats.specialAttack)*(physical?attackScale:1)
   ));
   const defense=Math.max(1,physical?defender.stats.defense:defender.stats.specialDefense);
-  const power=kantoRankedMovePower(attacker.move.power,attacker.rank);
+  const weightTarget=defender as Combatant & {copiedSpeciesId?:number;copiedMegaForm?:Combatant['megaForm']};
+  const basePower=attacker.move.name==='low-kick'?lowKickPower(kantoWeightHg(weightTarget.copiedSpeciesId??defender.speciesId,weightTarget.copiedSpeciesId!==undefined?weightTarget.copiedMegaForm:defender.megaForm)):attacker.move.power;
+  const power=kantoRankedMovePower(basePower,attacker.rank);
   const base=Math.floor((((2*attacker.level/5+2)*power*attack/defense)/50)+2);
   // Básico é NEUTRO (sem STAB e sem imunidade/resistência por tipo).
   // Não aplicar essa exceção a Tackle, Scratch ou outros golpes Normais.
