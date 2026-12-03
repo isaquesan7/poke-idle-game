@@ -66,7 +66,9 @@ export function gymChooseAiAction(
     evasionStage:actor.effects?.evasionBoosts??0,targetEvasionStage:enemy.effects?.evasionBoosts??0,targetTauntActions:enemy.tauntActions??0,
     hazeBenefit:Object.entries(enemy.effects??{}).reduce((n,[k,v])=>n+(k.endsWith('Boosts')?v:-v),0)-Object.entries(actor.effects??{}).reduce((n,[k,v])=>n+(k.endsWith('Boosts')?v:-v),0),ownStatusCount:party.fighters.filter(f=>f.hp>0&&f.status!==null).length,actorStatus:actor.status,defenderStatus:enemy.status,actorBoostStages:actor.effects??{},targetConfusionTurns:enemy.confusionTurns??0,targetDefenseDrops:enemy.effects?.defenseDrops??0,targetAttackDrops:enemy.effects?.attackDrops??0,targetSpeedDrops:enemy.effects?.speedDrops??0,targetSpecialDefenseDrops:enemy.effects?.specialDefenseDrops??0,targetAccuracyDrops:enemy.effects?.accuracyDrops??0,actorAccuracyDrops:actor.effects?.accuracyDrops??0,...(enemy.lastUsedSkill===undefined?{}:{targetLastUsedSkill:enemy.lastUsedSkill}),...(enemy.disabledSkill===undefined?{}:{targetDisabledSkill:enemy.disabledSkill.name}),calmMindStage:actor.effects?.specialAttackBoosts??0,bulkUpStage:Math.min(actor.effects?.attackBoosts??0,actor.effects?.defenseBoosts??0),
     weather:gymActiveWeather(state),
-    activeBarriers:(['reflect','light-screen','safeguard'] as const).filter(b=>gymBarrierActive(state,side,b)),
+    activeBarriers:(['reflect','light-screen','safeguard','mist'] as const).filter(b=>gymBarrierActive(state,side,b)),
+     targetMist:gymBarrierActive(state,enemySide,'mist'),
+     targetSeeded:!!enemy.leechSeeded,targetDrowsy:enemy.yawnAt!==undefined,targetSafeguard:gymBarrierActive(state,enemySide,'safeguard'),
     protectRepeated:party.protectChain?.index===party.activeIndex&&party.protectChain.lastTurn===state.turn-1,
     bench,consecutiveSwitches:bench.length?0:1,
     allowConcentrate:legal.some(a=>a.kind==='focus')

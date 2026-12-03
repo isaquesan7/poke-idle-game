@@ -383,7 +383,7 @@ export function resolveGymTurn(
     const supportEffect=kantoSupportEffect(move.name);
     const boost=kantoStageBoost(move.name);
     const extended=kantoExtendedSupport(move.name);
-    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
+    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||extended==='mist'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
     if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0,active.effects?.accuracyDrops??0))){
       if(sacrifice){selfKo(0,'errou');continue;}
@@ -436,6 +436,16 @@ export function resolveGymTurn(
         record(recipient+' usou '+move.name+' e recuperou HP (-'+cost+' SP).');
         continue;
       }
+      if(extended==='leech-seed'){
+        if(target.leechSeeded||gymEffectiveCombatant(target).types.includes('grass')){record(side+' usou leech-seed: sem efeito.');continue;}
+        state=gymReplaceFighter(state,defendingSide,old=>({...old,leechSeeded:true}));
+        record(defendingSide+' foi semeado por leech-seed.');continue;
+      }
+      if(extended==='yawn'){
+        if(target.status!==null||target.yawnAt!==undefined||gymBarrierActive(state,defendingSide,'safeguard')){record(side+' usou yawn: sem efeito.');continue;}
+        state=gymReplaceFighter(state,defendingSide,old=>({...old,yawnAt:state.turn+1}));
+        record(defendingSide+' ficou sonolento após yawn.');continue;
+      }
       if(extended==='switch-lock'){
         if(gymActiveSwitchLock(state,defendingSide)){record(side+' usou '+move.name+', mas o alvo já está impedido de trocar.');continue;}
         const moveName=move.name==='mean-look'?'mean-look':'block';
@@ -479,6 +489,14 @@ export function resolveGymTurn(
         record(side+' usou disable'+(next===state?': sem efeito.':' e bloqueou '+target.lastUsedSkill+'.'));
         state=next;
         continue;
+      }
+      if(extended==='mist'){
+        const next=gymSetBarrier(state,recipient,'mist');
+        record(recipient+' usou mist'+(next===state?': névoa já ativa.':' e protegeu a equipe por cinco turnos.'));
+        state=next;continue;
+      }
+      if((extended==='accuracy-drop'||extended==='stat-drop'||extended==='defense-drop'||support?.kind==='lower-attack'||support?.kind==='lower-defense')&&gymBarrierActive(state,defendingSide,'mist')){
+        record(defendingSide+' bloqueou a redução de atributo de '+move.name+' com mist.');continue;
       }
       if(extended==='accuracy-drop'){
         state=gymDropAccuracy(state,defendingSide);
@@ -708,7 +726,7 @@ export function resolveGymTurn(
         record(side+' elevou atributos com '+move.name+'.');
       }
       if(move.name==='superpower'){
-        state=gymDropStat(gymDropStat(state,side,'attackDrops'),side,'defenseDrops');
+        state=gymDropStat(gymDropStat(state,side,'attackDrops',true),side,'defenseDrops',true);
         record(side+' perdeu Ataque e Defesa com superpower.');
       }
       if(move.name==='steel-wing'&&roll()*100<10){
@@ -752,7 +770,7 @@ export function resolveGymTurn(
       const damageDrop=kantoOnlineDamageDrop(move.name);
       if(landed&&damageDrop&&roll()*100<damageDrop.chance){
         state=damageDrop.stat==='accuracyDrops'?gymDropAccuracy(state,defendingSide):gymDropStat(state,defendingSide,damageDrop.stat);
-        record(defendingSide+' teve atributo reduzido por '+move.name+'.');
+        if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' teve atributo reduzido por '+move.name+'.');
       }
       const confusionChance=kantoOnlineConfusionChance(move.name);
       if(landed&&confusionChance>0&&roll()*100<confusionChance){
@@ -787,14 +805,14 @@ export function resolveGymTurn(
           record(defendingSide+' recebeu '+effect.status+' de '+move.name+'.');
       }else if(effect?.kind==='speed-drop'&&roll()*100<effect.chance){
         state=gymDropStat(state,defendingSide,'speedDrops');
-        record(defendingSide+' perdeu velocidade.');
+        if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' perdeu velocidade.');
       }
       // TM-only effects reuse the existing stage machinery, with no extra
       // roll against an immune target. Keep existing signature RNG unchanged.
       const effective=kantoTypeMultiplier(move.type,gymEffectiveCombatant(target).types)>0;
       if(effective&&move.name==='iron-tail'&&roll()*100<30){
         state=gymDropStat(state,defendingSide,'defenseDrops');
-        record(defendingSide+' perdeu Defense.');
+        if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' perdeu Defense.');
       }
       const psychic=move.name==='shadow-ball'
         ?(effective?{kind:'special-defense-drop' as const,chance:20}:null)
@@ -806,7 +824,7 @@ export function resolveGymTurn(
           if(next!==state){state=next;record(defendingSide+' ficou confuso por '+duration+' ações.');}
         }else{
           state=gymDropStat(state,defendingSide,'specialDefenseDrops');
-          record(defendingSide+' perdeu Special Defense.');
+          if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' perdeu Special Defense.');
         }
       }
     }
@@ -833,14 +851,19 @@ export function resolveGymTurn(
     for(const side of ['player','leader'] as const){
       if(gymActiveBinding(state,side))bindingAmounts[side]=Math.max(1,Math.floor(state[side].fighters[state[side].activeIndex]!.combatant.stats.hp/8));
     }
-    const amounts={player:amount('player')+weatherAmounts.player+bindingAmounts.player,leader:amount('leader')+weatherAmounts.leader+bindingAmounts.leader};
+    const seedAmounts={player:0,leader:0};
+    for(const side of ['player','leader'] as const){
+      const fighter=state[side].fighters[state[side].activeIndex]!;
+      if(fighter.leechSeeded)seedAmounts[side]=Math.min(Math.max(0,fighter.hp-amount(side)-weatherAmounts[side]-bindingAmounts[side]),Math.max(1,Math.floor(fighter.combatant.stats.hp/8)));
+    }
+    const amounts={player:amount('player')+weatherAmounts.player+bindingAmounts.player+seedAmounts.player,leader:amount('leader')+weatherAmounts.leader+bindingAmounts.leader+seedAmounts.leader};
     if(amounts.player>0||amounts.leader>0){
       const residuals=(['player','leader'] as const).flatMap(side=>{
         if(amounts[side]<=0)return [];
         const fighter=state[side].fighters[state[side].activeIndex]!;
         return [{side,amount:Math.min(fighter.hp,amounts[side]),
           text:side+' sofreu '+Math.min(fighter.hp,amounts[side])+
-            ' dano residual ('+[...(amount(side)>0?[fighter.toxicStage!==undefined?'toxic':fighter.status]:[]),...(weatherAmounts[side]>0?[weather]:[]),...(bindingAmounts[side]>0?[gymActiveBinding(state,side)?.moveName]:[])].join(' + ')+').'}];
+            ' dano residual ('+[...(amount(side)>0?[fighter.toxicStage!==undefined?'toxic':fighter.status]:[]),...(weatherAmounts[side]>0?[weather]:[]),...(bindingAmounts[side]>0?[gymActiveBinding(state,side)?.moveName]:[]),...(seedAmounts[side]>0?['leech-seed']:[])].join(' + ')+').'}];
       });
       for(const event of residuals){
         if(state[event.side].fighters[state[event.side].activeIndex]!.toxicStage!==undefined)
@@ -851,10 +874,21 @@ export function resolveGymTurn(
         record(event.text,{kind:'residual',
           target:event.side==='player'?'player':'wild',amount:event.amount});
       if(state.outcome==='draw')record('Empate: ambos os times desmaiaram.');
+      if(state.outcome==='ongoing')for(const side of ['player','leader'] as const){
+        const recipient=other(side),party=state[recipient];
+        const fighter=party.fighters[party.activeIndex]!;
+        const heal=Math.min(seedAmounts[side],fighter.combatant.stats.hp-fighter.hp);
+        if(!party.needsReplacement&&heal>0){state=healGymHp(state,recipient,heal);record(recipient+' drenou '+heal+' HP com leech-seed.');}
+      }
     }
   }
   if(state.outcome==='ongoing')for(const side of ['player','leader'] as const){
     const party=state[side];const fighter=party.fighters[party.activeIndex]!;const binding=fighter.binding;
+    if(!party.needsReplacement&&fighter.yawnAt!==undefined&&fighter.yawnAt<=state.turn){
+      state=gymReplaceFighter(state,side,old=>{const {yawnAt,...clean}=old;return clean;});
+      const next=gymApplySleep(state,side,1+Math.floor(roll()*3));
+      const slept=next!==state;state=next;record(side+(slept?' adormeceu por yawn.':' perdeu a sonolência sem dormir.'));
+    }
     if(fighter.switchLock&&!party.needsReplacement&&!gymActiveSwitchLock(state,side)){
       state=gymReplaceFighter(state,side,old=>{const {switchLock:removed,...clean}=old;return clean;});record(side+' ficou livre do bloqueio de troca.');
     }

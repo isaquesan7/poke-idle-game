@@ -37,6 +37,8 @@ export interface GymFighterState {
   readonly lastSkill?:string;
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
+  readonly leechSeeded?:true;
+  readonly yawnAt?:number;
   readonly binding?:Readonly<{moveName:string;sourceIndex:number;expiresAt:number}>;
   readonly switchLock?:Readonly<{moveName:'mean-look'|'block';sourceIndex:number}>;
   /** Server-derived temporary combat view. Original combatant is never replaced. */
@@ -52,7 +54,7 @@ export interface GymSideState {
   readonly fighters:readonly [GymFighterState,GymFighterState,GymFighterState];
   readonly activeIndex:number;
   /** Exclusive turn expiry for team-wide barriers; retained across switches. */
-  readonly barriers?:Readonly<Partial<Record<'reflect'|'light-screen'|'safeguard',number>>>;
+  readonly barriers?:Readonly<Partial<Record<'reflect'|'light-screen'|'safeguard'|'mist',number>>>;
   readonly protectChain?:Readonly<{index:number;lastTurn:number;uses:number}>;
   readonly voluntarySwitchesUsed:number;
   /** True após o Pokémon ativo cair; a substituição é obrigatória e grátis. */
@@ -134,6 +136,8 @@ function checkFighter(f:GymFighterState):void{
     ||!Number.isSafeInteger(f.confusionTurns??0)||(f.confusionTurns??0)<0
     ||(f.confusionTurns??0)>5
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
+    ||(f.leechSeeded!==undefined&&f.leechSeeded!==true)
+    ||(f.yawnAt!==undefined&&(!Number.isSafeInteger(f.yawnAt)||f.yawnAt<1))
     ||(f.switchLock!==undefined&&(!['mean-look','block'].includes(f.switchLock.moveName)||!Number.isSafeInteger(f.switchLock.sourceIndex)||f.switchLock.sourceIndex<0||f.switchLock.sourceIndex>2))
     ||(f.binding!==undefined&&(!['bind','wrap','fire-spin','clamp','sand-tomb'].includes(f.binding.moveName)||!Number.isSafeInteger(f.binding.sourceIndex)||f.binding.sourceIndex<0||f.binding.sourceIndex>2||!Number.isSafeInteger(f.binding.expiresAt)||f.binding.expiresAt<1))
     ||(f.substituteHp!==undefined&&(!Number.isSafeInteger(f.substituteHp)||f.substituteHp<1||f.substituteHp>gymSubstituteCost(f)))
@@ -259,7 +263,7 @@ export function forceGymSwitch(state:GymBattleState,side:GymSide,toIndex:number)
  let party=state[side];
  if(state.outcome!=='ongoing'||party.needsReplacement||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
  state=gymClearBindingOnSwitch(state,side);party=state[side];
- const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,...clean}=party.fighters[party.activeIndex]!;
+ const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,...clean}=party.fighters[party.activeIndex]!;
  return replaceSide(state,side,{...updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),activeIndex:toIndex});
 }
 /** Recuperação por recolhimento somente em trocas VOLUNTÁRIAS;
@@ -300,8 +304,8 @@ export function switchGymPokemon(
       retreatRecoveriesUsed:outgoing.retreatRecoveriesUsed+1
     });
   }
-  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined){
-    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,...clean}=updated.fighters[current.activeIndex]!;
+  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined||outgoing.leechSeeded||outgoing.yawnAt!==undefined){
+    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,...clean}=updated.fighters[current.activeIndex]!;
     updated=updateFighter(updated,current.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean);
   }
   updated={
