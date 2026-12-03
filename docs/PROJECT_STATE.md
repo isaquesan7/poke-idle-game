@@ -2906,3 +2906,17 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 
 ## MOVES29 — efeitos secundários especiais (03/12/2026)
 - #369 HEAD c2f9fa242eab1e9b4e74f1d1d4ce6af29288d554 três workflows SUCCESS 47147517299/47147517452/47147517290. Consolidada: Tri Attack 20% sorteia burn/paralysis/freeze equiprováveis, respeita imunidades, Safeguard, sol e substituto; Poison Fang 50% Toxic; Flame Wheel descongela usuário ao agir e 10% burn; Twister 20% flinch (interação com estado aéreo depende de Fly/Bounce ainda não implementados). Metadata moderna fixada; IA considera condições e descongelamento; SP/Pokédex comuns; preview legado rejeita. Testes de níveis, status/imunidade, descongelamento. CI obrigatório antes de merge. Próximo: publicar pacote de 14 golpes antes de ampliar. Sem SQL/cadastro/economia.
+
+
+## MOVES30 — preparação e estado aéreo (03/12/2026)
+- #369 integrado 5208d917d94b2de63549c2b465cb6494620d10a8, três CI SUCCESS 47151280814/47151280964/47151280806. Railway API 245b2696-60b7-417b-921b-1a37c1cf8637 e Web 5a112a7d-989a-4ae1-90f9-5eee96fd030b SUCCESS, gateway alteração aprovada aplicada, deploy acionado ainda sem confirmação final.
+- Skull Bash +1 Defesa na preparação, Sky Attack crítico dobrado e 30% flinch, Bounce evita maioria dos golpes na preparação e 30% paralisia na execução. Uma cobrança SP, liberação automática via ação básica; KO/troca forçada/interrupção usa regras existentes. Gust e Sky Uppercut naturais; Gust/Twister dano dobrado contra Bounce, Thunder/Sky Uppercut atingem estado aéreo. IA considera duas rodadas, Defesa e paralisia; Pokédex automática; preview legado rejeita; sem ampliar TM/Fly. Testes de níveis, SP, defesa e estado aéreo. CI obrigatório. Próximo: efeitos de suporte e dano especiais restantes. Sem SQL/cadastro/economia.
+
+
+## MOVES31 — suportes de confusão e cópia (03/12/2026)
+- #370 HEAD f8c6f8aad4fbdd83fcbb6f717a9fead9c54bf855 três workflows SUCCESS 47158169273/47158169264/47158169250. #369 gateway 8108287b-6668-4d92-9def-5c19ccdb34c3 SUCCESS no SHA 5208d917d94b2de63549c2b465cb6494620d10a8; teste funcional autenticado ainda pendente.
+- Swagger +2 Attack do alvo e confusão; Flatter +1 Sp.Atk do alvo e confusão; Safeguard bloqueia confusão, não boost; Psych Up copia estágios do alvo (não HP/SP/status), Splash sem efeito e com custo mínimo normal de suporte. IA evita Splash e avalia risco dos boosts adversários e diferença de estágios. Pokédex e níveis FRLG; preview legado rejeita por extended. Testes de níveis/SP e turnos. CI obrigatório antes de merge. Próximo: suportes de bloqueio de troca Mean Look/Block, demais efeitos naturais. Sem SQL/cadastro/economia.
+
+
+## MOVES32 — bloqueio de troca natural (03/12/2026)
+- #370 HEAD b5e4b264cfa2a965dfaf44106f9e82951971f1e4 três workflows SUCCESS 47161997364/47161997043/47161997045. Mean Look e Block impedem troca voluntária e Teleport regional enquanto aplicador ativo e consciente, sem dano residual, sem bloquear substituição obrigatória/forçada, respeitam proteção e substituto. Campo separado de binding, podem coexistir; limpeza em troca/KO. Adaptação de fuga adotada para regras do jogo. IA evita repetir bloqueio e considera reservas/Teleport. SP normal de suporte, Pokédex e níveis FRLG, preview legado rejeita via extended. Regressões de aprendizado e estado/KO/troca. CI obrigatório. Próximo: publicar pacote de 11 golpes após CI; depois suportes restantes (Mist, Leech Seed, Yawn). Sem SQL/cadastro/economia.
