@@ -96,7 +96,7 @@ export async function runRegionalCommand(pool,accountId,command,data,entropyKey,
   if(pending.revision!==data.expectedRevision)return {status:'stale'};
   const materialized=await materializeReservedEncounter(pool,{accountId,encounterId:data.encounterId,entropyKey});
   if(!['materialized','replay'].includes(materialized.status))return {status:materialized.status};
-  const prepared=await prepareReservedBattle(pool,{accountId,encounterId:data.encounterId,tmLoot,onlineWild:true});
+  const prepared=await prepareReservedBattle(pool,{accountId,encounterId:data.encounterId,tmLoot,onlineWild:2});
   if(!['prepared','replay'].includes(prepared.status))return {status:prepared.status};
   result=await startReservedWildTurnSession(pool,params);
  }else if(command==='turn')result=await applyReservedWildTurn(pool,{...params,entropyKey});
@@ -109,7 +109,7 @@ export async function runRegionalCommand(pool,accountId,command,data,entropyKey,
    return {status:result.status};
  const current=await readRegionalEncounter(pool,accountId,expanded);
  return {status:result.status,revision:current.revision,regions:current.regions,encounter:current.encounter,pendingLoot:current.pendingLoot,
-   ...(command==='turn'&&result.result?.outcome==='escaped'?{escaped:true}:{}),
+   ...(command==='turn'&&result.result?.outcome==='escaped'?{escaped:true,escapedBy:result.result.wildAction?.moveName==='teleport'?'wild':'player'}:{}),
    ...(command==='finish'?{capture:result.result?.outcome??null,rewardSummary:result.paid?{
      outcome:result.paid.outcome,coins:result.paid.coins,trainerXp:result.paid.trainerXp,pokemonXp:result.paid.pokemonXp,
      loot:result.paid.loot??{stored:[],pending:[]},capture:result.result?.outcome??null

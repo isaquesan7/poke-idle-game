@@ -78,7 +78,7 @@ export async function applyReservedWildTurn(pool,{
     const frozen=await buildPersistedBattleSnapshot(save,{
       regionId:Number(encounter.region_id),speciesId:Number(encounter.species_id),
       level:Number(encounter.pokemon_level)
-    },encounter.battle_snapshot?.tmLootVersion===1,encounter.battle_snapshot?.wildLoadoutVersion===1);
+    },encounter.battle_snapshot?.tmLootVersion===1,encounter.battle_snapshot?.wildLoadoutVersion);
     if(!frozen||!isDeepStrictEqual(frozen,encounter.battle_snapshot))
       return await rollback(client,{status:'stale-snapshot'});
     const keyProof=createPrivateBattleKeyProof(entropyKey,{accountId,encounterId});
@@ -88,9 +88,12 @@ export async function applyReservedWildTurn(pool,{
     const core=await loadCombatAdapter();
     if(typeof core.resolveFrozenWildTurn!=='function')
       throw new Error('Missing canonical Kanto wild turn resolver');
-    if(action.kind==='move'&&action.moveName==='teleport'){
-      const receipt=core.quoteFrozenTeleportEscape(encounter.battle_snapshot,session);
-      if(!receipt)return await rollback(client,{status:'blocked',reason:'illegal-teleport'});
+    const manualEscape=action.kind==='move'&&action.moveName==='teleport';
+    const escapeSeed=createPrivateBattleRandom(entropyKey,{accountId,encounterId,phase:'wild-escape-'+(session.turn+1)}).integer(2**32);
+    const receiptEscape=manualEscape?core.quoteFrozenTeleportEscape(encounter.battle_snapshot,session):core.quoteFrozenWildTeleportEscape(encounter.battle_snapshot,session,action,escapeSeed);
+    if(manualEscape&&!receiptEscape)return await rollback(client,{status:'blocked',reason:'illegal-teleport'});
+    if(receiptEscape){
+      const receipt=receiptEscape;
       // Cancellation already exists in the schema; keep the complete escape
       // receipt and prior turn receipts, never create a payable terminal battle.
       // The active session is cleared because cancelled rows cannot hold one.

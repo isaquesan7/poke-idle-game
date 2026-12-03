@@ -92,6 +92,12 @@ function verifyEngine(engine:GymBattleState,turn:number,snapshot:unknown):boolea
   return engine.player.fighters[0]?.uid===
     (snapshot as {activePokemon:{uid:number}}).activePokemon.uid;
 }
+function canEscape(fighter:GymFighterState):boolean{
+ return !fighter.transformation&&!!fighter.combatant.moves?.some(m=>m.name==='teleport')&&fighter.sp>=kantoMoveSpCost(KANTO_TELEPORT)&&
+     !fighter.pendingAction&&!['sleep','freeze','paralysis'].includes(fighter.status??'')&&
+     !(fighter.confusionTurns??0)&&!(fighter.tauntActions??0)&&
+     !(fighter.tormented&&fighter.lastSkill==='teleport')&&fighter.disabledSkill?.name!=='teleport';
+}
 function validAction(action:unknown):action is WildTurnPlayerAction{
   if(!action||typeof action!=='object'||Array.isArray(action))return false;
   const a=action as Record<string,unknown>,keys=Object.keys(a);
@@ -143,10 +149,7 @@ export function legalFrozenWildTurnActions(
   const fighter=engine.player.fighters[0]!;
   // Escape is an explicit regional action, never an automatic AI choice.
   // Do not skip incapacitation, a forced charge/recharge or Taunt/Torment.
-  if(!fighter.transformation&&fighter.combatant.moves?.some(m=>m.name==='teleport')&&fighter.sp>=kantoMoveSpCost(KANTO_TELEPORT)&&
-     !fighter.pendingAction&&!['sleep','freeze','paralysis'].includes(fighter.status??'')&&
-     !(fighter.confusionTurns??0)&&!(fighter.tauntActions??0)&&
-     !(fighter.tormented&&fighter.lastSkill==='teleport')&&fighter.disabledSkill?.name!=='teleport')
+  if(canEscape(fighter))
     actions.push({kind:'move',moveName:'teleport'});
   return actions;
 }
@@ -166,6 +169,23 @@ export function quoteFrozenTeleportEscape(snapshot:unknown,current:unknown){
  return {turn:state.turn+1,phase:'resolved',outcome:'escaped',player,wild:state.wild,
   playerAction:{kind:'move',moveName:'teleport'},wildAction:{kind:'none'},
   logDelta:[line],framesDelta:[frame],nextActions:[]};
+}
+
+/** Wild escape is a terminal regional action, before ordinary turn damage.
+ * A separate HMAC phase supplies the roll; no client choice or seed.
+ * Abra can attempt from full health; others only at <=1/3 HP.
+ * Preserve player manual Teleport precedence. */
+export function quoteFrozenWildTeleportEscape(snapshot:unknown,current:unknown,action:unknown,serverSeed:number){
+ if(!uint32(serverSeed)||serverSeed>=2**30||!snapshot||typeof snapshot!=='object'||(snapshot as {wildLoadoutVersion?:unknown}).wildLoadoutVersion!==2)return null;
+ const legal=legalFrozenWildTurnActions(snapshot,current);
+ if(!validAction(action)||!legal?.some(a=>equalActions(a,action))||(action.kind==='move'&&action.moveName==='teleport'))return null;
+ const state=current as Persisted,engine=state.engine??initializeEngine(snapshot);
+ const fighter=engine?.leader.fighters[0];
+ if(!fighter||!canEscape(fighter)||(fighter.combatant.speciesId!==63&&fighter.hp*3>fighter.combatant.stats.hp))return null;
+ const spCost=kantoMoveSpCost(KANTO_TELEPORT),wild={...state.wild,sp:state.wild.sp-spCost};
+ const line=fighter.combatant.name+' selvagem usou Teleport e fugiu sem recompensas (-'+spCost+' SP).';
+ const frame:KantoBattleVisualFrame={kind:'info',target:null,amount:0,playerHp:state.player.hp,wildHp:wild.hp,playerSp:state.player.sp,wildSp:wild.sp,actor:'wild',moveName:'teleport',moveType:'psychic'};
+ return {turn:state.turn+1,phase:'resolved',outcome:'escaped',player:state.player,wild,playerAction:action,wildAction:{kind:'move',moveName:'teleport'},logDelta:[line],framesDelta:[frame],nextActions:[]};
 }
 
 /** Exactly one human action and one fair wild AI decision per round.
