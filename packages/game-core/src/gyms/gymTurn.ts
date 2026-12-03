@@ -14,7 +14,7 @@ import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeat
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost,kantoRecoilFraction,kantoCrashMove,kantoBindingMove} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost,kantoRecoilFraction,kantoCrashMove,kantoBindingMove,kantoChargedNaturalMove,kantoCanHitAirborne} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalInflictedStatus,kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
@@ -349,8 +349,9 @@ export function resolveGymTurn(
       record(side+' perdeu a concentração de focus-punch (-'+cost+' SP).');
       continue;
     }
-    if(!pending&&(move.name==='dig'||move.name==='solar-beam'&&gymActiveWeather(state)!=='sunny-day')){
+    if(!pending&&(move.name==='dig'||move.name==='solar-beam'&&gymActiveWeather(state)!=='sunny-day'||kantoChargedNaturalMove(move.name))){
       state=gymPendingAction(state,side,move.name);
+      if(move.name==='skull-bash')state=gymApplyStageBoost(state,side,{defenseBoosts:1});
       record(side+' preparou '+move.name+' (-'+cost+' SP).');
       continue;
     }
@@ -398,6 +399,11 @@ export function resolveGymTurn(
       if(kantoCrashMove(move.name))crash();
       record(defendingSide+' evitou '+move.name+' enquanto estava no subsolo.');
       continue;
+    }
+    if(!selfDirected&&target.pendingAction==='bounce'&&!kantoCanHitAirborne(move.name)){
+      if(sacrifice){selfKo(0,'alvo no ar');continue;}
+      if(kantoCrashMove(move.name))crash();
+      record(defendingSide+' evitou '+move.name+' enquanto estava no ar.');continue;
     }
     if(move.category==='status'){
       if(!selfDirected&&target.substituteHp&&!['roar','whirlwind'].includes(move.name)){record(side+' usou '+move.name+', mas o substituto protegeu o alvo.');continue;}
@@ -604,7 +610,7 @@ export function resolveGymTurn(
       if(actual.hp===0)break;
       const damage=kantoDamage(attacker,defender,roll(),roll(),
         active.status==='burn'&&move.category==='physical'?.5:1,actual.hp,active.hp,(directDamage.get(side)?.amount??0)>0);
-      const computed=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
+      const computed=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)||target.pendingAction==='bounce'&&['gust','twister'].includes(move.name)?2:1),damage.critical);
       const inflicted=move.name==='false-swipe'&&!actual.substituteHp?Math.min(computed,Math.max(0,actual.hp-1)):computed;
       const recoilFraction=kantoRecoilFraction(move.name);
       if(recoilFraction>0){
@@ -738,7 +744,7 @@ export function resolveGymTurn(
       const freezeChance=kantoOnlineFreezeChance(move.name);
       const effect=freezeChance>0?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:freezeChance}:null):move.name==='thunder'?(landed?{kind:'status' as const,status:'paralysis' as const,chance:30}:null)
         :['ice-beam','blizzard'].includes(move.name)?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:10}:null)
-        :move.name==='flame-wheel'?(landed?{kind:'status' as const,status:'burn' as const,chance:10}:null):kantoMoveSecondaryEffect(move.name);
+        :move.name==='bounce'?(landed?{kind:'status' as const,status:'paralysis' as const,chance:30}:null):move.name==='flame-wheel'?(landed?{kind:'status' as const,status:'burn' as const,chance:10}:null):kantoMoveSecondaryEffect(move.name);
       if(effect?.kind==='drain'){
         const afterHp=state[defendingSide].fighters[state[defendingSide].activeIndex]!.hp;
         const inflicted=target.hp-afterHp;

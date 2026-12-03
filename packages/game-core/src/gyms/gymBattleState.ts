@@ -42,7 +42,7 @@ export interface GymFighterState {
   readonly transformation?:GymTransformation;
   readonly disabledSkill?:Readonly<{name:string;actions:number}>;
   /** Forced next action; not a new move slot or a second SP payment. */
-  readonly pendingAction?:'solar-beam'|'dig'|'recharge';
+  readonly pendingAction?:'solar-beam'|'dig'|'recharge'|'skull-bash'|'sky-attack'|'bounce';
   readonly retreatRecoveriesUsed:number;
   readonly focusUses:number;
   readonly lastFocusTurn:number;

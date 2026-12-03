@@ -129,7 +129,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
     ||!Number.isFinite(move.power)||move.power<=0||move.power>250)
     throw new RangeError('Golpe ofensivo inválido.');
   // Efeito por acerto usa o mesmo adicional fixo de secundário, uma vez.
-  const secondary=(kantoBindingMove(move.name)||move.name==='dream-eater'||kantoOnlineSelfBoost(move.name)||kantoOnlineDamageDrop(move.name)||kantoOnlineConfusionChance(move.name)>0||kantoOnlineFlinchChance(move.name)>0||kantoOnlineFreezeChance(move.name)>0||kantoMoveSecondaryEffect(move.name)||['tri-attack','poison-fang','flame-wheel','twineedle','shadow-ball','iron-tail','steel-wing','thunder','ice-beam','blizzard','secret-power'].includes(move.name))?4:0;
+  const secondary=(kantoBindingMove(move.name)||move.name==='dream-eater'||kantoOnlineSelfBoost(move.name)||kantoOnlineDamageDrop(move.name)||kantoOnlineConfusionChance(move.name)>0||kantoOnlineFlinchChance(move.name)>0||kantoOnlineFreezeChance(move.name)>0||kantoMoveSecondaryEffect(move.name)||['skull-bash','bounce','tri-attack','poison-fang','flame-wheel','twineedle','shadow-ball','iron-tail','steel-wing','thunder','ice-beam','blizzard','secret-power'].includes(move.name))?4:0;
   const priority=move.priority>0?3:0;
   return clamp(KANTO_SP_BALANCE.minMoveSpCost,KANTO_SP_BALANCE.maxMoveSpCost,
     Math.round(scarcity+.18*move.power*kantoMoveExpectedHits(move.name)+secondary+priority));
