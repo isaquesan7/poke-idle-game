@@ -68,6 +68,7 @@ export function gymChooseAiAction(
     weather:gymActiveWeather(state),
     activeBarriers:(['reflect','light-screen','safeguard','mist'] as const).filter(b=>gymBarrierActive(state,side,b)),
      targetMist:gymBarrierActive(state,enemySide,'mist'),
+     targetSeeded:!!enemy.leechSeeded,targetDrowsy:enemy.yawnAt!==undefined,targetSafeguard:gymBarrierActive(state,enemySide,'safeguard'),
     protectRepeated:party.protectChain?.index===party.activeIndex&&party.protectChain.lastTurn===state.turn-1,
     bench,consecutiveSwitches:bench.length?0:1,
     allowConcentrate:legal.some(a=>a.kind==='focus')

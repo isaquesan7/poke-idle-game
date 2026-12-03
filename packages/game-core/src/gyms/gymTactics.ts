@@ -266,6 +266,9 @@ export function gymAiDecision(args:{
   readonly targetDisabledSkill?:string;
   readonly activeBarriers?:readonly string[];
    readonly targetMist?:boolean;
+   readonly targetSeeded?:boolean;
+   readonly targetDrowsy?:boolean;
+   readonly targetSafeguard?:boolean;
   readonly protectRepeated?:boolean;
   readonly weather?:GymWeather|null;
 }):GymAiDecision{
@@ -296,7 +299,9 @@ export function gymAiDecision(args:{
       if(extended){
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
-        const score=extended==='mist'?(args.activeBarriers?.includes('mist')?-100:(defender.moves??[defender.move]).some(m=>{const e=kantoExtendedSupport(m.name);const k=kantoSupportEffect(m.name)?.kind;return e==='stat-drop'||e==='accuracy-drop'||e==='defense-drop'||k==='lower-attack'||k==='lower-defense'||!!kantoOnlineDamageDrop(m.name)})?32:5):
+        const score=extended==='leech-seed'?(args.targetSeeded||defender.types.includes('grass')||(args.targetSubstituteHp??0)>0?-100:ratio<.6?48:30):
+           extended==='yawn'?(args.targetDrowsy||args.defenderStatus||args.targetSafeguard||(args.targetSubstituteHp??0)>0?-100:args.targetHasReserve?25:40):
+           extended==='mist'?(args.activeBarriers?.includes('mist')?-100:(defender.moves??[defender.move]).some(m=>{const e=kantoExtendedSupport(m.name);const k=kantoSupportEffect(m.name)?.kind;return e==='stat-drop'||e==='accuracy-drop'||e==='defense-drop'||k==='lower-attack'||k==='lower-defense'||!!kantoOnlineDamageDrop(m.name)})?32:5):
            args.targetMist&&(extended==='stat-drop'||extended==='accuracy-drop'||extended==='defense-drop')?-100:
            extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
           extended==='switch-lock'?((args.targetSubstituteHp??0)>0||args.targetSwitchLocked?-100:args.targetHasReserve?24:(defender.moves??[defender.move]).some(m=>m.name==='teleport')?35:-100):

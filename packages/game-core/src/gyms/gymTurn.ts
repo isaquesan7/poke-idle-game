@@ -436,6 +436,16 @@ export function resolveGymTurn(
         record(recipient+' usou '+move.name+' e recuperou HP (-'+cost+' SP).');
         continue;
       }
+      if(extended==='leech-seed'){
+        if(target.leechSeeded||gymEffectiveCombatant(target).types.includes('grass')){record(side+' usou leech-seed: sem efeito.');continue;}
+        state=gymReplaceFighter(state,defendingSide,old=>({...old,leechSeeded:true}));
+        record(defendingSide+' foi semeado por leech-seed.');continue;
+      }
+      if(extended==='yawn'){
+        if(target.status!==null||target.yawnAt!==undefined||gymBarrierActive(state,defendingSide,'safeguard')){record(side+' usou yawn: sem efeito.');continue;}
+        state=gymReplaceFighter(state,defendingSide,old=>({...old,yawnAt:state.turn+1}));
+        record(defendingSide+' ficou sonolento após yawn.');continue;
+      }
       if(extended==='switch-lock'){
         if(gymActiveSwitchLock(state,defendingSide)){record(side+' usou '+move.name+', mas o alvo já está impedido de trocar.');continue;}
         const moveName=move.name==='mean-look'?'mean-look':'block';
@@ -841,14 +851,19 @@ export function resolveGymTurn(
     for(const side of ['player','leader'] as const){
       if(gymActiveBinding(state,side))bindingAmounts[side]=Math.max(1,Math.floor(state[side].fighters[state[side].activeIndex]!.combatant.stats.hp/8));
     }
-    const amounts={player:amount('player')+weatherAmounts.player+bindingAmounts.player,leader:amount('leader')+weatherAmounts.leader+bindingAmounts.leader};
+    const seedAmounts={player:0,leader:0};
+    for(const side of ['player','leader'] as const){
+      const fighter=state[side].fighters[state[side].activeIndex]!;
+      if(fighter.leechSeeded)seedAmounts[side]=Math.min(Math.max(0,fighter.hp-amount(side)-weatherAmounts[side]-bindingAmounts[side]),Math.max(1,Math.floor(fighter.combatant.stats.hp/8)));
+    }
+    const amounts={player:amount('player')+weatherAmounts.player+bindingAmounts.player+seedAmounts.player,leader:amount('leader')+weatherAmounts.leader+bindingAmounts.leader+seedAmounts.leader};
     if(amounts.player>0||amounts.leader>0){
       const residuals=(['player','leader'] as const).flatMap(side=>{
         if(amounts[side]<=0)return [];
         const fighter=state[side].fighters[state[side].activeIndex]!;
         return [{side,amount:Math.min(fighter.hp,amounts[side]),
           text:side+' sofreu '+Math.min(fighter.hp,amounts[side])+
-            ' dano residual ('+[...(amount(side)>0?[fighter.toxicStage!==undefined?'toxic':fighter.status]:[]),...(weatherAmounts[side]>0?[weather]:[]),...(bindingAmounts[side]>0?[gymActiveBinding(state,side)?.moveName]:[])].join(' + ')+').'}];
+            ' dano residual ('+[...(amount(side)>0?[fighter.toxicStage!==undefined?'toxic':fighter.status]:[]),...(weatherAmounts[side]>0?[weather]:[]),...(bindingAmounts[side]>0?[gymActiveBinding(state,side)?.moveName]:[]),...(seedAmounts[side]>0?['leech-seed']:[])].join(' + ')+').'}];
       });
       for(const event of residuals){
         if(state[event.side].fighters[state[event.side].activeIndex]!.toxicStage!==undefined)
@@ -859,10 +874,21 @@ export function resolveGymTurn(
         record(event.text,{kind:'residual',
           target:event.side==='player'?'player':'wild',amount:event.amount});
       if(state.outcome==='draw')record('Empate: ambos os times desmaiaram.');
+      if(state.outcome==='ongoing')for(const side of ['player','leader'] as const){
+        const recipient=other(side),party=state[recipient];
+        const fighter=party.fighters[party.activeIndex]!;
+        const heal=Math.min(seedAmounts[side],fighter.combatant.stats.hp-fighter.hp);
+        if(!party.needsReplacement&&heal>0){state=healGymHp(state,recipient,heal);record(recipient+' drenou '+heal+' HP com leech-seed.');}
+      }
     }
   }
   if(state.outcome==='ongoing')for(const side of ['player','leader'] as const){
     const party=state[side];const fighter=party.fighters[party.activeIndex]!;const binding=fighter.binding;
+    if(!party.needsReplacement&&fighter.yawnAt!==undefined&&fighter.yawnAt<=state.turn){
+      state=gymReplaceFighter(state,side,old=>{const {yawnAt,...clean}=old;return clean;});
+      const next=gymApplySleep(state,side,1+Math.floor(roll()*3));
+      record(side+(next===state?' perdeu a sonolência sem dormir.':' adormeceu por yawn.'));state=next;
+    }
     if(fighter.switchLock&&!party.needsReplacement&&!gymActiveSwitchLock(state,side)){
       state=gymReplaceFighter(state,side,old=>{const {switchLock:removed,...clean}=old;return clean;});record(side+' ficou livre do bloqueio de troca.');
     }
