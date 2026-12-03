@@ -887,7 +887,7 @@ export function resolveGymTurn(
     if(!party.needsReplacement&&fighter.yawnAt!==undefined&&fighter.yawnAt<=state.turn){
       state=gymReplaceFighter(state,side,old=>{const {yawnAt,...clean}=old;return clean;});
       const next=gymApplySleep(state,side,1+Math.floor(roll()*3));
-      record(side+(next===state?' perdeu a sonolência sem dormir.':' adormeceu por yawn.'));state=next;
+      const slept=next!==state;state=next;record(side+(slept?' adormeceu por yawn.':' perdeu a sonolência sem dormir.'));
     }
     if(fighter.switchLock&&!party.needsReplacement&&!gymActiveSwitchLock(state,side)){
       state=gymReplaceFighter(state,side,old=>{const {switchLock:removed,...clean}=old;return clean;});record(side+' ficou livre do bloqueio de troca.');
