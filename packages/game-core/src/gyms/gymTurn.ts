@@ -288,10 +288,11 @@ export function resolveGymTurn(
     if(active.status==='sleep'){
       state=gymTickSleep(state,side);
       if((active.sleepActions??0)>0){
-        record(side+' está dormindo e perdeu a ação.');
-        continue;
-      }
-      record(side+' acordou.');
+        if(chosen.move?.name!=='snore'){
+          record(side+' está dormindo e perdeu a ação.');
+          continue;
+        }
+      }else record(side+' acordou.');
     }
     // Paralisia: 25% de não agir, antes de gastar SP ou executar Concentrar.
     // Recolher não é ataque: troca continua possível com as regras normais.
@@ -354,6 +355,9 @@ export function resolveGymTurn(
       if(move.name==='skull-bash')state=gymApplyStageBoost(state,side,{defenseBoosts:1});
       record(side+' preparou '+move.name+' (-'+cost+' SP).');
       continue;
+    }
+    if(move.name==='snore'&&state[side].fighters[state[side].activeIndex]!.status!=='sleep'){
+      record(side+' usou snore, mas está acordado (-'+cost+' SP).');continue;
     }
     if(move.name==='dream-eater'&&target.status!=='sleep'){
       record(side+' usou dream-eater, mas o alvo está acordado (-'+cost+' SP).');continue;

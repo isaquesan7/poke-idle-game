@@ -229,7 +229,7 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
-  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw'].includes(m.name)){
+  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore'].includes(m.name)){
     const canonical=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===canonical.type&&m.category===canonical.category&&m.power===canonical.power&&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
