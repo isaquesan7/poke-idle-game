@@ -37,6 +37,7 @@ export interface GymFighterState {
   readonly lastSkill?:string;
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
+  readonly binding?:Readonly<{moveName:string;sourceIndex:number;expiresAt:number}>;
   /** Server-derived temporary combat view. Original combatant is never replaced. */
   readonly transformation?:GymTransformation;
   readonly disabledSkill?:Readonly<{name:string;actions:number}>;
@@ -132,6 +133,7 @@ function checkFighter(f:GymFighterState):void{
     ||!Number.isSafeInteger(f.confusionTurns??0)||(f.confusionTurns??0)<0
     ||(f.confusionTurns??0)>5
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
+    ||(f.binding!==undefined&&(!['bind','wrap','fire-spin','clamp','sand-tomb'].includes(f.binding.moveName)||!Number.isSafeInteger(f.binding.sourceIndex)||f.binding.sourceIndex<0||f.binding.sourceIndex>2||!Number.isSafeInteger(f.binding.expiresAt)||f.binding.expiresAt<1))
     ||(f.substituteHp!==undefined&&(!Number.isSafeInteger(f.substituteHp)||f.substituteHp<1||f.substituteHp>gymSubstituteCost(f)))
     ||(f.disabledSkill!==undefined&&(!Number.isSafeInteger(f.disabledSkill.actions)||f.disabledSkill.actions<1||f.disabledSkill.actions>5||!(gymEffectiveCombatant(f).moves??[gymEffectiveCombatant(f).move]).some(m=>m.name===f.disabledSkill?.name)))
     ||!Number.isSafeInteger(f.focusUses)||f.focusUses<0
@@ -228,10 +230,24 @@ export function spendGymSp(
     ...active,sp:active.sp-amount
   }));
 }
+/** Binding expires at the end of the last affected round; source must remain active and alive. */
+export function gymActiveBinding(state:GymBattleState,side:GymSide):GymFighterState['binding']{
+ const party=state[side],foe=state[side==='player'?'leader':'player'];
+ const trap=party.fighters[party.activeIndex]!.binding;
+ return trap&&trap.expiresAt>state.turn&&foe.activeIndex===trap.sourceIndex&&foe.fighters[foe.activeIndex]!.hp>0?trap:undefined;
+}
+export function gymClearBindingOnSwitch(state:GymBattleState,side:GymSide):GymBattleState{
+ for(const who of [side,side==='player'?'leader':'player'] as const){
+  const party=state[who];const fighter=party.fighters[party.activeIndex]!;
+  if(fighter.binding){const {binding,...clean}=fighter;state=replaceSide(state,who,updateFighter(party,party.activeIndex,clean));}
+ }
+ return state;
+}
 /** Roar forces a conscious reserve without HP/SP restoration or voluntary quota. */
 export function forceGymSwitch(state:GymBattleState,side:GymSide,toIndex:number):GymBattleState{
- const party=state[side];
+ let party=state[side];
  if(state.outcome!=='ongoing'||party.needsReplacement||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
+ state=gymClearBindingOnSwitch(state,side);party=state[side];
  const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,...clean}=party.fighters[party.activeIndex]!;
  return replaceSide(state,side,{...updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),activeIndex:toIndex});
 }
@@ -255,17 +271,19 @@ export function switchGymPokemon(
   if(incoming.hp===0)return blocked(state,'Não é possível trazer um Pokémon derrotado.');
   const forced=current.needsReplacement;
   if(forced&&outgoing.hp!==0)return blocked(state,'Substituição incoerente.');
+  if(!forced&&gymActiveBinding(state,side))return blocked(state,'Pokémon aprisionado.');
   if(!forced&&(outgoing.hp===0||current.voluntarySwitchesUsed>=
     GYM_SWITCH_RULES.maxVoluntarySwitchesPerSide))
     return blocked(state,'Limite de trocas ou Pokémon ativo derrotado.');
-  let updated=current;
+  state=gymClearBindingOnSwitch(state,side);
+  let updated=state[side];
   let recoveredSp=0;
   if(!forced&&outgoing.retreatRecoveriesUsed<
     GYM_SWITCH_RULES.maxRetreatRecoveryPerPokemon){
     recoveredSp=Math.min(outgoing.maxSp-outgoing.sp,Math.floor(
       outgoing.maxSp*GYM_SWITCH_RULES.retreatSpRecoveryPercent/100));
     updated=updateFighter(updated,current.activeIndex,{
-      ...outgoing,
+      ...updated.fighters[current.activeIndex]!,
       sp:outgoing.sp+recoveredSp,
       // Marcar a oportunidade mesmo se SP estava cheio: evita ping-pong.
       retreatRecoveriesUsed:outgoing.retreatRecoveriesUsed+1

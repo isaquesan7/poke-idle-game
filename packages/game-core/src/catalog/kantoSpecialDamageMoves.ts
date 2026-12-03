@@ -27,6 +27,11 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  submission:{name:'submission',type:'fighting',category:'physical',power:80,accuracy:80,priority:0},
  'jump-kick':{name:'jump-kick',type:'fighting',category:'physical',power:100,accuracy:95,priority:0},
  'high-jump-kick':{name:'high-jump-kick',type:'fighting',category:'physical',power:130,accuracy:90,priority:0},
+ bind:{name:'bind',type:'normal',category:'physical',power:15,accuracy:85,priority:0},
+ wrap:{name:'wrap',type:'normal',category:'physical',power:15,accuracy:90,priority:0},
+ 'fire-spin':{name:'fire-spin',type:'fire',category:'special',power:35,accuracy:85,priority:0},
+ clamp:{name:'clamp',type:'water',category:'physical',power:35,accuracy:85,priority:0},
+ 'sand-tomb':{name:'sand-tomb',type:'ground',category:'physical',power:35,accuracy:85,priority:0},
  'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
@@ -50,6 +55,7 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(kantoBindingMove(name))return 'Aprisiona o alvo por 4 a 5 rodadas, impedindo trocas voluntárias e causando 1/8 do HP máximo por rodada. Termina se o usuário sair do campo.';
  const recoil=kantoRecoilFraction(name);if(recoil)return 'Recebe '+(recoil===1/3?'1/3':'25%')+' do dano efetivamente causado como recuo (mínimo 1 HP).';
  if(kantoCrashMove(name))return 'Se errar, atingir imunidade ou for bloqueado, perde 50% do HP máximo (mínimo 1 HP).';
  if(name==='dream-eater')return 'Só acerta alvos adormecidos; recupera 50% do HP efetivamente retirado do alvo (sem cura por dano ao substituto).';
@@ -80,3 +86,5 @@ export function kantoOnlineSelfBoost(name:string):Readonly<{chance:number;boost:
 /** Recoil/crash follow current move metadata rather than historical Gen III crash damage. */
 export function kantoRecoilFraction(name:string):number{return name==='double-edge'?1/3:name==='take-down'||name==='submission'?1/4:0;}
 export function kantoCrashMove(name:string):boolean{return name==='jump-kick'||name==='high-jump-kick';}
+
+export function kantoBindingMove(name:string):boolean{return ['bind','wrap','fire-spin','clamp','sand-tomb'].includes(name);}
