@@ -235,7 +235,7 @@ export type GymAiDecision=
  */
 export function gymAiDecision(args:{
   readonly actor:Combatant;readonly defender:Combatant;
-  readonly actorHp:number;readonly actorSp:number;
+  readonly actorHp:number;readonly actorSp:number;readonly defenderHp?:number;
   readonly bench:readonly {readonly index:number;readonly combatant:Combatant;readonly hp:number}[];
   readonly consecutiveSwitches?:number;
   /** False quando Concentrar esgotou quotas ou cooldown no motor 3×3. */
@@ -275,7 +275,7 @@ export function gymAiDecision(args:{
   // A propriedade opcional 'moves' deve ser OMITIDA (exactOptionalPropertyTypes).
   const {moves: _loadout,...combatantWithoutSlots}=actor;
   const estimate=(move:KantoMove)=>kantoDamage(
-    {...combatantWithoutSlots,move:gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId),rank:move.name===KANTO_BASIC_ATTACK.name?0:actor.ranks?.[move.name]??(move.name===actor.move.name?actor.rank:0)},defender,.5,.5);
+    {...combatantWithoutSlots,move:gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId),rank:move.name===KANTO_BASIC_ATTACK.name?0:actor.ranks?.[move.name]??(move.name===actor.move.name?actor.rank:0)},defender,.5,.5,1,args.defenderHp??defender.stats.hp);
   // Ataque básico gratuito permanece disponível mesmo com SP esgotado.
   const basicDamage=estimate(KANTO_BASIC_ATTACK).damage;
   const decisions:GymAiDecision[]=[{action:'basic',score:Math.round(

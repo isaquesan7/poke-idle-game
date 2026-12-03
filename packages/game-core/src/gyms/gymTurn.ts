@@ -572,7 +572,7 @@ export function resolveGymTurn(
       const actual=state[defendingSide].fighters[state[defendingSide].activeIndex]!;
       if(actual.hp===0)break;
       const damage=kantoDamage(attacker,defender,roll(),roll(),
-        active.status==='burn'&&move.category==='physical'?.5:1);
+        active.status==='burn'&&move.category==='physical'?.5:1,actual.hp);
       const inflicted=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
       if(actual.substituteHp){
         state=applyGymDirectDamage(state,defendingSide,inflicted);
