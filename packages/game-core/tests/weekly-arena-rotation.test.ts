@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {weeklyArenaRotation,arenaOpponentLevel,arenaTrainingFraction,ARENA_ROTATION_VERSION} from '../src/progression/weeklyArenaRotation.js';
+import {weeklyArenaRotation,arenaOpponentLevel,arenaTrainingFraction,ARENA_ROTATION_VERSION,ARENA_EXPANDED_ROTATION_VERSION,ARENA_EXPANDED_START_MS} from '../src/progression/weeklyArenaRotation.js';
 import {ARENA_WEEK_MS} from '../src/progression/weeklyArena.js';
 import {compatibleMachineSpecies} from '../src/catalog/kantoMachineCompatibility.js';
 import {kantoMachine} from '../src/catalog/kantoMachines.js';
@@ -23,7 +23,7 @@ describe('ARENA02: weekly deterministic legal opponent schedule',()=>{
   for(let week=0;week<16;week++){
    const schedule=weeklyArenaRotation(monday+week*ARENA_WEEK_MS);
    if(!schedule)throw Error('missing schedule week '+week);
-   expect(schedule.version).toBe(ARENA_ROTATION_VERSION);
+   expect(schedule.version).toBe(schedule.weekStartMs>=ARENA_EXPANDED_START_MS?ARENA_EXPANDED_ROTATION_VERSION:ARENA_ROTATION_VERSION);
    expect(schedule.opponents).toHaveLength(40);
    expect(schedule.opponents.filter(x=>x.guardian).map(x=>x.floor)).toEqual([10,20,30,40]);
    expect(schedule.opponents[0]?.level).toBe(5);
@@ -47,7 +47,7 @@ describe('ARENA02: weekly deterministic legal opponent schedule',()=>{
     expect(new Set(p.moves.map(m=>m.name)).size).toBe(p.moves.length);
     expect(p.moves.some(m=>m.category!=='status'&&m.power>0)).toBe(true);
     expect(p.floor<=20?p.tmIds.length===0:p.tmIds.length>0).toBe(true);
-    const native=gymTrainedMoves(p.speciesId,p.level).map(m=>m.name);
+    const native=gymTrainedMoves(p.speciesId,p.level,undefined,schedule.version===ARENA_EXPANDED_ROTATION_VERSION).map(m=>m.name);
     const lessons=p.tmIds.map(id=>{
      const tm=kantoMachine(id)!;
      expect(compatibleMachineSpecies(id)).toContain(p.speciesId);
@@ -72,3 +72,15 @@ describe('Hard rotation',()=>{it('contains 10 fully evolved endgame opponents, a
  for(const p of schedule.opponents){expect(p.level).toBe(100);expect(p.effectTmId).toBeDefined();expect(p.tmIds).toContain(p.effectTmId);expect(compatibleMachineSpecies(p.effectTmId!)).toContain(p.speciesId);expect(p.moves.map(m=>m.name)).toContain(kantoMachine(p.effectTmId!)?.moveName);expect(p.moves.some(m=>m.category!=='status'&&m.power>0)).toBe(true);}
  }
 });});
+
+it('changes native catalogue only at Brasília weekly reset in both modes',()=>{
+ for(const mode of ['normal','hard'] as const){
+  const previous=weeklyArenaRotation(ARENA_EXPANDED_START_MS-ARENA_WEEK_MS,mode)!;
+  const next=weeklyArenaRotation(ARENA_EXPANDED_START_MS,mode)!;
+  expect(previous.version).toBe(ARENA_ROTATION_VERSION);
+  expect(next.version).toBe(ARENA_EXPANDED_ROTATION_VERSION);
+  expect(next).toEqual(weeklyArenaRotation(ARENA_EXPANDED_START_MS,mode));
+  expect(next.opponents).toHaveLength(mode==='normal'?40:10);
+  expect(next.opponents.every(p=>p.moves.every(m=>m.name!=='teleport'))).toBe(true);
+ }
+});

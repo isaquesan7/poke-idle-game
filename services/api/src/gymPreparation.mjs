@@ -50,7 +50,7 @@ export async function inspectNextGym(pool,params){
     const adapter=await loadCombatAdapter();
     if(typeof adapter.canonicalOnlineGymOpeningState!=='function')
       throw new Error('Canonical Gym quote unavailable in private bundle');
-    const opening=adapter.canonicalOnlineGymOpeningState(raw);
+    const opening=adapter.canonicalOnlineGymOpeningState(raw,true);
     if(!opening)return await rollback(client,{status:'unavailable'});
     return await rollback(client,{
       status:'ready',revision,

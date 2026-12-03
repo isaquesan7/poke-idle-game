@@ -66,7 +66,7 @@ export async function reserveNextGym(pool,params){
     const adapter=await loadCombatAdapter();
     if(typeof adapter.canonicalOnlineGymOpeningState!=='function')
       throw new Error('Private Gym bundle unavailable');
-    const opening=adapter.canonicalOnlineGymOpeningState(raw);
+    const opening=adapter.canonicalOnlineGymOpeningState(raw,true);
     if(!opening)return await rollback(client,{status:'unavailable'});
     const p=opening.preparation,b=opening.battle;
     if(p?.version!==1||typeof p.gymId!=='string'||

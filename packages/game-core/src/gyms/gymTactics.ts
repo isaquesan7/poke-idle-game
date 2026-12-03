@@ -8,6 +8,7 @@ import type {Combatant,KantoMove} from '../combat/kantoBattle.js';
 import {kantoDamage,kantoTypeMultiplier} from '../combat/kantoBattle.js';
 import {kantoMaxSp,kantoMoveSpCost,KANTO_BASIC_ATTACK} from '../combat/kantoSkillEnergy.js';
 import {kantoLevelMoves} from '../catalog/kantoLevelMoves.js';
+import {onlineNativeLevelMoves} from '../combat/onlineNativeLevelMoves.js';
 import {kantoSupportMoves,kantoSupportEffect} from '../catalog/kantoSupportMoves.js';
 import {kantoSpecies} from '../catalog/kantoSpecies.js';
 import {gymPsychicLevelMoves} from './gymPsychicMoves.js';
@@ -79,12 +80,12 @@ export function gymTrainerPoints(gymOrder:number,level:number):StatValues{
 /** Só golpes de nível FRLG já executáveis no catálogo, nunca TM preview.
  * Prioriza golpes recentes com cobertura e preserva suporte de cura/controle.
  */
-export function gymLegalMoves(speciesId:number,level:number):readonly KantoMove[]{
+export function gymLegalMoves(speciesId:number,level:number,expanded=false):readonly KantoMove[]{
   if(!kantoSpecies(speciesId)||!Number.isSafeInteger(level)||level<1||level>100)
     throw new RangeError('Espécie/nível inválido.');
-  const candidates=[...kantoLevelMoves(speciesId,level),
+  const candidates=(expanded?[...onlineNativeLevelMoves(speciesId,level)].filter(e=>e.move.name!=='teleport'):[...kantoLevelMoves(speciesId,level),
     ...gymPsychicLevelMoves(speciesId,level),
-    ...kantoSupportMoves(speciesId,level)]
+    ...kantoSupportMoves(speciesId,level)])
     .sort((a,b)=>b.learnedAt-a.learnedAt||a.move.name.localeCompare(b.move.name));
   const seen=new Set<string>();
   const options:KantoMove[]=[];
@@ -177,13 +178,13 @@ export function gymOpponentRanks(speciesId:number,level:number,moves:readonly Ka
 /** Preserve the normal loadout unless more legal attacks are needed to spend
  * the rank budget. Replace the least recent support first, never invent TM.
  */
-export function gymTrainedMoves(speciesId:number,level:number,gymId?:string):readonly KantoMove[]{
+export function gymTrainedMoves(speciesId:number,level:number,gymId?:string,expanded=false):readonly KantoMove[]{
  const signature=gymId?gymSignatureTm(gymId,speciesId)?.move:undefined;
- const moves=[...(signature?[signature]:[]),...gymLegalMoves(speciesId,level).filter(m=>m.name!==signature?.name)].slice(0,4);
+ const moves=[...(signature?[signature]:[]),...gymLegalMoves(speciesId,level,expanded).filter(m=>m.name!==signature?.name)].slice(0,4);
  const {skillPoints,maxRankPerMove}=legacyMoveRankLimits(level);
  const offensive=(m:KantoMove)=>m.category!=='status'&&m.power>0;
  const required=Math.min(4,Math.max(1,Math.ceil(skillPoints/maxRankPerMove)));
- const candidates=[...kantoLevelMoves(speciesId,level),...gymPsychicLevelMoves(speciesId,level)]
+ const candidates=(expanded?[...onlineNativeLevelMoves(speciesId,level)].filter(e=>e.move.name!=='teleport'):[...kantoLevelMoves(speciesId,level),...gymPsychicLevelMoves(speciesId,level)])
   .sort((a,b)=>b.learnedAt-a.learnedAt||a.move.name.localeCompare(b.move.name));
  for(const {move} of candidates){
   if(moves.filter(offensive).length>=required)break;
@@ -203,14 +204,14 @@ export interface GymPreparedOpponent {
   readonly trainer:ReturnType<typeof prepareGymLeader>;
   readonly team:readonly [Combatant,Combatant,Combatant];
 }
-export function prepareGymOpponent(gym:KantoGymDefinition):GymPreparedOpponent{
+export function prepareGymOpponent(gym:KantoGymDefinition,expanded=false):GymPreparedOpponent{
   if(!Number.isSafeInteger(gym.order)||gym.order<1||gym.order>8||gym.team.length!==3)
     throw new RangeError('Definição de ginásio inválida.');
   const trainer=prepareGymLeader(gym);
   const team=gym.team.map(({speciesId,level})=>{
     const species=kantoSpecies(speciesId);
     if(!species)throw new RangeError('Espécie inválida.');
-    const moves=gymTrainedMoves(speciesId,level,gym.id);
+    const moves=gymTrainedMoves(speciesId,level,gym.id,expanded);
     const manual=gymPokemonTraining(speciesId,level,moves);
     const ranks=gymOpponentRanks(speciesId,level,moves);
     return {
