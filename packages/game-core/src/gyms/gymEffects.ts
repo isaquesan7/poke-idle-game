@@ -1,4 +1,4 @@
-import {kantoFixedDamage} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoNonScalingDamage} from '../catalog/kantoSpecialDamageMoves.js';
 /**
  * GYM-02C2b: efeitos de status próprios da equipe 3x3.
  *
@@ -69,7 +69,7 @@ export function gymBreakScreens(state:GymBattleState,side:GymSide):GymBattleStat
  return {...state,[side]:{...state[side],barriers:{...state[side].barriers,reflect:0,'light-screen':0}}};
 }
 export function gymProtectedDamage(state:GymBattleState,side:GymSide,category:string,name:string,damage:number,critical:boolean):number{
- if(damage<=0||critical||kantoFixedDamage(name,1)!==null)return damage;
+ if(damage<=0||critical||kantoNonScalingDamage(name))return damage;
  if((category==='physical'&&gymBarrierActive(state,side,'reflect'))||
     (category==='special'&&gymBarrierActive(state,side,'light-screen')))return Math.max(1,Math.floor(damage/2));
  return damage;
