@@ -19,7 +19,7 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoRecoilFraction,kantoCrashMove} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalInflictedStatus,kantoNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
@@ -345,6 +345,7 @@ export function gymAiDecision(args:{
       decisions.push({action:'move',moveName:move.name,score});
       continue;
     }
+    if(move.name==='dream-eater'&&args.defenderStatus!=='sleep')continue;
     const reactive=kantoReactiveDamageCategory(move.name);
     if(reactive){decisions.push({action:'move',moveName:move.name,score:defender.move.category===reactive&&kantoTypeMultiplier(move.type,defender.types)>0&&actorHp>actor.stats.hp*.35?24:-100});continue;}
     // Dano previsível com rolls médios fixos, nunca os futuros resultados do RNG.
@@ -357,6 +358,8 @@ export function gymAiDecision(args:{
         +(expected.damage>=defender.stats.hp?30:0)
         +(actor.stats.speed>defender.stats.speed?accuracy*kantoOnlineFlinchChance(move.name)*.15:0)
         +accuracy*kantoOnlineFreezeChance(move.name)*.15
+        +(move.name==='dream-eater'&&!(args.targetSubstituteHp??0)?Math.round(100*Math.min(actor.stats.hp-actorHp,Math.min(args.defenderHp??defender.stats.hp,damage)/2)/actor.stats.hp):0)
+        -Math.round(100*(Math.min(args.targetSubstituteHp||args.defenderHp||defender.stats.hp,damage)*kantoRecoilFraction(move.name)+(kantoCrashMove(move.name)?(1-accuracy)*actor.stats.hp/2:0))/Math.max(1,actorHp))
         -(cost/5);
     decisions.push({action:'move',moveName:move.name,score});
   }

@@ -7,14 +7,14 @@
  */
 import type {Combatant,KantoMove,KantoBattleVisualFrame} from '../combat/kantoBattle.js';
 import {kantoDamage,kantoTypeMultiplier} from '../combat/kantoBattle.js';
-import {gymCleanseStatus,gymApplyStatus,gymDropStat,gymApplyStageBoost,GYM_EMPTY_EFFECTS,
+import {gymReplaceFighter,gymCleanseStatus,gymApplyStatus,gymDropStat,gymApplyStageBoost,GYM_EMPTY_EFFECTS,
   gymApplyConfusion,gymTickConfusion,gymConfusionSelfDamage,
   gymApplySleep,gymTickSleep,gymApplyToxic,gymTickToxic,gymCalmMind,gymSpecialStat,gymBulkUp,gymSteelWingBoost,gymOverheatDrop,gymBarrierActive,gymSetBarrier,gymBreakScreens,gymProtectedDamage,gymProtectAttempt,gymPendingAction,gymRestSleep,gymTaunt,gymTickTaunt,gymDoubleTeam,gymAccuracyAfterEvasion,gymThaw,gymTorment,gymRememberSkill,gymDisable,gymTickDisable,gymDropAccuracy} from './gymEffects.js';
 import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeatherDamage,gymWeatherResidual} from './gymWeather.js';
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost,kantoRecoilFraction,kantoCrashMove,kantoBindingMove} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalInflictedStatus,kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
@@ -23,7 +23,7 @@ import {kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect} from '../combat/kan
 import {kantoRollHitCount} from '../combat/kantoMultiHit.js';
 import {kantoSupportEffect} from '../catalog/kantoSupportMoves.js';
 import {kantoMoveSpCost,KANTO_BASIC_ATTACK,KANTO_SP_BALANCE} from '../combat/kantoSkillEnergy.js';
-import {applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
+import {gymActiveBinding,applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
 import type {GymBattleState,GymSide,GymFighterState} from './gymBattleState.js';
 
 export const GYM_MAX_TURNS=120;
@@ -109,6 +109,7 @@ function validateAction(
   if(action.kind==='switch'){
     if(!Number.isSafeInteger(action.toIndex)||action.toIndex<0||action.toIndex>2
       ||action.toIndex===party.activeIndex
+      ||gymActiveBinding(state,side)
       ||party.voluntarySwitchesUsed>=3
       ||party.fighters[action.toIndex]?.hp===0)return null;
     return {action,move:null,priority:6};
@@ -353,6 +354,14 @@ export function resolveGymTurn(
       record(side+' preparou '+move.name+' (-'+cost+' SP).');
       continue;
     }
+    if(move.name==='dream-eater'&&target.status!=='sleep'){
+      record(side+' usou dream-eater, mas o alvo está acordado (-'+cost+' SP).');continue;
+    }
+    const crash=()=>{
+      const fighter=state[side].fighters[state[side].activeIndex]!;
+      const loss=Math.min(fighter.hp,Math.max(1,Math.floor(fighter.combatant.stats.hp/2)));
+      state=applyGymDamage(state,side,loss);record(side+' sofreu '+loss+' HP de dano por falhar '+move.name+'.');
+    };
     const sacrifice=kantoSacrificeMove(move.name);
     const selfKo=(damage:number,why:string)=>{
       const ownHp=state[side].fighters[state[side].activeIndex]!.hp;
@@ -373,17 +382,20 @@ export function resolveGymTurn(
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
     if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0,active.effects?.accuracyDrops??0))){
       if(sacrifice){selfKo(0,'errou');continue;}
+      if(kantoCrashMove(move.name))crash();
       record(side+' errou '+move.name+' (-'+cost+' SP).');
       continue;
     }
     if(!selfDirected&&protectedSides.has(defendingSide)){
       if(sacrifice){selfKo(0,'bloqueado por Protect');continue;}
+      if(kantoCrashMove(move.name))crash();
       record(defendingSide+' bloqueou '+move.name+' com Protect (-'+cost+' SP).');
       continue;
     }
     // Dig is underground until the forced attack or an interrupted attempt.
     if(!selfDirected&&target.pendingAction==='dig'&&move.name!=='earthquake'&&move.name!=='magnitude'){
       if(sacrifice){selfKo(0,'alvo no subsolo');continue;}
+      if(kantoCrashMove(move.name))crash();
       record(defendingSide+' evitou '+move.name+' enquanto estava no subsolo.');
       continue;
     }
@@ -588,6 +600,22 @@ export function resolveGymTurn(
       const damage=kantoDamage(attacker,defender,roll(),roll(),
         active.status==='burn'&&move.category==='physical'?.5:1,actual.hp);
       const inflicted=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
+      const recoilFraction=kantoRecoilFraction(move.name);
+      if(recoilFraction>0){
+        const dealt=Math.min(actual.substituteHp??actual.hp,inflicted);
+        const own=state[side].fighters[state[side].activeIndex]!;
+        const recoil=dealt>0?Math.min(own.hp,Math.max(1,Math.floor(dealt*recoilFraction))):0;
+        if(actual.substituteHp){state=applyGymDirectDamage(state,defendingSide,inflicted);if(recoil>0)state=applyGymDamage(state,side,recoil);}
+        else{
+          state=applyGymResidual(state,side==='player'?{player:recoil,leader:inflicted}:{player:inflicted,leader:recoil});
+          if(dealt>0)directDamage.set(defendingSide,{category:move.category,amount:dealt});
+        }
+        record(side+' usou '+move.name+' e causou '+dealt+' HP'+(actual.substituteHp?' ao substituto':'')+' (-'+cost+' SP).',{moveName:move.name,moveType:move.type,critical:damage.critical,effectiveness:damage.effectiveness,hitIndex:hit,hitTotal:hits});
+        if(recoil>0)record(side+' sofreu '+recoil+' HP de recuo.');
+        if(state.outcome==='draw')record('Empate: ambos os times desmaiaram.');
+        break;
+      }
+      if(kantoCrashMove(move.name)&&inflicted===0){record(side+' usou '+move.name+' sem causar dano (-'+cost+' SP).');crash();break;}
       if(actual.substituteHp){
         state=applyGymDirectDamage(state,defendingSide,inflicted);
         if(inflicted>0)decoyHit=true;
@@ -618,6 +646,17 @@ export function resolveGymTurn(
       }
       if(damage.damage===0)break;
     }
+    if(kantoRecoilFraction(move.name)>0||kantoCrashMove(move.name)&&!directHit&&!decoyHit){
+      if(state[side].needsReplacement)record(side+' sofreu KO: aguarda substituição grátis.');
+      if(state[defendingSide].needsReplacement)record(defendingSide+' sofreu KO: aguarda substituição grátis.');
+      continue;
+    }
+    if(move.name==='dream-eater'&&directHit&&state.outcome==='ongoing'){
+      const actualLoss=target.hp-state[defendingSide].fighters[state[defendingSide].activeIndex]!.hp;
+      const current=state[side].fighters[state[side].activeIndex]!;
+      const restored=Math.min(current.combatant.stats.hp-current.hp,Math.max(1,Math.floor(actualLoss/2)));
+      if(restored>0){state=healGymHp(state,side,restored);record(side+' drenou '+restored+' HP com dream-eater.');}
+    }
     // Self effects occur even if this attack KOs a target with reserves.
     if(state.outcome==='ongoing'&&(directHit||decoyHit)){
       if(move.name==='hyper-beam'){
@@ -647,6 +686,11 @@ export function resolveGymTurn(
     }else if(state.outcome==='ongoing'&&(!target.substituteHp||directHit)){
       const hitTarget=state[defendingSide].fighters[state[defendingSide].activeIndex]!;
       const landed=hitTarget.hp<target.hp;
+      if(landed&&kantoBindingMove(move.name)&&!gymActiveBinding(state,defendingSide)){
+        const rounds=4+Math.floor(roll()*2);
+        state=gymReplaceFighter(state,defendingSide,old=>({...old,binding:{moveName:move.name,sourceIndex:state[side].activeIndex,expiresAt:state.turn+rounds}}));
+        record(defendingSide+' foi aprisionado por '+move.name+' por '+rounds+' rodadas.');
+      }
       if(landed&&move.name==='secret-power'&&roll()<.3){
         const effect=gymSecretPowerEffect(state.regionId);
         const before=state;
@@ -739,14 +783,18 @@ export function resolveGymTurn(
       return gymWeatherResidual(weather,gymEffectiveCombatant(fighter).types,gymEffectiveCombatant(fighter).stats.hp);
     };
     const weatherAmounts={player:climate('player'),leader:climate('leader')};
-    const amounts={player:amount('player')+weatherAmounts.player,leader:amount('leader')+weatherAmounts.leader};
+    const bindingAmounts={player:0,leader:0};
+    for(const side of ['player','leader'] as const){
+      if(gymActiveBinding(state,side))bindingAmounts[side]=Math.max(1,Math.floor(state[side].fighters[state[side].activeIndex]!.combatant.stats.hp/8));
+    }
+    const amounts={player:amount('player')+weatherAmounts.player+bindingAmounts.player,leader:amount('leader')+weatherAmounts.leader+bindingAmounts.leader};
     if(amounts.player>0||amounts.leader>0){
       const residuals=(['player','leader'] as const).flatMap(side=>{
         if(amounts[side]<=0)return [];
         const fighter=state[side].fighters[state[side].activeIndex]!;
         return [{side,amount:Math.min(fighter.hp,amounts[side]),
           text:side+' sofreu '+Math.min(fighter.hp,amounts[side])+
-            ' dano residual ('+[...(amount(side)>0?[fighter.toxicStage!==undefined?'toxic':fighter.status]:[]),...(weatherAmounts[side]>0?[weather]:[])].join(' + ')+').'}];
+            ' dano residual ('+[...(amount(side)>0?[fighter.toxicStage!==undefined?'toxic':fighter.status]:[]),...(weatherAmounts[side]>0?[weather]:[]),...(bindingAmounts[side]>0?[gymActiveBinding(state,side)?.moveName]:[])].join(' + ')+').'}];
       });
       for(const event of residuals){
         if(state[event.side].fighters[state[event.side].activeIndex]!.toxicStage!==undefined)
@@ -757,6 +805,12 @@ export function resolveGymTurn(
         record(event.text,{kind:'residual',
           target:event.side==='player'?'player':'wild',amount:event.amount});
       if(state.outcome==='draw')record('Empate: ambos os times desmaiaram.');
+    }
+  }
+  if(state.outcome==='ongoing')for(const side of ['player','leader'] as const){
+    const party=state[side];const binding=party.fighters[party.activeIndex]!.binding;
+    if(binding&&!party.needsReplacement&&(!gymActiveBinding(state,side)||binding.expiresAt===state.turn+1)){
+      state=gymReplaceFighter(state,side,old=>{const {binding:removed,...clean}=old;return clean;});record(side+' ficou livre do aprisionamento.');
     }
   }
   if(gymActiveWeather(state)&&state.weather?.expiresAt===state.turn+1)record('O clima terminou.');
