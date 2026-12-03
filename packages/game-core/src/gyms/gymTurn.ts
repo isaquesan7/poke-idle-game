@@ -7,7 +7,7 @@
  */
 import type {Combatant,KantoMove,KantoBattleVisualFrame} from '../combat/kantoBattle.js';
 import {kantoDamage,kantoTypeMultiplier} from '../combat/kantoBattle.js';
-import {gymApplyStatus,gymDropStat,gymApplyStageBoost,GYM_EMPTY_EFFECTS,
+import {gymCleanseStatus,gymApplyStatus,gymDropStat,gymApplyStageBoost,GYM_EMPTY_EFFECTS,
   gymApplyConfusion,gymTickConfusion,gymConfusionSelfDamage,
   gymApplySleep,gymTickSleep,gymApplyToxic,gymTickToxic,gymCalmMind,gymSpecialStat,gymBulkUp,gymSteelWingBoost,gymOverheatDrop,gymBarrierActive,gymSetBarrier,gymBreakScreens,gymProtectedDamage,gymProtectAttempt,gymPendingAction,gymRestSleep,gymTaunt,gymTickTaunt,gymDoubleTeam,gymAccuracyAfterEvasion,gymThaw,gymTorment,gymRememberSkill,gymDisable,gymTickDisable,gymDropAccuracy} from './gymEffects.js';
 import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeatherDamage,gymWeatherResidual} from './gymWeather.js';
@@ -15,7 +15,7 @@ import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
 import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost} from '../catalog/kantoSpecialDamageMoves.js';
-import {kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
+import {kantoNaturalInflictedStatus,kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
 import {gymPsychicSecondary} from './gymPsychicMoves.js';
@@ -369,7 +369,7 @@ export function resolveGymTurn(
     const supportEffect=kantoSupportEffect(move.name);
     const boost=kantoStageBoost(move.name);
     const extended=kantoExtendedSupport(move.name);
-    const selfDirected=extended==='substitute'||extended==='heal'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','rest','double-team','snatch'].includes(move.name);
+    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','rest','double-team','snatch'].includes(move.name);
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
     if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0,active.effects?.accuracyDrops??0))){
       if(sacrifice){selfKo(0,'errou');continue;}
@@ -413,6 +413,15 @@ export function resolveGymTurn(
         state=healGymHp(state,recipient,healing);
         record(recipient+' usou '+move.name+' e recuperou HP (-'+cost+' SP).');
         continue;
+      }
+      if(extended==='cleanse'){
+        const next=gymCleanseStatus(state,recipient,move.name==='aromatherapy');
+        record(recipient+' usou '+move.name+(next===state?': sem efeito.':' e removeu condições de status.'));state=next;continue;
+      }
+      if(extended==='inflict-status'){
+        const status=kantoNaturalInflictedStatus(move.name)!;
+        const next=status==='sleep'?(target.status===null?gymApplySleep(state,defendingSide,1+Math.floor(roll()*3)):state):gymApplyStatus(state,defendingSide,status);
+        record(side+' usou '+move.name+(next===state?': sem efeito.':' e aplicou '+status+'.'));state=next;continue;
       }
       if(extended==='confusion'){
         const next=gymApplyConfusion(state,defendingSide,2+Math.floor(roll()*4));

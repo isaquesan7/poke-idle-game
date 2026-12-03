@@ -94,6 +94,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
   const scarcity=.45*(45-pp);
   if(move.category==='status'){
     const weights:Readonly<Record<string,number>>={
+      refresh:16,aromatherapy:22,sing:18,'lovely-kiss':18,'poison-gas':14,'will-o-wisp':16,
       growl:10,'tail-whip':10,leer:10,
       'poison-powder':14,'thunder-wave':16,'stun-spore':16,glare:16,
       hypnosis:18,'sleep-powder':18,spore:20,

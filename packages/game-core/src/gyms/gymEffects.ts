@@ -272,3 +272,15 @@ export function gymTickSleep(state:GymBattleState,side:GymSide):GymBattleState{
       {...old,status:null,sleepActions:0};
   });
 }
+
+/** Cleanse only major status, not volatile effects, HP, SP or knocked-out members. */
+export function gymCleanseStatus(state:GymBattleState,side:GymSide,team:boolean):GymBattleState{
+ const party=state[side];
+ const clean=(f:GymFighterState):GymFighterState=>{
+  if(f.hp<=0||f.status===null||(!team&&!['burn','poison','paralysis'].includes(f.status)))return f;
+  const {toxicStage,...rest}=f;return {...rest,status:null,sleepActions:0};
+ };
+ if(!team)return gymReplaceFighter(state,side,clean);
+ const fighters:[GymFighterState,GymFighterState,GymFighterState]=[clean(party.fighters[0]),clean(party.fighters[1]),clean(party.fighters[2])];
+ return fighters.every((f,i)=>f===party.fighters[i])?state:{...state,[side]:{...party,fighters}};
+}
