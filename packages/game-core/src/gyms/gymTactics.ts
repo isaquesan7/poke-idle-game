@@ -19,7 +19,7 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
@@ -350,6 +350,8 @@ export function gymAiDecision(args:{
     const score=kantoSacrificeMove(move.name)&& (actorHp>actor.stats.hp*.25||!bench.some(b=>b.hp>0))?-100:expected.effectiveness===0?-100
       :Math.round(100*damage/Math.max(1,defender.stats.hp))
         +(expected.damage>=defender.stats.hp?30:0)
+        +(actor.stats.speed>defender.stats.speed?accuracy*kantoOnlineFlinchChance(move.name)*.15:0)
+        +accuracy*kantoOnlineFreezeChance(move.name)*.15
         -(cost/5);
     decisions.push({action:'move',moveName:move.name,score});
   }

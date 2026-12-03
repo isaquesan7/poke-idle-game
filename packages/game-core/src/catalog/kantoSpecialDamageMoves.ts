@@ -1,5 +1,14 @@
 import type {KantoMove} from '../combat/kantoBattle.js';
 export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Object.freeze({
+ 'ice-punch':{name:'ice-punch',type:'ice',category:'physical',power:75,accuracy:100,priority:0},
+ 'rolling-kick':{name:'rolling-kick',type:'fighting',category:'physical',power:60,accuracy:85,priority:0},
+ 'headbutt':{name:'headbutt',type:'normal',category:'physical',power:70,accuracy:100,priority:0},
+ 'bite':{name:'bite',type:'dark',category:'physical',power:60,accuracy:100,priority:0},
+ 'bone-club':{name:'bone-club',type:'ground',category:'physical',power:65,accuracy:85,priority:0},
+ 'waterfall':{name:'waterfall',type:'water',category:'physical',power:80,accuracy:100,priority:0},
+ 'hyper-fang':{name:'hyper-fang',type:'normal',category:'physical',power:80,accuracy:90,priority:0},
+ 'powder-snow':{name:'powder-snow',type:'ice',category:'special',power:40,accuracy:100,priority:0},
+ 'astonish':{name:'astonish',type:'ghost',category:'physical',power:30,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
  'seismic-toss':{name:'seismic-toss',type:'fighting',category:'physical',power:0,accuracy:100,priority:0},
@@ -22,5 +31,13 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ const flinch=kantoOnlineFlinchChance(name),freeze=kantoOnlineFreezeChance(name);
+ if(flinch)return flinch+'% de chance de fazer o alvo perder a ação se ainda não agiu.';
+ if(freeze)return freeze+'% de chance de congelar o alvo (exceto sob sol intenso).';
  return name==='low-kick'?'Poder variável de 20 a 120 conforme o peso do alvo; custo de SP fixo.':name==='super-fang'?'Retira metade do HP atual do alvo (mínimo 1), respeitando imunidades. Sem crítico ou aprimoramento de poder.':kantoHighCriticalMove(name)?'Chance de crítico dobrada (12,5% em vez de 6,25%).':name==='seismic-toss'?'Dano fixo igual ao nível do usuário, respeitando imunidades.':name==='sonic-boom'?'Dano fixo de 20 HP, respeitando imunidades.':name==='dragon-rage'?'Dano fixo de 40 HP, respeitando imunidades.':kantoSacrificeMove(name)?'Dano elevado; o usuário desmaia mesmo se errar ou o alvo se proteger.':kantoReactiveDamageCategory(name)?'Devolve o dobro do dano direto '+(name==='counter'?'físico':'especial')+' recebido nesta rodada.':null;
 }
+
+/** Immediate secondary effects for the expanded online natural catalogue. */
+const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30});
+export function kantoOnlineFlinchChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?0:ONLINE_SECONDARY_CHANCES[name]??0;}
+export function kantoOnlineFreezeChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?ONLINE_SECONDARY_CHANCES[name]??0:0;}

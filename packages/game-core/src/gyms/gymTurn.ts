@@ -14,7 +14,7 @@ import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeat
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
@@ -636,7 +636,12 @@ export function resolveGymTurn(
       if(landed&&move.type==='fire'&&hitTarget.status==='freeze'){
         state=gymThaw(state,defendingSide);record(defendingSide+' descongelou pelo ataque de fogo.');
       }
-      const effect=move.name==='thunder'?(landed?{kind:'status' as const,status:'paralysis' as const,chance:30}:null)
+      const flinchChance=kantoOnlineFlinchChance(move.name);
+      if(landed&&side===first&&flinchChance>0&&roll()*100<flinchChance){
+        flinched.add(defendingSide);record(defendingSide+' recuou após '+move.name+'.');
+      }
+      const freezeChance=kantoOnlineFreezeChance(move.name);
+      const effect=freezeChance>0?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:freezeChance}:null):move.name==='thunder'?(landed?{kind:'status' as const,status:'paralysis' as const,chance:30}:null)
         :['ice-beam','blizzard'].includes(move.name)?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:10}:null)
         :kantoMoveSecondaryEffect(move.name);
       if(effect?.kind==='drain'){

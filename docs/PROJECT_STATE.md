@@ -2858,3 +2858,8 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 ## MOVES18 — Low Kick (03/12/2026)
 - #365 integrado 84520ba94556cc0b8887a42d4872ad459b5d194f, três workflows acionados SUCCESS (47024912859/47024912854/47024913100); proprietário confirmou atualização do SHA, deploy ainda não verificado nesta etapa.
 - Low Kick natural FRLG (efeito 197), Mankey nv6, Primeape/Machop/Machoke/Machamp nv1; peso das 151 espécies e quatro Megas no pokemon.csv fixado, cálculo 20/40/60/80/100/120 por hectogramas no motor comum, ranks e modificadores normais. Ficha de referência 60 para custo SP fixo 22 e seleção de NPC, descrição informa poder variável; preview legado rejeita. CI obrigatório antes de merge/publicação. Sem SQL, cadastro ou economia novos.
+
+
+## MOVES19 — efeitos de recuo e congelamento (03/12/2026)
+- #366 integrado 76787b4e92d29ea1bb0f8641f428f61255b33b3b, três CI SUCCESS 47027535294/47027535229/47027535273; deploy ainda não confirmado.
+- Candidata: Bite, Rolling Kick, Headbutt, Bone Club, Waterfall, Hyper Fang, Astonish (efeito 32) e Ice Punch/Powder Snow (efeito 6) por level-up FRLG, metadados modernos do snapshot, recuo só após dano real e antes de ação do alvo; congelamento respeita sol e imunidade Ice. IA estima chance, custo SP usa adicional secundário existente, Pokédex descreve efeito, preview legado rejeita. Testes de aprendizado e turno real. CI obrigatório; sem SQL, cadastro, economia ou alterações manuais na Pokédex. Próximo: efeitos de redução de stats e outros suportes naturais.
