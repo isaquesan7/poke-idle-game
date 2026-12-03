@@ -243,6 +243,7 @@ export function gymAiDecision(args:{
   readonly defenderStatus?:string|null;
   readonly actorStatus?:string|null;
   readonly ownStatusCount?:number;
+  readonly hazeBenefit?:number;
   readonly evasionStage?:number;
   readonly targetEvasionStage?:number;
   readonly targetTauntActions?:number;
@@ -294,6 +295,7 @@ export function gymAiDecision(args:{
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
         const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
+          extended==='haze'?((args.hazeBenefit??0)>0?Math.min(60,15*(args.hazeBenefit??0)):-100):
           extended==='cleanse'?(move.name==='aromatherapy'?(args.ownStatusCount??(args.actorStatus?1:0))>0?45:-100:['burn','poison','paralysis'].includes(args.actorStatus??'')?40:-100):
           extended==='inflict-status'?((args.targetSubstituteHp??0)>0||args.defenderStatus||kantoNaturalInflictedStatus(move.name)==='burn'&&defender.types.includes('fire')||kantoNaturalInflictedStatus(move.name)==='poison'&&defender.types.some(t=>t==='poison'||t==='steel')?-100:Math.round(35*move.accuracy/100)):
           extended==='metronome'?(ratio>.3?24:12):

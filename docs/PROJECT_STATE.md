@@ -2892,3 +2892,8 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 
 ## MOVES26 — aprisionamento (03/12/2026)
 - #368 HEAD 85448346e76fced3c9f9f6b448d40bb10e7cd66a três workflows SUCCESS 47103627673/47103627700/47103627845. Consolidada: Bind/Wrap/Fire Spin/Clamp/Sand Tomb, dano inicial e efeito temporário 4–5 rodadas, 1/8 HP máximo residual (mínimo1) inclusive rodada inicial, seguindo regra moderna escolhida. Bloqueia troca voluntária via catálogo legal e writer de troca; Roar/KO não bloqueados. Sai do campo ou KO do aplicador encerra; sem reaplicar duração enquanto ativa, sem efeito através de substituto/imunidade. Resíduo junto ao clima/status com KO simultâneo, SP secundário padrão, Pokédex automática e preview legado rejeita. Testes de aprendizado, residual, bloqueio e saída do aplicador. CI obrigatório antes de merge. Próximo: publicar pacote após CI, depois demais efeitos naturais. Sem SQL/cadastro/economia.
+
+
+## MOVES27 — suportes defensivos naturais (03/12/2026)
+- #368 integrado 49a27c23e08b9ac7a47930957b71107130d334f1, três CI SUCCESS 47108985729/47108985719/47108986036. Railway Web e62a398a-aaf9-4c2a-a61b-f6d033234702 e API 08e39f5f-1a82-419a-b1c1-fbdd64a52340 SUCCESS no SHA; gateway alteração aprovada aplicada, deploy acionado, sucesso final ainda não verificado.
+- Haze zera estágios dos ativos, sem status/HP/SP; Minimize +2 evasão com cap6 (regra moderna), Detect compartilha Protect, Whirlwind reutiliza Roar sem recuperação. IA reutiliza heurísticas e Haze considera vantagem de remover estágios. Pokédex, custo SP e learnsets FRLG, sem autorização nova de TM. Regressões de níveis e turnos reais. CI obrigatório. Próximo: efeitos condicionais e suportes naturais restantes. Sem SQL/cadastro/economia.

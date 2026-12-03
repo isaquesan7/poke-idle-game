@@ -16,5 +16,5 @@ export function gymSecretPowerEffect(regionId:number|undefined):SecretPowerEffec
  }
 }
 export function gymSnatchable(name:string):boolean{
- return name==='substitute'||kantoExtendedSupport(name)==='heal'||kantoExtendedSupport(name)==='cleanse'||!!kantoStageBoost(name)||['recover','rest','bulk-up','calm-mind','double-team','reflect','light-screen','safeguard'].includes(name);
+ return name==='substitute'||kantoExtendedSupport(name)==='heal'||kantoExtendedSupport(name)==='cleanse'||!!kantoStageBoost(name)||['recover','rest','bulk-up','calm-mind','double-team','minimize','reflect','light-screen','safeguard'].includes(name);
 }
