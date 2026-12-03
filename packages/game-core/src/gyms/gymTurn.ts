@@ -379,7 +379,7 @@ export function resolveGymTurn(
     const supportEffect=kantoSupportEffect(move.name);
     const boost=kantoStageBoost(move.name);
     const extended=kantoExtendedSupport(move.name);
-    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
+    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
     if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0,active.effects?.accuracyDrops??0))){
       if(sacrifice){selfKo(0,'errou');continue;}
@@ -431,6 +431,19 @@ export function resolveGymTurn(
         state=healGymHp(state,recipient,healing);
         record(recipient+' usou '+move.name+' e recuperou HP (-'+cost+' SP).');
         continue;
+      }
+      if(extended==='no-effect'){
+        record(side+' usou '+move.name+', mas nada aconteceu.');continue;
+      }
+      if(extended==='copy-stages'){
+        state=gymReplaceFighter(state,side,old=>({...old,effects:{...(target.effects??GYM_EMPTY_EFFECTS)}}));
+        record(side+' copiou os estágios do alvo com psych-up.');continue;
+      }
+      if(extended==='confuse-boost'){
+        state=gymApplyStageBoost(state,defendingSide,move.name==='swagger'?{attackBoosts:2}:{specialAttackBoosts:1});
+        const next=gymApplyConfusion(state,defendingSide,2+Math.floor(roll()*4));
+        const applied=next!==state;state=next;
+        record(side+' usou '+move.name+' e elevou o atributo do alvo'+(applied?' e o confundiu.':'.'));continue;
       }
       if(extended==='haze'){
         for(const who of ['player','leader'] as const)state=gymReplaceFighter(state,who,old=>({...old,effects:{...GYM_EMPTY_EFFECTS}}));
