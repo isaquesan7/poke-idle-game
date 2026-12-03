@@ -603,8 +603,9 @@ export function resolveGymTurn(
       const actual=state[defendingSide].fighters[state[defendingSide].activeIndex]!;
       if(actual.hp===0)break;
       const damage=kantoDamage(attacker,defender,roll(),roll(),
-        active.status==='burn'&&move.category==='physical'?.5:1,actual.hp);
-      const inflicted=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
+        active.status==='burn'&&move.category==='physical'?.5:1,actual.hp,active.hp,(directDamage.get(side)?.amount??0)>0);
+      const computed=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
+      const inflicted=move.name==='false-swipe'&&!actual.substituteHp?Math.min(computed,Math.max(0,actual.hp-1)):computed;
       const recoilFraction=kantoRecoilFraction(move.name);
       if(recoilFraction>0){
         const dealt=Math.min(actual.substituteHp??actual.hp,inflicted);

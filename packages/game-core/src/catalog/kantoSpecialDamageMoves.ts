@@ -32,6 +32,12 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  'fire-spin':{name:'fire-spin',type:'fire',category:'special',power:35,accuracy:85,priority:0},
  clamp:{name:'clamp',type:'water',category:'physical',power:35,accuracy:85,priority:0},
  'sand-tomb':{name:'sand-tomb',type:'ground',category:'physical',power:35,accuracy:85,priority:0},
+ 'false-swipe':{name:'false-swipe',type:'normal',category:'physical',power:40,accuracy:100,priority:0},
+ endeavor:{name:'endeavor',type:'normal',category:'physical',power:0,accuracy:100,priority:0},
+ flail:{name:'flail',type:'normal',category:'physical',power:80,accuracy:100,priority:0},
+ reversal:{name:'reversal',type:'fighting',category:'physical',power:80,accuracy:100,priority:0},
+ revenge:{name:'revenge',type:'fighting',category:'physical',power:60,accuracy:100,priority:-4},
+ 'vital-throw':{name:'vital-throw',type:'fighting',category:'physical',power:70,accuracy:100,priority:-1},
  'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
@@ -49,12 +55,17 @@ export function kantoFixedDamage(name:string,level:number,targetHp?:number):numb
  if(name==='super-fang')return targetHp===undefined?null:Math.max(1,Math.floor(targetHp/2));
  return name==='night-shade'||name==='seismic-toss'?level:name==='sonic-boom'?20:name==='dragon-rage'?40:null;
 }
-export function kantoNonScalingDamage(name:string):boolean{return name==='super-fang'||kantoFixedDamage(name,1)!==null;}
+export function kantoNonScalingDamage(name:string):boolean{return name==='endeavor'||name==='super-fang'||kantoFixedDamage(name,1)!==null;}
 /** Exact FRLG level-up snapshot effect 44 (high critical rate). */
 export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='false-swipe')return 'Não reduz o HP do adversário abaixo de 1.';
+ if(name==='endeavor')return 'Reduz o HP atual do alvo ao HP atual do usuário se o alvo tiver mais HP; respeita imunidades.';
+ if(name==='flail'||name==='reversal')return 'Poder de 20 a 200 conforme o HP restante do usuário; custo SP fixo.';
+ if(name==='revenge')return 'Poder dobra se o usuário recebeu dano direto nesta rodada.';
+ if(name==='vital-throw')return 'Ignora alterações de precisão e evasão; prioridade -1.';
  if(kantoBindingMove(name))return 'Aprisiona o alvo por 4 a 5 rodadas, impedindo trocas voluntárias e causando 1/8 do HP máximo por rodada. Termina se o usuário sair do campo.';
  const recoil=kantoRecoilFraction(name);if(recoil)return 'Recebe '+(recoil===1/3?'1/3':'25%')+' do dano efetivamente causado como recuo (mínimo 1 HP).';
  if(kantoCrashMove(name))return 'Se errar, atingir imunidade ou for bloqueado, perde 50% do HP máximo (mínimo 1 HP).';
@@ -88,3 +99,10 @@ export function kantoRecoilFraction(name:string):number{return name==='double-ed
 export function kantoCrashMove(name:string):boolean{return name==='jump-kick'||name==='high-jump-kick';}
 
 export function kantoBindingMove(name:string):boolean{return ['bind','wrap','fire-spin','clamp','sand-tomb'].includes(name);}
+
+export function kantoLowHpPower(hp:number,maxHp:number):number{
+ if(!Number.isSafeInteger(hp)||!Number.isSafeInteger(maxHp)||hp<1||hp>maxHp)throw new RangeError('HP atual inválido.');
+ const ratio=Math.floor(48*hp/maxHp);
+ return ratio<2?200:ratio<5?150:ratio<10?100:ratio<17?80:ratio<33?40:20;
+}
+export function kantoConditionalDamageMove(name:string):boolean{return ['false-swipe','endeavor','flail','reversal','revenge','vital-throw'].includes(name);}
