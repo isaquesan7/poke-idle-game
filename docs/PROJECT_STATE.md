@@ -2892,3 +2892,17 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 
 ## MOVES26 — aprisionamento (03/12/2026)
 - #368 HEAD 85448346e76fced3c9f9f6b448d40bb10e7cd66a três workflows SUCCESS 47103627673/47103627700/47103627845. Consolidada: Bind/Wrap/Fire Spin/Clamp/Sand Tomb, dano inicial e efeito temporário 4–5 rodadas, 1/8 HP máximo residual (mínimo1) inclusive rodada inicial, seguindo regra moderna escolhida. Bloqueia troca voluntária via catálogo legal e writer de troca; Roar/KO não bloqueados. Sai do campo ou KO do aplicador encerra; sem reaplicar duração enquanto ativa, sem efeito através de substituto/imunidade. Resíduo junto ao clima/status com KO simultâneo, SP secundário padrão, Pokédex automática e preview legado rejeita. Testes de aprendizado, residual, bloqueio e saída do aplicador. CI obrigatório antes de merge. Próximo: publicar pacote após CI, depois demais efeitos naturais. Sem SQL/cadastro/economia.
+
+
+## MOVES27 — suportes defensivos naturais (03/12/2026)
+- #368 integrado 49a27c23e08b9ac7a47930957b71107130d334f1, três CI SUCCESS 47108985729/47108985719/47108986036. Railway Web e62a398a-aaf9-4c2a-a61b-f6d033234702 e API 08e39f5f-1a82-419a-b1c1-fbdd64a52340 SUCCESS no SHA; gateway alteração aprovada aplicada, deploy acionado, sucesso final ainda não verificado.
+- Haze zera estágios dos ativos, sem status/HP/SP; Minimize +2 evasão com cap6 (regra moderna), Detect compartilha Protect, Whirlwind reutiliza Roar sem recuperação. IA reutiliza heurísticas e Haze considera vantagem de remover estágios. Pokédex, custo SP e learnsets FRLG, sem autorização nova de TM. Regressões de níveis e turnos reais. CI obrigatório. Próximo: efeitos condicionais e suportes naturais restantes. Sem SQL/cadastro/economia.
+
+
+## MOVES28 — dano condicional (03/12/2026)
+- #369 HEAD e59c5e45dd001df089d7d9c49dab0888973a07d9 três workflows SUCCESS 47143816815/47143816772/47143817262. #368 gateway 0566c4f3-a307-4e97-873d-59d250b8c9bc SUCCESS no mesmo SHA de API/Web; teste autenticado real ainda pendente.
+- False Swipe mantém HP alvo >=1 (não limita dano ao substituto); Endeavor dano não escalável por diferença HP atual, respeita imunidades; Flail/Reversal poder 20–200 por HP atual, ficha referência80/SP fixo; Revenge prioridade -4 e poder120 se recebeu dano direto na rodada, SP fixo base60; Vital Throw prioridade -1, ignora precisão/evasão; corrigida também precisão de Shadow Punch. IA usa HP real e evita estimativa de KO com False Swipe; Revenge estimativa conservadora. Pokédex e aprendizado FRLG, preview legado rejeita. Testes de níveis, custo, fórmula, imunidade e turno real. CI obrigatório antes de merge. Sem SQL/cadastro/economia. Próximo: efeitos restantes, incluindo Tri Attack e Poison Fang.
+
+
+## MOVES29 — efeitos secundários especiais (03/12/2026)
+- #369 HEAD c2f9fa242eab1e9b4e74f1d1d4ce6af29288d554 três workflows SUCCESS 47147517299/47147517452/47147517290. Consolidada: Tri Attack 20% sorteia burn/paralysis/freeze equiprováveis, respeita imunidades, Safeguard, sol e substituto; Poison Fang 50% Toxic; Flame Wheel descongela usuário ao agir e 10% burn; Twister 20% flinch (interação com estado aéreo depende de Fly/Bounce ainda não implementados). Metadata moderna fixada; IA considera condições e descongelamento; SP/Pokédex comuns; preview legado rejeita. Testes de níveis, status/imunidade, descongelamento. CI obrigatório antes de merge. Próximo: publicar pacote de 14 golpes antes de ampliar. Sem SQL/cadastro/economia.

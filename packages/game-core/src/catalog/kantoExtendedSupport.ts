@@ -1,12 +1,13 @@
 import type {KantoMove} from '../combat/kantoBattle.js';
 import {KANTO_FRLG_MOVE_META} from './kantoFrlgLevelupSnapshot.js';
-const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp'];
+const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp','haze','minimize','detect','whirlwind'];
 export const KANTO_EXTENDED_SUPPORT:Readonly<Record<string,KantoMove>>=Object.freeze(Object.fromEntries(
  Object.values(KANTO_FRLG_MOVE_META).filter(m=>names.includes(m.name)).map(m=>[m.name,{
   name:m.name,type:m.name==='moonlight'?'normal':m.type,category:'status' as const,power:0,accuracy:m.name==='disable'?55:m.accuracy??100,priority:m.priority
  }])
 ));
-export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|null{
+export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|'haze'|null{
+ if(name==='haze')return 'haze';
  if(name==='refresh'||name==='aromatherapy')return 'cleanse';
  if(kantoNaturalInflictedStatus(name))return 'inflict-status';
  if(kantoNaturalStatDrop(name))return 'stat-drop';
@@ -18,6 +19,10 @@ export function kantoExtendedHealingFraction(name:string,weather:string|null):nu
  return 0;
 }
 export function kantoExtendedSupportDescription(name:string):string|null{
+ if(name==='haze')return 'Zera os estágios de atributos, precisão e evasão dos dois Pokémon ativos, sem remover status principais.';
+ if(name==='minimize')return 'Aumenta a evasão em 2 estágios (máximo 6).';
+ if(name==='detect')return 'Protege contra golpes direcionados nesta rodada; compartilha a chance decrescente de Protect.';
+ if(name==='whirlwind')return 'Força o adversário a trocar para uma reserva consciente sem recuperar HP ou SP.';
  if(name==='refresh')return 'Remove queimadura, paralisia ou veneno do usuário.';
  if(name==='aromatherapy')return 'Remove condições principais de status dos Pokémon conscientes da equipe; não restaura HP ou SP.';
  const status=kantoNaturalInflictedStatus(name);if(status)return status==='sleep'?'Adormece o alvo por 1 a 3 ações.':status==='burn'?'Aplica queimadura ao alvo.':'Aplica veneno ao alvo.';

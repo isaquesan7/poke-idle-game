@@ -17,7 +17,7 @@ import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
 import {kantoWeightHg,lowKickPower} from '../catalog/kantoWeights.js';
-import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoNonScalingDamage,kantoHighCriticalMove} from '../catalog/kantoSpecialDamageMoves.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoNonScalingDamage,kantoHighCriticalMove,kantoLowHpPower} from '../catalog/kantoSpecialDamageMoves.js';
 import {KANTO_EXTENDED_SUPPORT} from '../catalog/kantoExtendedSupport.js';
 import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {KANTO_STAGE_BOOST_MOVES} from '../catalog/kantoStageBoostMoves.js';
@@ -229,7 +229,7 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
-  if(m.name==='low-kick'){
+  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw'].includes(m.name)){
     const canonical=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===canonical.type&&m.category===canonical.category&&m.power===canonical.power&&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
@@ -294,7 +294,9 @@ export function kantoDamage(
   attacker:Combatant,defender:Combatant,criticalRoll:number,varianceRoll:number,
   /** Opcional para queimadura: reduz apenas ataque físico (1 ou 0,5). */
   attackScale:number=1,
-  targetHp:number=defender.stats.hp
+  targetHp:number=defender.stats.hp,
+  actorHp:number=attacker.stats.hp,
+  receivedDirectDamage:boolean=false
 ): {readonly damage:number;readonly critical:boolean;readonly effectiveness:number} {
   validateCombatant(attacker,true);validateCombatant(defender,true);
   if(attacker.move.category==='status')throw new RangeError('Golpe sem dano.');
@@ -307,7 +309,7 @@ export function kantoDamage(
   // D064AS: dano fixo igual ao nível, sem STAB/defesas/crítico/variação.
   // O tipo Ghost ainda bloqueia alvos imunes (Normal); não aplicar resistência.
   if(attacker.move.name==='super-fang'&&(!Number.isSafeInteger(targetHp)||targetHp<1||targetHp>defender.stats.hp))throw new RangeError('HP atual inválido.');
-  const fixedDamage=kantoFixedDamage(attacker.move.name,attacker.level,targetHp);
+  const fixedDamage=attacker.move.name==='endeavor'?Math.max(0,targetHp-actorHp):kantoFixedDamage(attacker.move.name,attacker.level,targetHp);
   if(fixedDamage!==null){
     const effectiveness=kantoTypeMultiplier(attacker.move.type,defender.types);
     return {damage:effectiveness===0?0:fixedDamage,
@@ -319,7 +321,7 @@ export function kantoDamage(
   ));
   const defense=Math.max(1,physical?defender.stats.defense:defender.stats.specialDefense);
   const weightTarget=defender as Combatant & {copiedSpeciesId?:number;copiedMegaForm?:Combatant['megaForm']};
-  const basePower=attacker.move.name==='low-kick'?lowKickPower(kantoWeightHg(weightTarget.copiedSpeciesId??defender.speciesId,weightTarget.copiedSpeciesId!==undefined?weightTarget.copiedMegaForm:defender.megaForm)):attacker.move.power;
+  const basePower=attacker.move.name==='low-kick'?lowKickPower(kantoWeightHg(weightTarget.copiedSpeciesId??defender.speciesId,weightTarget.copiedSpeciesId!==undefined?weightTarget.copiedMegaForm:defender.megaForm)):attacker.move.name==='flail'||attacker.move.name==='reversal'?kantoLowHpPower(actorHp,attacker.stats.hp):attacker.move.name==='revenge'&&receivedDirectDamage?120:attacker.move.power;
   const power=kantoRankedMovePower(basePower,attacker.rank);
   const base=Math.floor((((2*attacker.level/5+2)*power*attack/defense)/50)+2);
   // Básico é NEUTRO (sem STAB e sem imunidade/resistência por tipo).

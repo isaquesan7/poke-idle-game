@@ -281,7 +281,7 @@ export function resolveGymTurn(
       }
     }
     if(active.status==='freeze'){
-      if(roll()>=.2){record(side+' está congelado e perdeu a ação.');continue;}
+      if(chosen.move?.name!=='flame-wheel'&&roll()>=.2){record(side+' está congelado e perdeu a ação.');continue;}
       state=gymThaw(state,side);record(side+' descongelou.');
     }
     // Sono: 1–3 ações próprias; recolhimento congela a duração.
@@ -378,7 +378,7 @@ export function resolveGymTurn(
     const supportEffect=kantoSupportEffect(move.name);
     const boost=kantoStageBoost(move.name);
     const extended=kantoExtendedSupport(move.name);
-    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','rest','double-team','snatch'].includes(move.name);
+    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
     if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0,active.effects?.accuracyDrops??0))){
       if(sacrifice){selfKo(0,'errou');continue;}
@@ -400,7 +400,7 @@ export function resolveGymTurn(
       continue;
     }
     if(move.category==='status'){
-      if(!selfDirected&&target.substituteHp&&move.name!=='roar'){record(side+' usou '+move.name+', mas o substituto protegeu o alvo.');continue;}
+      if(!selfDirected&&target.substituteHp&&!['roar','whirlwind'].includes(move.name)){record(side+' usou '+move.name+', mas o substituto protegeu o alvo.');continue;}
       const support=supportEffect;
       const signature=gymSignatureSupport(move.name);
       if(signature==='snatch'){
@@ -425,6 +425,10 @@ export function resolveGymTurn(
         state=healGymHp(state,recipient,healing);
         record(recipient+' usou '+move.name+' e recuperou HP (-'+cost+' SP).');
         continue;
+      }
+      if(extended==='haze'){
+        for(const who of ['player','leader'] as const)state=gymReplaceFighter(state,who,old=>({...old,effects:{...GYM_EMPTY_EFFECTS}}));
+        record(side+' usou haze e zerou os estágios dos dois Pokémon ativos.');continue;
       }
       if(extended==='cleanse'){
         const next=gymCleanseStatus(state,recipient,move.name==='aromatherapy');
@@ -476,10 +480,10 @@ export function resolveGymTurn(
       }
       if(signature==='roar'){
         const reserves=state[defendingSide].fighters.flatMap((f,i)=>f.hp>0&&i!==state[defendingSide].activeIndex?[i]:[]);
-        if(!reserves.length){record(side+' usou roar, mas não havia reserva consciente.');continue;}
+        if(!reserves.length){record(side+' usou '+move.name+', mas não havia reserva consciente.');continue;}
         state=forceGymSwitch(state,defendingSide,reserves[Math.floor(roll()*reserves.length)]!);
         displaced.add(defendingSide);
-        record(side+' usou roar e forçou uma troca sem recuperar HP/SP.');
+        record(side+' usou '+move.name+' e forçou uma troca sem recuperar HP/SP.');
         continue;
       }
       if(signature==='torment'){
@@ -495,7 +499,8 @@ export function resolveGymTurn(
       }
       if(signature==='double-team'){
         state=gymDoubleTeam(state,recipient);
-        record(side+' usou double-team e elevou evasão.');
+        if(move.name==='minimize')state=gymDoubleTeam(state,recipient);
+        record(recipient+' usou '+move.name+' e elevou evasão.');
         continue;
       }
       if(signature==='rest'){
@@ -508,7 +513,7 @@ export function resolveGymTurn(
         const attempt=gymProtectAttempt(state,side,roll);
         state=attempt.state;
         if(attempt.success)protectedSides.add(side);
-        record(side+' usou protect'+(attempt.success?' e ficou protegido.':', mas falhou.'));
+        record(side+' usou '+move.name+(attempt.success?' e ficou protegido.':', mas falhou.'));
         continue;
       }
       if(signature==='reflect'||signature==='light-screen'||signature==='safeguard'){
@@ -598,8 +603,9 @@ export function resolveGymTurn(
       const actual=state[defendingSide].fighters[state[defendingSide].activeIndex]!;
       if(actual.hp===0)break;
       const damage=kantoDamage(attacker,defender,roll(),roll(),
-        active.status==='burn'&&move.category==='physical'?.5:1,actual.hp);
-      const inflicted=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
+        active.status==='burn'&&move.category==='physical'?.5:1,actual.hp,active.hp,(directDamage.get(side)?.amount??0)>0);
+      const computed=gymProtectedDamage(state,defendingSide,move.category,move.name,gymWeatherDamage(gymActiveWeather(state),move,damage.damage)*(target.pendingAction==='dig'&&['earthquake','magnitude'].includes(move.name)?2:1),damage.critical);
+      const inflicted=move.name==='false-swipe'&&!actual.substituteHp?Math.min(computed,Math.max(0,actual.hp-1)):computed;
       const recoilFraction=kantoRecoilFraction(move.name);
       if(recoilFraction>0){
         const dealt=Math.min(actual.substituteHp??actual.hp,inflicted);
@@ -703,6 +709,17 @@ export function resolveGymTurn(
       if(landed&&move.type==='fire'&&hitTarget.status==='freeze'){
         state=gymThaw(state,defendingSide);record(defendingSide+' descongelou pelo ataque de fogo.');
       }
+      if(landed&&hitTarget.status===null&&move.name==='tri-attack'&&roll()<.2){
+        const status=(['burn','paralysis','freeze'] as const)[Math.floor(roll()*3)]!;
+        if(status!=='freeze'||gymActiveWeather(state)!=='sunny-day'){
+          const next=gymApplyStatus(state,defendingSide,status);
+          if(next!==state){state=next;record(defendingSide+' recebeu '+status+' de tri-attack.');}
+        }
+      }
+      if(landed&&hitTarget.status===null&&move.name==='poison-fang'&&roll()<.5){
+        const next=gymApplyToxic(state,defendingSide);
+        if(next!==state){state=next;record(defendingSide+' recebeu veneno crescente de poison-fang.');}
+      }
       const damageDrop=kantoOnlineDamageDrop(move.name);
       if(landed&&damageDrop&&roll()*100<damageDrop.chance){
         state=damageDrop.stat==='accuracyDrops'?gymDropAccuracy(state,defendingSide):gymDropStat(state,defendingSide,damageDrop.stat);
@@ -721,7 +738,7 @@ export function resolveGymTurn(
       const freezeChance=kantoOnlineFreezeChance(move.name);
       const effect=freezeChance>0?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:freezeChance}:null):move.name==='thunder'?(landed?{kind:'status' as const,status:'paralysis' as const,chance:30}:null)
         :['ice-beam','blizzard'].includes(move.name)?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:10}:null)
-        :kantoMoveSecondaryEffect(move.name);
+        :move.name==='flame-wheel'?(landed?{kind:'status' as const,status:'burn' as const,chance:10}:null):kantoMoveSecondaryEffect(move.name);
       if(effect?.kind==='drain'){
         const afterHp=state[defendingSide].fighters[state[defendingSide].activeIndex]!.hp;
         const inflicted=target.hp-afterHp;
