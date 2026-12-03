@@ -281,7 +281,7 @@ export function resolveGymTurn(
       }
     }
     if(active.status==='freeze'){
-      if(roll()>=.2){record(side+' está congelado e perdeu a ação.');continue;}
+      if(chosen.move?.name!=='flame-wheel'&&roll()>=.2){record(side+' está congelado e perdeu a ação.');continue;}
       state=gymThaw(state,side);record(side+' descongelou.');
     }
     // Sono: 1–3 ações próprias; recolhimento congela a duração.
@@ -709,6 +709,17 @@ export function resolveGymTurn(
       if(landed&&move.type==='fire'&&hitTarget.status==='freeze'){
         state=gymThaw(state,defendingSide);record(defendingSide+' descongelou pelo ataque de fogo.');
       }
+      if(landed&&hitTarget.status===null&&move.name==='tri-attack'&&roll()<.2){
+        const status=(['burn','paralysis','freeze'] as const)[Math.floor(roll()*3)]!;
+        if(status!=='freeze'||gymActiveWeather(state)!=='sunny-day'){
+          const next=gymApplyStatus(state,defendingSide,status);
+          if(next!==state){state=next;record(defendingSide+' recebeu '+status+' de tri-attack.');}
+        }
+      }
+      if(landed&&hitTarget.status===null&&move.name==='poison-fang'&&roll()<.5){
+        const next=gymApplyToxic(state,defendingSide);
+        if(next!==state){state=next;record(defendingSide+' recebeu veneno crescente de poison-fang.');}
+      }
       const damageDrop=kantoOnlineDamageDrop(move.name);
       if(landed&&damageDrop&&roll()*100<damageDrop.chance){
         state=damageDrop.stat==='accuracyDrops'?gymDropAccuracy(state,defendingSide):gymDropStat(state,defendingSide,damageDrop.stat);
@@ -727,7 +738,7 @@ export function resolveGymTurn(
       const freezeChance=kantoOnlineFreezeChance(move.name);
       const effect=freezeChance>0?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:freezeChance}:null):move.name==='thunder'?(landed?{kind:'status' as const,status:'paralysis' as const,chance:30}:null)
         :['ice-beam','blizzard'].includes(move.name)?(landed&&gymActiveWeather(state)!=='sunny-day'?{kind:'status' as const,status:'freeze' as const,chance:10}:null)
-        :kantoMoveSecondaryEffect(move.name);
+        :move.name==='flame-wheel'?(landed?{kind:'status' as const,status:'burn' as const,chance:10}:null):kantoMoveSecondaryEffect(move.name);
       if(effect?.kind==='drain'){
         const afterHp=state[defendingSide].fighters[state[defendingSide].activeIndex]!.hp;
         const inflicted=target.hp-afterHp;

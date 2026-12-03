@@ -361,6 +361,8 @@ export function gymAiDecision(args:{
         +(expectedDamage>=(args.defenderHp??defender.stats.hp)?30:0)
         +(actor.stats.speed>defender.stats.speed?accuracy*kantoOnlineFlinchChance(move.name)*.15:0)
         +accuracy*kantoOnlineFreezeChance(move.name)*.15
+        +(!args.defenderStatus&&!(args.targetSubstituteHp??0)?accuracy*(move.name==='tri-attack'?5:move.name==='poison-fang'&&!defender.types.some(t=>t==='poison'||t==='steel')?12:move.name==='flame-wheel'&&!defender.types.includes('fire')?3:0):0)
+        +(move.name==='flame-wheel'&&args.actorStatus==='freeze'?40:0)
         +(move.name==='dream-eater'&&!(args.targetSubstituteHp??0)?Math.round(100*Math.min(actor.stats.hp-actorHp,Math.min(args.defenderHp??defender.stats.hp,damage)/2)/actor.stats.hp):0)
         -Math.round(100*(Math.min(args.targetSubstituteHp||args.defenderHp||defender.stats.hp,damage)*kantoRecoilFraction(move.name)+(kantoCrashMove(move.name)?(1-accuracy)*actor.stats.hp/2:0))/Math.max(1,actorHp))
         -(cost/5);

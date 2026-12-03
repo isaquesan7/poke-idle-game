@@ -38,6 +38,10 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  reversal:{name:'reversal',type:'fighting',category:'physical',power:80,accuracy:100,priority:0},
  revenge:{name:'revenge',type:'fighting',category:'physical',power:60,accuracy:100,priority:-4},
  'vital-throw':{name:'vital-throw',type:'fighting',category:'physical',power:70,accuracy:100,priority:-1},
+ 'tri-attack':{name:'tri-attack',type:'normal',category:'special',power:80,accuracy:100,priority:0},
+ 'poison-fang':{name:'poison-fang',type:'poison',category:'physical',power:50,accuracy:100,priority:0},
+ 'flame-wheel':{name:'flame-wheel',type:'fire',category:'physical',power:60,accuracy:100,priority:0},
+ twister:{name:'twister',type:'dragon',category:'special',power:40,accuracy:100,priority:0},
  'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
@@ -61,6 +65,9 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='tri-attack')return '20% de chance de aplicar aleatoriamente queimadura, paralisia ou congelamento, respeitando imunidades e clima.';
+ if(name==='poison-fang')return '50% de chance de aplicar veneno crescente (Toxic).';
+ if(name==='flame-wheel')return 'Descongela o usuário ao agir; 10% de chance de queimar o alvo.';
  if(name==='false-swipe')return 'Não reduz o HP do adversário abaixo de 1.';
  if(name==='endeavor')return 'Reduz o HP atual do alvo ao HP atual do usuário se o alvo tiver mais HP; respeita imunidades.';
  if(name==='flail'||name==='reversal')return 'Poder de 20 a 200 conforme o HP restante do usuário; custo SP fixo.';
@@ -81,7 +88,7 @@ export function kantoSpecialDamageDescription(name:string):string|null{
 }
 
 /** Immediate secondary effects for the expanded online natural catalogue. */
-const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30});
+const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30,twister:20});
 export function kantoOnlineFlinchChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?0:ONLINE_SECONDARY_CHANCES[name]??0;}
 export function kantoOnlineFreezeChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?ONLINE_SECONDARY_CHANCES[name]??0:0;}
 
