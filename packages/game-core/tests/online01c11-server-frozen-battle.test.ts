@@ -178,6 +178,17 @@ it('MOVES10: new regional snapshots freeze the expanded enemy slots and exclude 
  expect(pair.wild.moves?.map(m=>m.name)).toContain('transform');
  expect(createFrozenWildTurnSession(input)?.wild.equippedMoves).toEqual(pair.wild.moves?.map(m=>m.name));
  expect(previewFrozenWildBattle(input,1)).toBeNull();
- expect(canonicalFrozenCombatants({...input,wildLoadoutVersion:2})).toBeNull();
+ expect(canonicalFrozenCombatants({...input,wildLoadoutVersion:3})).toBeNull();
  expect(canonicalFrozenCombatants({...fresh(),opponent:input.opponent})?.wild.moves).toEqual(kantoWildMoveLoadout(132,10,KANTO_BATTLE_SPECIES[132]!.move));
+});
+
+it('MOVES16: new wild snapshots may equip Teleport, old snapshots remain identical',()=>{
+ const base=fresh();
+ const old={...base,regionId:3,trainer:{...base.trainer,level:12},opponent:{speciesId:63,level:25},wildLoadoutVersion:1 as const};
+ const input={...old,wildLoadoutVersion:2 as const};
+ const initial=createFrozenWildTurnSession(input)!;
+ expect(initial.wild.equippedMoves).toContain('teleport');
+ expect(createFrozenWildTurnSession(old)?.wild.equippedMoves).not.toContain('teleport');
+ expect(onlineWildMoveLoadout(63,25,KANTO_BATTLE_SPECIES[63]!.move,true)).toHaveLength(2);
+ expect(previewFrozenWildBattle(input,1)).toBeNull();
 });

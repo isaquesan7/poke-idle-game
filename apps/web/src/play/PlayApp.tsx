@@ -339,7 +339,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
           if(partner&&Number.isSafeInteger(before.playerLevel)&&partner.level>before.playerLevel)setLevelUpNotice({battleId:before.id});
         }
       }
-      if(command==='turn'&&result?.escaped)setFeedback('Teleport: encontro encerrado sem recompensas.');
+      if(command==='turn'&&result?.escaped)setFeedback(result.escapedBy==='wild'?'O Pokémon selvagem usou Teleport e fugiu. Nenhuma recompensa recebida.':'Teleport: encontro encerrado sem recompensas.');
       if(command==='finish'){if(mode==='region'&&result?.rewardSummary)setRegionalReward(result.rewardSummary);else setFeedback(result?.capture==='captured'?'Pokémon capturado!':result?.capture==='failed'?'A captura falhou.':'Batalha encerrada.');}return true;}
     catch{await refreshOnline();setFeedback('Ação de combate não confirmada. Confira o estado atualizado.');return false;}
     finally{onlineLock.current=false;setBusy(false);}

@@ -1,0 +1,25 @@
+import {expect,it} from 'vitest';
+import {quoteFrozenWildTeleportEscape} from '../src/combat/serverWildTurnResolver.js';
+import {createFrozenWildTurnSession} from '../src/combat/serverWildTurnSession.js';
+const zero=()=>({hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0});
+const snapshot={version:1,regionId:3,wildLoadoutVersion:2,trainer:{equipped:{},title:'aprendiz',wins:0,seen:[4],badges:[],inventory:{version:1,gear:[],extraBagSlots:0},level:12,manual:zero()},activePokemon:{uid:1,speciesId:4,level:25,affinity:0,manual:zero(),moveName:'scratch'},opponent:{speciesId:63,level:25}};
+it('wild Teleport is legal, deterministic, paid only by fleeing actor and never grants anything',()=>{
+ const initial=createFrozenWildTurnSession(snapshot)!;
+ const action={kind:'basic'};
+ const q=quoteFrozenWildTeleportEscape(snapshot,initial,action,0)!;
+ expect(q).not.toBeNull();
+ expect(q).toMatchObject({outcome:'escaped',phase:'resolved',turn:1,playerAction:action,wildAction:{kind:'move',moveName:'teleport'},player:initial.player,nextActions:[]});
+ expect(q.wild.sp).toBeLessThan(initial.wild.sp);
+ expect(q.wild.hp).toBe(initial.wild.hp);
+ expect(q.framesDelta).toHaveLength(1);
+ expect(q).toEqual(quoteFrozenWildTeleportEscape(snapshot,initial,action,2**30-1));
+ expect(quoteFrozenWildTeleportEscape(snapshot,initial,action,2**30)).toBeNull();
+ expect(quoteFrozenWildTeleportEscape(snapshot,initial,{kind:'move',moveName:'fake'},0)).toBeNull();
+ expect(quoteFrozenWildTeleportEscape(snapshot,{...initial,wild:{...initial.wild,sp:0}},action,0)).toBeNull();
+ const old={...snapshot,wildLoadoutVersion:1};
+ expect(quoteFrozenWildTeleportEscape(old,createFrozenWildTurnSession(old),action,0)).toBeNull();
+ const kadabra={...snapshot,opponent:{speciesId:64,level:25}};
+ expect(quoteFrozenWildTeleportEscape(kadabra,createFrozenWildTurnSession(kadabra),action,0)).toBeNull();
+ const non={...snapshot,opponent:{speciesId:66,level:25}};
+ expect(quoteFrozenWildTeleportEscape(non,createFrozenWildTurnSession(non),action,0)).toBeNull();
+});

@@ -6,6 +6,8 @@ import pg from 'pg';
 import {firstSave} from '../src/initialAdventure.mjs';
 import {loadRegionalTestKey,regionalExpansionEnabled,readRegionalEncounter,runRegionalCommand} from '../src/regionalHttp.mjs';
 import {loadCombatAdapter} from '../src/battlePreview.mjs';
+import {createPrivateBattleRandom} from '../src/battleEntropy.mjs';
+import {createHash} from 'node:crypto';
 
 // Deliberately separate from standard integration and migration registry.
 // A disposable PG18 workflow step runs this only after the ordinary suite.
@@ -28,7 +30,8 @@ test('23F6: candidate constraint and persisted regional lifecycles R2–R10',asy
    const id=row.rows[0].id;accounts.push(id);
    const initial=firstSave('Regional CI',4,1740000000000);
    await pool.query('INSERT INTO game_saves(account_id,schema_version,revision,state) VALUES($1,2,0,$2::jsonb)',[id,JSON.stringify(initial)]);
-   const command=(kind,fields,expanded=true)=>runRegionalCommand(pool,id,kind,fields,key,expanded);
+   let selectedKey=key;
+   const command=(kind,fields,expanded=true)=>runRegionalCommand(pool,id,kind,fields,selectedKey,expanded);
    const action=()=>randomUUID();
    const denied=await command('reserve',{actionId:action(),expectedRevision:0,regionId:region.id});
    assert.equal(denied.status,'locked');
@@ -47,6 +50,15 @@ test('23F6: candidate constraint and persisted regional lifecycles R2–R10',asy
    assert.equal(blocked.status,'invalid');
    const reserved=await command('reserve',{actionId:action(),expectedRevision:0,regionId:region.id});
    assert.equal(reserved.status,'reserved');const encounterId=reserved.encounter.id;
+   // This fixture explicitly exercises the payout path, not the escape path.
+   // Use only a disposable server key; no change to encounter rules.
+   for(let i=0;i<1000;i++){
+    selectedKey=createHash('sha256').update('payout-ci-'+i).digest();
+    const rng=createPrivateBattleRandom(selectedKey,{accountId:id,encounterId,phase:'wild-encounter'});
+    const rolled=core.serverRegionalRoll(region.id,raw.trainer.level,raw.roster[0].level,n=>rng.integer(n));
+    if(rolled&&![63,64,65,79,80,120,121,151].includes(rolled.speciesId))break;
+    if(i===999)assert.fail('No payout fixture');
+   }
    let state=await command('start',{encounterId,expectedRevision:reserved.revision});
    assert.equal(state.status,'started',JSON.stringify({region:region.id,status:state.status}));
    assert.equal(state.encounter.regionId,region.id);
@@ -75,6 +87,44 @@ test('23F6: candidate constraint and persisted regional lifecycles R2–R10',asy
    assert.equal(progress.regionWins[region.id-1],stored.rows[0].battle_turn_payout_quote.wins);
    assert.equal(progress.regionWins.reduce((n,x)=>n+x,0),stored.rows[0].battle_turn_payout_quote.wins);
   }
+  // Separate deterministic real PG cancellation test: Abra and successful
+  // private roll are selected by a disposable server-only key.
+  const id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['wild-escape-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
+  accounts.push(id);
+  const initial=firstSave('Escape CI',4,1740000000000),raw=JSON.parse(initial.journal.raw);
+  raw.trainer.level=12;raw.roster[0].level=25;
+  initial.journal.raw=JSON.stringify(raw);
+  await pool.query('INSERT INTO game_saves(account_id,schema_version,revision,state) VALUES($1,2,0,$2::jsonb)',[id,JSON.stringify(initial)]);
+  const reserve=await runRegionalCommand(pool,id,'reserve',{actionId:randomUUID(),expectedRevision:0,regionId:3},key,true);
+  assert.equal(reserve.status,'reserved');
+  const encounterId=reserve.encounter.id;
+  let escapeKey;
+  for(let i=0;i<10000;i++){
+   const candidate=createHash('sha256').update('escape-ci-'+i).digest();
+   const rng=createPrivateBattleRandom(candidate,{accountId:id,encounterId,phase:'wild-encounter'});
+   const rolled=core.serverRegionalRoll(3,12,25,n=>rng.integer(n));
+   const roll=createPrivateBattleRandom(candidate,{accountId:id,encounterId,phase:'wild-escape-1'}).integer(2**32);
+   if(rolled?.speciesId===63&&roll<2**30){escapeKey=candidate;break;}
+  }
+  assert.ok(escapeKey,'deterministic Abra escape fixture');
+  const command=(kind,fields)=>runRegionalCommand(pool,id,kind,fields,escapeKey,true);
+  const start=await command('start',{encounterId,expectedRevision:reserve.revision});
+  assert.equal(start.status,'started');assert.equal(start.encounter.speciesId,63);
+  const args={encounterId,actionId:randomUUID(),expectedRevision:start.revision,action:{kind:'basic'}};
+  const escape=await command('turn',args);
+  assert.equal(escape.status,'applied');assert.equal(escape.escaped,true);assert.equal(escape.escapedBy,'wild');assert.equal(escape.encounter,null);
+  const row=(await pool.query('SELECT status,battle_turn_state,battle_turn_certificate_action_id,battle_turn_payout_action_id FROM game_encounter_reservations WHERE id=$1',[encounterId])).rows[0];
+  assert.deepEqual(row,{status:'cancelled',battle_turn_state:null,battle_turn_certificate_action_id:null,battle_turn_payout_action_id:null});
+  const saved=(await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[id])).rows[0];
+  const expected=structuredClone(raw);if(!expected.seen.includes(63))expected.seen.push(63);
+  assert.deepEqual(JSON.parse(saved.state.journal.raw),expected);
+  const replay=await command('turn',args);
+  assert.equal(replay.status,'replay');assert.equal(replay.escapedBy,'wild');assert.equal(replay.revision,escape.revision);
+  const cert=await command('certify',{encounterId,actionId:randomUUID(),expectedRevision:escape.revision});
+  assert.notEqual(cert.status,'certified');
+  assert.deepEqual((await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[id])).rows[0],saved);
+  const next=await command('reserve',{regionId:3,actionId:randomUUID(),expectedRevision:escape.revision});
+  assert.equal(next.status,'reserved');
  }finally{
   for(const id of accounts)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);
   await pool.end();

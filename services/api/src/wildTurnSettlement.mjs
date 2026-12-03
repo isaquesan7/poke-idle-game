@@ -160,7 +160,7 @@ export async function payCertifiedWildTurns(pool,{
       regionId:Number(encounter.region_id),
       speciesId:Number(encounter.species_id),
       level:Number(encounter.pokemon_level)
-    },encounter.battle_snapshot?.tmLootVersion===1,encounter.battle_snapshot?.wildLoadoutVersion===1);
+    },encounter.battle_snapshot?.tmLootVersion===1,encounter.battle_snapshot?.wildLoadoutVersion);
     if(!fresh||!isDeepStrictEqual(fresh,encounter.battle_snapshot))
       return await rollback(client,{status:'stale-snapshot'});
     // 01C-20 digests the PostgreSQL JSONB snapshot, whose object key order

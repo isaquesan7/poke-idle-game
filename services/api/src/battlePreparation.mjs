@@ -98,7 +98,7 @@ export function buildBattleSnapshot(save,encounter,regionalPolicy,tmLoot=false){
 export async function buildPersistedBattleSnapshot(save,encounter,tmLoot=machineHttpEnabled(),onlineWild=false){
   const core=await loadCombatAdapter();
   const candidate=buildBattleSnapshot(save,encounter,core.serverRegionalOpponent,tmLoot);
-  const snapshot=candidate?{...candidate,reforgeLootVersion:1,...(onlineWild?{wildLoadoutVersion:1}:{})}:null;
+  const snapshot=candidate?{...candidate,reforgeLootVersion:1,...(onlineWild?{wildLoadoutVersion:onlineWild===2?2:1}:{})}:null;
   return snapshot&&core.canonicalFrozenCombatants(snapshot)?snapshot:null;
 }
 /** All account/encounter identifiers originate from the server session/DB. */
