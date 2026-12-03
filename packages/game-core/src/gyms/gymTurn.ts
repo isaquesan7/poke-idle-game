@@ -14,7 +14,7 @@ import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeat
 import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
@@ -618,6 +618,15 @@ export function resolveGymTurn(
       if(move.name==='overheat'){
         state=gymOverheatDrop(state,side);
         record(side+' perdeu dois estágios de Ataque Especial.');
+      }
+      const selfBoost=kantoOnlineSelfBoost(move.name);
+      if(selfBoost&&roll()*100<selfBoost.chance){
+        state=gymApplyStageBoost(state,side,selfBoost.boost);
+        record(side+' elevou atributos com '+move.name+'.');
+      }
+      if(move.name==='superpower'){
+        state=gymDropStat(gymDropStat(state,side,'attackDrops'),side,'defenseDrops');
+        record(side+' perdeu Ataque e Defesa com superpower.');
       }
       if(move.name==='steel-wing'&&roll()*100<10){
         state=gymSteelWingBoost(state,side);
