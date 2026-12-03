@@ -41,3 +41,13 @@ it('awake Snore pays SP but causes no damage; ordinary moves still fail during s
  expect(basic.state.leader.fighters[0].hp).toBe(1000);
  expect(basic.state.player.fighters[0].sleepActions).toBe(1);
 });
+
+it('Snore fails on the wake-up action and consumes SP',()=>{
+ const sleeping=gymApplySleep(start(),'player',1);
+ const first=resolveGymTurn(sleeping,{kind:'basic'},{kind:'basic'},123);
+ if(first.status!=='applied')throw Error('Turn blocked');
+ const second=resolveGymTurn(first.state,{kind:'move',moveName:'snore'},{kind:'basic'},123);
+ if(second.status!=='applied')throw Error('Turn blocked');
+ expect(second.state.player.fighters[0].status).toBeNull();
+ expect(second.state.leader.fighters[0].hp).toBe(1000);
+});

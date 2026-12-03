@@ -42,6 +42,11 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  'poison-fang':{name:'poison-fang',type:'poison',category:'physical',power:50,accuracy:100,priority:0},
  'flame-wheel':{name:'flame-wheel',type:'fire',category:'physical',power:60,accuracy:100,priority:0},
  twister:{name:'twister',type:'dragon',category:'special',power:40,accuracy:100,priority:0},
+ 'skull-bash':{name:'skull-bash',type:'normal',category:'physical',power:130,accuracy:100,priority:0},
+ 'sky-attack':{name:'sky-attack',type:'flying',category:'physical',power:140,accuracy:90,priority:0},
+ bounce:{name:'bounce',type:'flying',category:'physical',power:85,accuracy:85,priority:0},
+ gust:{name:'gust',type:'flying',category:'special',power:40,accuracy:100,priority:0},
+ 'sky-uppercut':{name:'sky-uppercut',type:'fighting',category:'physical',power:85,accuracy:90,priority:0},
  snore:{name:'snore',type:'normal',category:'special',power:50,accuracy:100,priority:0},
  'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
@@ -63,9 +68,15 @@ export function kantoFixedDamage(name:string,level:number,targetHp?:number):numb
 export function kantoNonScalingDamage(name:string):boolean{return name==='endeavor'||name==='super-fang'||kantoFixedDamage(name,1)!==null;}
 /** Exact FRLG level-up snapshot effect 44 (high critical rate). */
 export function kantoHighCriticalMove(name:string):boolean{
- return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
+ return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter','sky-attack'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='skull-bash')return 'Prepara por uma rodada e aumenta Defesa em 1 estágio; ataca na próxima, sem novo custo de SP.';
+ if(name==='sky-attack')return 'Prepara por uma rodada; na próxima ataca com chance de crítico dobrada e 30% de chance de recuo do alvo.';
+ if(name==='bounce')return 'Salta na primeira rodada, evitando a maioria dos ataques; na próxima ataca com 30% de chance de paralisar.';
+ if(name==='gust')return 'Causa dano dobrado contra um alvo em estado aéreo.';
+ if(name==='twister')return '20% de chance de recuo; dano dobrado contra um alvo em estado aéreo.';
+ if(name==='sky-uppercut')return 'Pode atingir adversários em estado aéreo.';
  if(name==='tri-attack')return '20% de chance de aplicar aleatoriamente queimadura, paralisia ou congelamento, respeitando imunidades e clima.';
  if(name==='poison-fang')return '50% de chance de aplicar veneno crescente (Toxic).';
  if(name==='flame-wheel')return 'Descongela o usuário ao agir; 10% de chance de queimar o alvo.';
@@ -90,7 +101,7 @@ export function kantoSpecialDamageDescription(name:string):string|null{
 }
 
 /** Immediate secondary effects for the expanded online natural catalogue. */
-const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30,twister:20,snore:30});
+const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30,twister:20,'sky-attack':30,snore:30});
 export function kantoOnlineFlinchChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?0:ONLINE_SECONDARY_CHANCES[name]??0;}
 export function kantoOnlineFreezeChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?ONLINE_SECONDARY_CHANCES[name]??0:0;}
 
@@ -115,3 +126,6 @@ export function kantoLowHpPower(hp:number,maxHp:number):number{
  return ratio<2?200:ratio<5?150:ratio<10?100:ratio<17?80:ratio<33?40:20;
 }
 export function kantoConditionalDamageMove(name:string):boolean{return ['false-swipe','endeavor','flail','reversal','revenge','vital-throw'].includes(name);}
+
+export function kantoChargedNaturalMove(name:string):name is 'skull-bash'|'sky-attack'|'bounce'{return name==='skull-bash'||name==='sky-attack'||name==='bounce';}
+export function kantoCanHitAirborne(name:string):boolean{return ['gust','twister','thunder','sky-uppercut'].includes(name);}

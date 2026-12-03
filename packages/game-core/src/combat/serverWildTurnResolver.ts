@@ -10,7 +10,7 @@ import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {kantoMoveSpCost} from './kantoSkillEnergy.js';
 import {canonicalFrozenCombatants} from './serverFrozenBattle.js';
 import {createFrozenWildTurnSession} from './serverWildTurnSession.js';
-import {createGymBattleState,gymBuildTransformation} from '../gyms/gymBattleState.js';
+import {createGymBattleState,gymBuildTransformation,gymSwitchLocked} from '../gyms/gymBattleState.js';
 import {gymLegalTurnActions} from '../gyms/gymTurn.js';
 import {resolveGymAiTurn,gymChooseAiAction} from '../gyms/gymAiTurn.js';
 import type {GymBattleState,GymFighterState,GymSideState} from '../gyms/gymBattleState.js';
@@ -149,7 +149,7 @@ export function legalFrozenWildTurnActions(
   const fighter=engine.player.fighters[0]!;
   // Escape is an explicit regional action, never an automatic AI choice.
   // Do not skip incapacitation, a forced charge/recharge or Taunt/Torment.
-  if(canEscape(fighter))
+  if(canEscape(fighter)&&!gymSwitchLocked(engine,'player'))
     actions.push({kind:'move',moveName:'teleport'});
   return actions;
 }
@@ -181,7 +181,7 @@ export function quoteFrozenWildTeleportEscape(snapshot:unknown,current:unknown,a
  if(!validAction(action)||!legal?.some(a=>equalActions(a,action))||(action.kind==='move'&&action.moveName==='teleport'))return null;
  const state=current as Persisted,engine=state.engine??initializeEngine(snapshot);
  const fighter=engine?.leader.fighters[0];
- if(!fighter||!canEscape(fighter)||(fighter.combatant.speciesId!==63&&fighter.hp*3>fighter.combatant.stats.hp))return null;
+ if(!engine||!fighter||!canEscape(fighter)||gymSwitchLocked(engine,'leader')||(fighter.combatant.speciesId!==63&&fighter.hp*3>fighter.combatant.stats.hp))return null;
  const spCost=kantoMoveSpCost(KANTO_TELEPORT),wild={...state.wild,sp:state.wild.sp-spCost};
  const line=fighter.combatant.name+' selvagem usou Teleport e fugiu sem recompensas (-'+spCost+' SP).';
  const frame:KantoBattleVisualFrame={kind:'info',target:null,amount:0,playerHp:state.player.hp,wildHp:wild.hp,playerSp:state.player.sp,wildSp:wild.sp,actor:'wild',moveName:'teleport',moveType:'psychic'};

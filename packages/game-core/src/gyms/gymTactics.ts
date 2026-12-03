@@ -249,6 +249,7 @@ export function gymAiDecision(args:{
   readonly targetTauntActions?:number;
   readonly targetTormented?:boolean;
   readonly targetHasReserve?:boolean;
+  readonly targetSwitchLocked?:boolean;
   readonly calmMindStage?:number;
   readonly bulkUpStage?:number;
   readonly actorBoostStages?:StageBoost;
@@ -295,6 +296,10 @@ export function gymAiDecision(args:{
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
         const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
+          extended==='switch-lock'?((args.targetSubstituteHp??0)>0||args.targetSwitchLocked?-100:args.targetHasReserve?24:(defender.moves??[defender.move]).some(m=>m.name==='teleport')?35:-100):
+          extended==='no-effect'?-100:
+          extended==='copy-stages'?((args.hazeBenefit??0)>0?Math.min(60,15*(args.hazeBenefit??0)):-100):
+          extended==='confuse-boost'?((args.targetSubstituteHp??0)>0||(args.targetConfusionTurns??0)>0?-100:Math.round((move.name==='swagger'&&defender.move.category==='physical'||move.name==='flatter'&&defender.move.category==='special'?12:30)*move.accuracy/100)):
           extended==='haze'?((args.hazeBenefit??0)>0?Math.min(60,15*(args.hazeBenefit??0)):-100):
           extended==='cleanse'?(move.name==='aromatherapy'?(args.ownStatusCount??(args.actorStatus?1:0))>0?45:-100:['burn','poison','paralysis'].includes(args.actorStatus??'')?40:-100):
           extended==='inflict-status'?((args.targetSubstituteHp??0)>0||args.defenderStatus||kantoNaturalInflictedStatus(move.name)==='burn'&&defender.types.includes('fire')||kantoNaturalInflictedStatus(move.name)==='poison'&&defender.types.some(t=>t==='poison'||t==='steel')?-100:Math.round(35*move.accuracy/100)):
@@ -354,7 +359,7 @@ export function gymAiDecision(args:{
     // Dano previsível com rolls médios fixos, nunca os futuros resultados do RNG.
     const expected=estimate(move);
     const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0,args.actorAccuracyDrops??0)/100;
-    const delayed=move.name==='hyper-beam'||move.name==='dig'||move.name==='solar-beam'&&args.weather!=='sunny-day';
+    const delayed=['skull-bash','sky-attack','bounce'].includes(move.name)||move.name==='hyper-beam'||move.name==='dig'||move.name==='solar-beam'&&args.weather!=='sunny-day';
     const expectedDamage=move.name==='false-swipe'&&!(args.targetSubstituteHp??0)?Math.min(expected.damage,Math.max(0,(args.defenderHp??defender.stats.hp)-1)):expected.damage;
     const damage=expectedDamage*accuracy*gymWeatherMultiplier(args.weather??null,move.name==='hidden-power'?gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId).type:move.type)*(delayed?.5:1)*(move.name==='focus-punch'?.25:1);
     const score=kantoSacrificeMove(move.name)&& (actorHp>actor.stats.hp*.25||!bench.some(b=>b.hp>0))?-100:expected.effectiveness===0?-100
@@ -365,6 +370,8 @@ export function gymAiDecision(args:{
         +(!args.defenderStatus&&!(args.targetSubstituteHp??0)?accuracy*(move.name==='tri-attack'?5:move.name==='poison-fang'&&!defender.types.some(t=>t==='poison'||t==='steel')?12:move.name==='flame-wheel'&&!defender.types.includes('fire')?3:0):0)
         +(move.name==='flame-wheel'&&args.actorStatus==='freeze'?40:0)
         +(move.name==='snore'&&args.actorStatus==='sleep'?45:0)
+        +(move.name==='skull-bash'&&(args.actorBoostStages?.defenseBoosts??0)<6?12:0)
+        +(move.name==='bounce'&&!args.defenderStatus?8:0)
         +(move.name==='dream-eater'&&!(args.targetSubstituteHp??0)?Math.round(100*Math.min(actor.stats.hp-actorHp,Math.min(args.defenderHp??defender.stats.hp,damage)/2)/actor.stats.hp):0)
         -Math.round(100*(Math.min(args.targetSubstituteHp||args.defenderHp||defender.stats.hp,damage)*kantoRecoilFraction(move.name)+(kantoCrashMove(move.name)?(1-accuracy)*actor.stats.hp/2:0))/Math.max(1,actorHp))
         -(cost/5);
