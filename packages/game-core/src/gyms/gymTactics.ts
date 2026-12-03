@@ -348,6 +348,7 @@ export function gymAiDecision(args:{
       continue;
     }
     if(move.name==='dream-eater'&&args.defenderStatus!=='sleep')continue;
+    if(move.name==='snore'&&args.actorStatus!=='sleep')continue;
     const reactive=kantoReactiveDamageCategory(move.name);
     if(reactive){decisions.push({action:'move',moveName:move.name,score:defender.move.category===reactive&&kantoTypeMultiplier(move.type,defender.types)>0&&actorHp>actor.stats.hp*.35?24:-100});continue;}
     // Dano previsível com rolls médios fixos, nunca os futuros resultados do RNG.
@@ -363,6 +364,7 @@ export function gymAiDecision(args:{
         +accuracy*kantoOnlineFreezeChance(move.name)*.15
         +(!args.defenderStatus&&!(args.targetSubstituteHp??0)?accuracy*(move.name==='tri-attack'?5:move.name==='poison-fang'&&!defender.types.some(t=>t==='poison'||t==='steel')?12:move.name==='flame-wheel'&&!defender.types.includes('fire')?3:0):0)
         +(move.name==='flame-wheel'&&args.actorStatus==='freeze'?40:0)
+        +(move.name==='snore'&&args.actorStatus==='sleep'?45:0)
         +(move.name==='dream-eater'&&!(args.targetSubstituteHp??0)?Math.round(100*Math.min(actor.stats.hp-actorHp,Math.min(args.defenderHp??defender.stats.hp,damage)/2)/actor.stats.hp):0)
         -Math.round(100*(Math.min(args.targetSubstituteHp||args.defenderHp||defender.stats.hp,damage)*kantoRecoilFraction(move.name)+(kantoCrashMove(move.name)?(1-accuracy)*actor.stats.hp/2:0))/Math.max(1,actorHp))
         -(cost/5);

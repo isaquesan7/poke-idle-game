@@ -42,6 +42,7 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  'poison-fang':{name:'poison-fang',type:'poison',category:'physical',power:50,accuracy:100,priority:0},
  'flame-wheel':{name:'flame-wheel',type:'fire',category:'physical',power:60,accuracy:100,priority:0},
  twister:{name:'twister',type:'dragon',category:'special',power:40,accuracy:100,priority:0},
+ snore:{name:'snore',type:'normal',category:'special',power:50,accuracy:100,priority:0},
  'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
@@ -76,6 +77,7 @@ export function kantoSpecialDamageDescription(name:string):string|null{
  if(kantoBindingMove(name))return 'Aprisiona o alvo por 4 a 5 rodadas, impedindo trocas voluntárias e causando 1/8 do HP máximo por rodada. Termina se o usuário sair do campo.';
  const recoil=kantoRecoilFraction(name);if(recoil)return 'Recebe '+(recoil===1/3?'1/3':'25%')+' do dano efetivamente causado como recuo (mínimo 1 HP).';
  if(kantoCrashMove(name))return 'Se errar, atingir imunidade ou for bloqueado, perde 50% do HP máximo (mínimo 1 HP).';
+ if(name==='snore')return 'Só funciona enquanto o usuário está dormindo; 30% de chance de fazer o alvo perder a ação se ainda não agiu.';
  if(name==='dream-eater')return 'Só acerta alvos adormecidos; recupera 50% do HP efetivamente retirado do alvo (sem cura por dano ao substituto).';
  const self=kantoOnlineSelfBoost(name);if(self)return self.chance+'% de chance de aumentar '+(self.boost.defenseBoosts?'Ataque, Defesa, Ataque Especial, Defesa Especial e Velocidade':'Ataque')+' em 1 estágio.';
  if(name==='superpower')return 'Reduz o próprio Ataque e Defesa em 1 estágio após acertar.';
@@ -88,7 +90,7 @@ export function kantoSpecialDamageDescription(name:string):string|null{
 }
 
 /** Immediate secondary effects for the expanded online natural catalogue. */
-const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30,twister:20});
+const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30,twister:20,snore:30});
 export function kantoOnlineFlinchChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?0:ONLINE_SECONDARY_CHANCES[name]??0;}
 export function kantoOnlineFreezeChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?ONLINE_SECONDARY_CHANCES[name]??0:0;}
 
