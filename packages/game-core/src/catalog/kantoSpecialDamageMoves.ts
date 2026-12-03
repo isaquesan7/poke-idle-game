@@ -22,6 +22,7 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  'superpower':{name:'superpower',type:'fighting',category:'physical',power:120,accuracy:100,priority:0},
  'meteor-mash':{name:'meteor-mash',type:'steel',category:'physical',power:90,accuracy:90,priority:0},
  'silver-wind':{name:'silver-wind',type:'bug',category:'special',power:60,accuracy:100,priority:0},
+ 'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
  'seismic-toss':{name:'seismic-toss',type:'fighting',category:'physical',power:0,accuracy:100,priority:0},
@@ -44,6 +45,7 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='dream-eater')return 'Só acerta alvos adormecidos; recupera 50% do HP efetivamente retirado do alvo (sem cura por dano ao substituto).';
  const self=kantoOnlineSelfBoost(name);if(self)return self.chance+'% de chance de aumentar '+(self.boost.defenseBoosts?'Ataque, Defesa, Ataque Especial, Defesa Especial e Velocidade':'Ataque')+' em 1 estágio.';
  if(name==='superpower')return 'Reduz o próprio Ataque e Defesa em 1 estágio após acertar.';
  const drop=kantoOnlineDamageDrop(name);if(drop)return drop.chance+'% de chance de reduzir '+({attackDrops:'Ataque',defenseDrops:'Defesa',specialDefenseDrops:'Defesa Especial',accuracyDrops:'Precisão'}[drop.stat])+' em 1 estágio.';

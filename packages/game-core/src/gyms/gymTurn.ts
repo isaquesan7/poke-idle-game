@@ -353,6 +353,9 @@ export function resolveGymTurn(
       record(side+' preparou '+move.name+' (-'+cost+' SP).');
       continue;
     }
+    if(move.name==='dream-eater'&&target.status!=='sleep'){
+      record(side+' usou dream-eater, mas o alvo está acordado (-'+cost+' SP).');continue;
+    }
     const sacrifice=kantoSacrificeMove(move.name);
     const selfKo=(damage:number,why:string)=>{
       const ownHp=state[side].fighters[state[side].activeIndex]!.hp;
@@ -617,6 +620,12 @@ export function resolveGymTurn(
             ' pelo impacto '+hit+'/'+hits+' de '+move.name+'.');
       }
       if(damage.damage===0)break;
+    }
+    if(move.name==='dream-eater'&&directHit&&state.outcome==='ongoing'){
+      const actualLoss=target.hp-state[defendingSide].fighters[state[defendingSide].activeIndex]!.hp;
+      const current=state[side].fighters[state[side].activeIndex]!;
+      const restored=Math.min(current.combatant.stats.hp-current.hp,Math.max(1,Math.floor(actualLoss/2)));
+      if(restored>0){state=healGymHp(state,side,restored);record(side+' drenou '+restored+' HP com dream-eater.');}
     }
     // Self effects occur even if this attack KOs a target with reserves.
     if(state.outcome==='ongoing'&&(directHit||decoyHit)){
