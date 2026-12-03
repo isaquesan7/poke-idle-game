@@ -23,7 +23,7 @@ import {kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect} from '../combat/kan
 import {kantoRollHitCount} from '../combat/kantoMultiHit.js';
 import {kantoSupportEffect} from '../catalog/kantoSupportMoves.js';
 import {kantoMoveSpCost,KANTO_BASIC_ATTACK,KANTO_SP_BALANCE} from '../combat/kantoSkillEnergy.js';
-import {gymActiveBinding,applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
+import {gymActiveBinding,gymActiveSwitchLock,gymSwitchLocked,applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
 import type {GymBattleState,GymSide,GymFighterState} from './gymBattleState.js';
 
 export const GYM_MAX_TURNS=120;
@@ -109,7 +109,7 @@ function validateAction(
   if(action.kind==='switch'){
     if(!Number.isSafeInteger(action.toIndex)||action.toIndex<0||action.toIndex>2
       ||action.toIndex===party.activeIndex
-      ||gymActiveBinding(state,side)
+      ||gymSwitchLocked(state,side)
       ||party.voluntarySwitchesUsed>=3
       ||party.fighters[action.toIndex]?.hp===0)return null;
     return {action,move:null,priority:6};
@@ -431,6 +431,12 @@ export function resolveGymTurn(
         state=healGymHp(state,recipient,healing);
         record(recipient+' usou '+move.name+' e recuperou HP (-'+cost+' SP).');
         continue;
+      }
+      if(extended==='switch-lock'){
+        if(gymActiveSwitchLock(state,defendingSide)){record(side+' usou '+move.name+', mas o alvo já está impedido de trocar.');continue;}
+        const moveName=move.name==='mean-look'?'mean-look':'block';
+        state=gymReplaceFighter(state,defendingSide,old=>({...old,switchLock:{moveName,sourceIndex:state[side].activeIndex}}));
+        record(defendingSide+' não pode trocar voluntariamente nem fugir com Teleport devido a '+move.name+'.');continue;
       }
       if(extended==='no-effect'){
         record(side+' usou '+move.name+', mas nada aconteceu.');continue;
@@ -844,7 +850,10 @@ export function resolveGymTurn(
     }
   }
   if(state.outcome==='ongoing')for(const side of ['player','leader'] as const){
-    const party=state[side];const binding=party.fighters[party.activeIndex]!.binding;
+    const party=state[side];const fighter=party.fighters[party.activeIndex]!;const binding=fighter.binding;
+    if(fighter.switchLock&&!party.needsReplacement&&!gymActiveSwitchLock(state,side)){
+      state=gymReplaceFighter(state,side,old=>{const {switchLock:removed,...clean}=old;return clean;});record(side+' ficou livre do bloqueio de troca.');
+    }
     if(binding&&!party.needsReplacement&&(!gymActiveBinding(state,side)||binding.expiresAt===state.turn+1)){
       state=gymReplaceFighter(state,side,old=>{const {binding:removed,...clean}=old;return clean;});record(side+' ficou livre do aprisionamento.');
     }

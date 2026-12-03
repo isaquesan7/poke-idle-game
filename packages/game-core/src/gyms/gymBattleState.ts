@@ -38,6 +38,7 @@ export interface GymFighterState {
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
   readonly binding?:Readonly<{moveName:string;sourceIndex:number;expiresAt:number}>;
+  readonly switchLock?:Readonly<{moveName:'mean-look'|'block';sourceIndex:number}>;
   /** Server-derived temporary combat view. Original combatant is never replaced. */
   readonly transformation?:GymTransformation;
   readonly disabledSkill?:Readonly<{name:string;actions:number}>;
@@ -133,6 +134,7 @@ function checkFighter(f:GymFighterState):void{
     ||!Number.isSafeInteger(f.confusionTurns??0)||(f.confusionTurns??0)<0
     ||(f.confusionTurns??0)>5
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
+    ||(f.switchLock!==undefined&&(!['mean-look','block'].includes(f.switchLock.moveName)||!Number.isSafeInteger(f.switchLock.sourceIndex)||f.switchLock.sourceIndex<0||f.switchLock.sourceIndex>2))
     ||(f.binding!==undefined&&(!['bind','wrap','fire-spin','clamp','sand-tomb'].includes(f.binding.moveName)||!Number.isSafeInteger(f.binding.sourceIndex)||f.binding.sourceIndex<0||f.binding.sourceIndex>2||!Number.isSafeInteger(f.binding.expiresAt)||f.binding.expiresAt<1))
     ||(f.substituteHp!==undefined&&(!Number.isSafeInteger(f.substituteHp)||f.substituteHp<1||f.substituteHp>gymSubstituteCost(f)))
     ||(f.disabledSkill!==undefined&&(!Number.isSafeInteger(f.disabledSkill.actions)||f.disabledSkill.actions<1||f.disabledSkill.actions>5||!(gymEffectiveCombatant(f).moves??[gymEffectiveCombatant(f).move]).some(m=>m.name===f.disabledSkill?.name)))
@@ -236,10 +238,19 @@ export function gymActiveBinding(state:GymBattleState,side:GymSide):GymFighterSt
  const trap=party.fighters[party.activeIndex]!.binding;
  return trap&&trap.expiresAt>state.turn&&foe.activeIndex===trap.sourceIndex&&foe.fighters[foe.activeIndex]!.hp>0?trap:undefined;
 }
+/** Non-damaging lock can coexist with a timed binding. */
+export function gymActiveSwitchLock(state:GymBattleState,side:GymSide):GymFighterState['switchLock']{
+ const party=state[side],foe=state[side==='player'?'leader':'player'];
+ const lock=party.fighters[party.activeIndex]!.switchLock;
+ return lock&&foe.activeIndex===lock.sourceIndex&&foe.fighters[foe.activeIndex]!.hp>0?lock:undefined;
+}
+export function gymSwitchLocked(state:GymBattleState,side:GymSide):boolean{
+ return !!(gymActiveBinding(state,side)||gymActiveSwitchLock(state,side));
+}
 export function gymClearBindingOnSwitch(state:GymBattleState,side:GymSide):GymBattleState{
  for(const who of [side,side==='player'?'leader':'player'] as const){
   const party=state[who];const fighter=party.fighters[party.activeIndex]!;
-  if(fighter.binding){const {binding,...clean}=fighter;state=replaceSide(state,who,updateFighter(party,party.activeIndex,clean));}
+  if(fighter.binding||fighter.switchLock){const {binding,switchLock,...clean}=fighter;state=replaceSide(state,who,updateFighter(party,party.activeIndex,clean));}
  }
  return state;
 }
@@ -271,7 +282,7 @@ export function switchGymPokemon(
   if(incoming.hp===0)return blocked(state,'Não é possível trazer um Pokémon derrotado.');
   const forced=current.needsReplacement;
   if(forced&&outgoing.hp!==0)return blocked(state,'Substituição incoerente.');
-  if(!forced&&gymActiveBinding(state,side))return blocked(state,'Pokémon aprisionado.');
+  if(!forced&&gymSwitchLocked(state,side))return blocked(state,'Pokémon aprisionado.');
   if(!forced&&(outgoing.hp===0||current.voluntarySwitchesUsed>=
     GYM_SWITCH_RULES.maxVoluntarySwitchesPerSide))
     return blocked(state,'Limite de trocas ou Pokémon ativo derrotado.');

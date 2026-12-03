@@ -249,6 +249,7 @@ export function gymAiDecision(args:{
   readonly targetTauntActions?:number;
   readonly targetTormented?:boolean;
   readonly targetHasReserve?:boolean;
+  readonly targetSwitchLocked?:boolean;
   readonly calmMindStage?:number;
   readonly bulkUpStage?:number;
   readonly actorBoostStages?:StageBoost;
@@ -295,6 +296,7 @@ export function gymAiDecision(args:{
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
         const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
+          extended==='switch-lock'?((args.targetSubstituteHp??0)>0||args.targetSwitchLocked?-100:args.targetHasReserve?24:(defender.moves??[defender.move]).some(m=>m.name==='teleport')?35:-100):
           extended==='no-effect'?-100:
           extended==='copy-stages'?((args.hazeBenefit??0)>0?Math.min(60,15*(args.hazeBenefit??0)):-100):
           extended==='confuse-boost'?((args.targetSubstituteHp??0)>0||(args.targetConfusionTurns??0)>0?-100:Math.round((move.name==='swagger'&&defender.move.category==='physical'||move.name==='flatter'&&defender.move.category==='special'?12:30)*move.accuracy/100)):

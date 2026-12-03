@@ -1,16 +1,17 @@
 import type {KantoMove} from '../combat/kantoBattle.js';
 import {KANTO_FRLG_MOVE_META} from './kantoFrlgLevelupSnapshot.js';
-const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp','haze','minimize','detect','whirlwind','swagger','flatter','psych-up','splash'];
+const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp','haze','minimize','detect','whirlwind','swagger','flatter','psych-up','splash','mean-look','block'];
 export const KANTO_EXTENDED_SUPPORT:Readonly<Record<string,KantoMove>>=Object.freeze(Object.fromEntries(
  Object.values(KANTO_FRLG_MOVE_META).filter(m=>names.includes(m.name)).map(m=>[m.name,{
   name:m.name,type:m.name==='moonlight'?'normal':m.type,category:'status' as const,power:0,accuracy:m.name==='disable'?55:m.accuracy??100,priority:m.priority
  }])
 ));
-export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|'haze'|'confuse-boost'|'copy-stages'|'no-effect'|null{
+export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|'haze'|'confuse-boost'|'copy-stages'|'no-effect'|'switch-lock'|null{
  if(name==='haze')return 'haze';
  if(name==='swagger'||name==='flatter')return 'confuse-boost';
  if(name==='psych-up')return 'copy-stages';
  if(name==='splash')return 'no-effect';
+ if(name==='mean-look'||name==='block')return 'switch-lock';
  if(name==='refresh'||name==='aromatherapy')return 'cleanse';
  if(kantoNaturalInflictedStatus(name))return 'inflict-status';
  if(kantoNaturalStatDrop(name))return 'stat-drop';
@@ -25,6 +26,7 @@ export function kantoExtendedSupportDescription(name:string):string|null{
  if(name==='swagger')return 'Aumenta o Ataque do alvo em 2 estágios e o confunde por 2 a 5 ações.';
  if(name==='flatter')return 'Aumenta o Ataque Especial do alvo em 1 estágio e o confunde por 2 a 5 ações.';
  if(name==='psych-up')return 'Copia os estágios de atributos, precisão e evasão do alvo, substituindo os próprios estágios.';
+ if(name==='mean-look'||name==='block')return 'Impede trocas voluntárias e fuga por Teleport enquanto o usuário permanecer ativo e consciente; não causa dano periódico.';
  if(name==='splash')return 'Não causa dano nem outro efeito.';
  if(name==='haze')return 'Zera os estágios de atributos, precisão e evasão dos dois Pokémon ativos, sem remover status principais.';
  if(name==='minimize')return 'Aumenta a evasão em 2 estágios (máximo 6).';
