@@ -1,5 +1,27 @@
+import type {StageBoost} from './kantoStageBoostMoves.js';
 import type {KantoMove} from '../combat/kantoBattle.js';
 export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Object.freeze({
+ 'ice-punch':{name:'ice-punch',type:'ice',category:'physical',power:75,accuracy:100,priority:0},
+ 'rolling-kick':{name:'rolling-kick',type:'fighting',category:'physical',power:60,accuracy:85,priority:0},
+ 'headbutt':{name:'headbutt',type:'normal',category:'physical',power:70,accuracy:100,priority:0},
+ 'bite':{name:'bite',type:'dark',category:'physical',power:60,accuracy:100,priority:0},
+ 'bone-club':{name:'bone-club',type:'ground',category:'physical',power:65,accuracy:85,priority:0},
+ 'waterfall':{name:'waterfall',type:'water',category:'physical',power:80,accuracy:100,priority:0},
+ 'hyper-fang':{name:'hyper-fang',type:'normal',category:'physical',power:80,accuracy:90,priority:0},
+ 'powder-snow':{name:'powder-snow',type:'ice',category:'special',power:40,accuracy:100,priority:0},
+ 'astonish':{name:'astonish',type:'ghost',category:'physical',power:30,accuracy:100,priority:0},
+ 'acid':{name:'acid',type:'poison',category:'special',power:40,accuracy:100,priority:0},
+ 'aurora-beam':{name:'aurora-beam',type:'ice',category:'special',power:65,accuracy:100,priority:0},
+ 'dizzy-punch':{name:'dizzy-punch',type:'normal',category:'physical',power:70,accuracy:100,priority:0},
+ 'mud-slap':{name:'mud-slap',type:'ground',category:'special',power:20,accuracy:100,priority:0},
+ 'dynamic-punch':{name:'dynamic-punch',type:'fighting',category:'physical',power:100,accuracy:50,priority:0},
+ 'crunch':{name:'crunch',type:'dark',category:'physical',power:80,accuracy:100,priority:0},
+ 'signal-beam':{name:'signal-beam',type:'bug',category:'special',power:75,accuracy:100,priority:0},
+ 'metal-claw':{name:'metal-claw',type:'steel',category:'physical',power:50,accuracy:95,priority:0},
+ 'ancient-power':{name:'ancient-power',type:'rock',category:'special',power:60,accuracy:100,priority:0},
+ 'superpower':{name:'superpower',type:'fighting',category:'physical',power:120,accuracy:100,priority:0},
+ 'meteor-mash':{name:'meteor-mash',type:'steel',category:'physical',power:90,accuracy:90,priority:0},
+ 'silver-wind':{name:'silver-wind',type:'bug',category:'special',power:60,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
  'seismic-toss':{name:'seismic-toss',type:'fighting',category:'physical',power:0,accuracy:100,priority:0},
@@ -22,5 +44,26 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ const self=kantoOnlineSelfBoost(name);if(self)return self.chance+'% de chance de aumentar '+(self.boost.defenseBoosts?'Ataque, Defesa, Ataque Especial, Defesa Especial e Velocidade':'Ataque')+' em 1 estágio.';
+ if(name==='superpower')return 'Reduz o próprio Ataque e Defesa em 1 estágio após acertar.';
+ const drop=kantoOnlineDamageDrop(name);if(drop)return drop.chance+'% de chance de reduzir '+({attackDrops:'Ataque',defenseDrops:'Defesa',specialDefenseDrops:'Defesa Especial',accuracyDrops:'Precisão'}[drop.stat])+' em 1 estágio.';
+ const confusion=kantoOnlineConfusionChance(name);if(confusion)return confusion+'% de chance de confundir o alvo por 2 a 5 ações.';
+ const flinch=kantoOnlineFlinchChance(name),freeze=kantoOnlineFreezeChance(name);
+ if(flinch)return flinch+'% de chance de fazer o alvo perder a ação se ainda não agiu.';
+ if(freeze)return freeze+'% de chance de congelar o alvo (exceto sob sol intenso).';
  return name==='low-kick'?'Poder variável de 20 a 120 conforme o peso do alvo; custo de SP fixo.':name==='super-fang'?'Retira metade do HP atual do alvo (mínimo 1), respeitando imunidades. Sem crítico ou aprimoramento de poder.':kantoHighCriticalMove(name)?'Chance de crítico dobrada (12,5% em vez de 6,25%).':name==='seismic-toss'?'Dano fixo igual ao nível do usuário, respeitando imunidades.':name==='sonic-boom'?'Dano fixo de 20 HP, respeitando imunidades.':name==='dragon-rage'?'Dano fixo de 40 HP, respeitando imunidades.':kantoSacrificeMove(name)?'Dano elevado; o usuário desmaia mesmo se errar ou o alvo se proteger.':kantoReactiveDamageCategory(name)?'Devolve o dobro do dano direto '+(name==='counter'?'físico':'especial')+' recebido nesta rodada.':null;
+}
+
+/** Immediate secondary effects for the expanded online natural catalogue. */
+const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30});
+export function kantoOnlineFlinchChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?0:ONLINE_SECONDARY_CHANCES[name]??0;}
+export function kantoOnlineFreezeChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?ONLINE_SECONDARY_CHANCES[name]??0:0;}
+
+const DAMAGE_DROPS:Readonly<Record<string,{readonly stat:'attackDrops'|'defenseDrops'|'specialDefenseDrops'|'accuracyDrops';readonly chance:number}>>=Object.freeze({acid:{stat:'specialDefenseDrops',chance:10},'aurora-beam':{stat:'attackDrops',chance:10},crunch:{stat:'defenseDrops',chance:20},'mud-slap':{stat:'accuracyDrops',chance:100}});
+export function kantoOnlineDamageDrop(name:string){return Object.hasOwn(DAMAGE_DROPS,name)?DAMAGE_DROPS[name]!:null;}
+export function kantoOnlineConfusionChance(name:string):number{return name==='dizzy-punch'?20:name==='dynamic-punch'?100:name==='signal-beam'?10:0;}
+
+const ALL_BOOSTS:StageBoost=Object.freeze({attackBoosts:1,defenseBoosts:1,specialAttackBoosts:1,specialDefenseBoosts:1,speedBoosts:1});
+export function kantoOnlineSelfBoost(name:string):Readonly<{chance:number;boost:StageBoost}>|null{
+ return name==='metal-claw'?{chance:10,boost:{attackBoosts:1}}:name==='meteor-mash'?{chance:20,boost:{attackBoosts:1}}:name==='ancient-power'||name==='silver-wind'?{chance:10,boost:ALL_BOOSTS}:null;
 }

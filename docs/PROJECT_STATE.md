@@ -2858,3 +2858,24 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 ## MOVES18 — Low Kick (03/12/2026)
 - #365 integrado 84520ba94556cc0b8887a42d4872ad459b5d194f, três workflows acionados SUCCESS (47024912859/47024912854/47024913100); proprietário confirmou atualização do SHA, deploy ainda não verificado nesta etapa.
 - Low Kick natural FRLG (efeito 197), Mankey nv6, Primeape/Machop/Machoke/Machamp nv1; peso das 151 espécies e quatro Megas no pokemon.csv fixado, cálculo 20/40/60/80/100/120 por hectogramas no motor comum, ranks e modificadores normais. Ficha de referência 60 para custo SP fixo 22 e seleção de NPC, descrição informa poder variável; preview legado rejeita. CI obrigatório antes de merge/publicação. Sem SQL, cadastro ou economia novos.
+
+
+## MOVES19 — efeitos de recuo e congelamento (03/12/2026)
+- #366 integrado 76787b4e92d29ea1bb0f8641f428f61255b33b3b, três CI SUCCESS 47027535294/47027535229/47027535273; deploy ainda não confirmado.
+- Candidata: Bite, Rolling Kick, Headbutt, Bone Club, Waterfall, Hyper Fang, Astonish (efeito 32) e Ice Punch/Powder Snow (efeito 6) por level-up FRLG, metadados modernos do snapshot, recuo só após dano real e antes de ação do alvo; congelamento respeita sol e imunidade Ice. IA estima chance, custo SP usa adicional secundário existente, Pokédex descreve efeito, preview legado rejeita. Testes de aprendizado e turno real. CI obrigatório; sem SQL, cadastro, economia ou alterações manuais na Pokédex. Próximo: efeitos de redução de stats e outros suportes naturais.
+
+
+## MOVES20 — suportes de estágios naturais (03/12/2026)
+- Consolidada #367 antes de merge: String Shot (-1 velocidade FRLG), Scary Face (-2), Feather Dance (-2 ataque), Fake Tears/Metal Sound (-2 defesa especial), Tickle (-1 ataque/defesa), Cosmic Power (+1 defesa/defesa especial). Efeitos existentes por turno, caps 6, precisão/proteção/substituto, IA considera caps, SP e descrição Pokédex comuns. Testes de nível, custo e turno real. CI integral do HEAD novo obrigatório. Próximo efeitos secundários ofensivos (Acid, Aurora Beam, Crunch, Mud-Slap) e confusão. Sem SQL, cadastro, economia.
+
+
+## MOVES21 — efeitos ofensivos naturais (03/12/2026)
+- #367 HEAD f1e28938064dc200df0e8794bfae15a5f2b4c26f três workflows SUCCESS 47029220484/47029220504/47029220528. Consolidada no mesmo PR: Acid (10% Sp.Def), Aurora Beam (10% ataque), Crunch (20% defesa), Mud-Slap (100% precisão), Dizzy Punch (20% confusão), Dynamic Punch (100% confusão quando acerta), Signal Beam (10% confusão). Metadados modernos do snapshot FRLG, efeitos só após dano real, reaproveita caps e confusão 2–5 ações, custo SP secundário, Pokédex automática. Preview legado rejeita. Regressão de níveis, custo e turno real/imunidade. CI final obrigatório antes de merge; sem SQL/cadastro/economia. Próximos: efeitos de boosts ofensivos, curas e suportes naturais restantes.
+
+
+## MOVES22 — efeitos próprios de ataques (03/12/2026)
+- #367 HEAD a991b5b88795c337975908400496fc26d66eb5ac três workflows SUCCESS 47029864896/47029864945/47029865028. Consolidada no mesmo PR: Metal Claw (10% +1 ataque), Meteor Mash (20% +1 ataque), Ancient Power/Silver Wind (10% +1 nos cinco stats não-HP), Superpower (-1 ataque/defesa após acerto). Mesmos caps, custo SP e modificadores existentes; efeitos próprios ocorrem inclusive ao acertar Substitute ou nocautear com reservas; sem efeitos em imunidade/erro/proteção. Pokédex automática e preview legado rejeita. Testes de nível, custo, imunidade e aplicação de boosts. CI final obrigatório. Próximos: cura/remoção de status e suportes restantes. Sem SQL/cadastro/economia.
+
+
+## MOVES23 — suportes de condições de status (03/12/2026)
+- #367 HEAD cfa88c7d7d2d76f1526c5ea3ea1f8aed113d13ea três workflows SUCCESS 47030529065/47030528897/47030528954. Consolidada: Refresh remove burn/paralysis/poison (inclusive Toxic); Aromatherapy remove status principais da equipe consciente atual, não revive, não restaura HP/SP nem remove confusão; Sing/Lovely Kiss sono, Poison Gas veneno, Will-O-Wisp burn. Metadados do snapshot, regras existentes de sono, imunidades de status, Safeguard, Substitute e Protect. Snatch pode roubar cura de status; IA considera condição/custo, Pokédex automática, preview legado rejeita. Testes de nível/custo e limpeza de toxic/equipe. CI final obrigatório. Sem SQL/cadastro/economia. Próximo: publicar pacote após CI, depois Dream Eater e demais efeitos.

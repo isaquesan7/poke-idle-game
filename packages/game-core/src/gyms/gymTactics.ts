@@ -19,8 +19,8 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
-import {kantoSacrificeMove,kantoReactiveDamageCategory} from '../catalog/kantoSpecialDamageMoves.js';
-import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
+import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoNaturalInflictedStatus,kantoNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureTm,gymSignatureSupport} from './gymSignatureTms.js';
@@ -242,6 +242,7 @@ export function gymAiDecision(args:{
   readonly allowConcentrate?:boolean;
   readonly defenderStatus?:string|null;
   readonly actorStatus?:string|null;
+  readonly ownStatusCount?:number;
   readonly evasionStage?:number;
   readonly targetEvasionStage?:number;
   readonly targetTauntActions?:number;
@@ -252,6 +253,7 @@ export function gymAiDecision(args:{
   readonly actorBoostStages?:StageBoost;
   readonly targetConfusionTurns?:number;
   readonly targetDefenseDrops?:number;
+  readonly targetAttackDrops?:number;readonly targetSpeedDrops?:number;readonly targetSpecialDefenseDrops?:number;
   readonly actorTransformed?:boolean;
   readonly targetTransformed?:boolean;
   readonly actorSubstituteHp?:number;
@@ -292,12 +294,15 @@ export function gymAiDecision(args:{
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
         const score=extended==='heal'?(ratio<=.55?Math.round(110*Math.min(heal,1-ratio)):-100):
+          extended==='cleanse'?(move.name==='aromatherapy'?(args.ownStatusCount??(args.actorStatus?1:0))>0?45:-100:['burn','poison','paralysis'].includes(args.actorStatus??'')?40:-100):
+          extended==='inflict-status'?((args.targetSubstituteHp??0)>0||args.defenderStatus||kantoNaturalInflictedStatus(move.name)==='burn'&&defender.types.includes('fire')||kantoNaturalInflictedStatus(move.name)==='poison'&&defender.types.some(t=>t==='poison'||t==='steel')?-100:Math.round(35*move.accuracy/100)):
           extended==='metronome'?(ratio>.3?24:12):
           extended==='transform'?(!args.actorTransformed&&!args.targetTransformed&&!(args.targetSubstituteHp??0)&&(defender.moves??[defender.move]).some(m=>!['transform','teleport'].includes(m.name))?85:-100):
           extended==='substitute'?((args.actorSubstituteHp??0)>0||ratio<.65?-100:26):
           (args.targetSubstituteHp??0)>0?-100:
           extended==='confusion'?((args.targetConfusionTurns??0)>0?-100:Math.round(38*move.accuracy/100)):
           extended==='disable'?(!args.targetLastUsedSkill||args.targetDisabledSkill?-100:24):
+          extended==='stat-drop'?(Object.keys(kantoNaturalStatDrop(move.name)!).some(key=>({attackDrops:args.targetAttackDrops??0,defenseDrops:args.targetDefenseDrops??0,speedDrops:args.targetSpeedDrops??0,specialDefenseDrops:args.targetSpecialDefenseDrops??0}[key as 'attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops']<6))?24:-100):
           extended==='accuracy-drop'?((args.targetAccuracyDrops??0)>=6?-100:22):
           ((args.targetDefenseDrops??0)>=6||!moves.some(m=>m.category==='physical'&&m.power>0)?-100:24);
         decisions.push({action:'move',moveName:move.name,score});continue;
@@ -350,6 +355,8 @@ export function gymAiDecision(args:{
     const score=kantoSacrificeMove(move.name)&& (actorHp>actor.stats.hp*.25||!bench.some(b=>b.hp>0))?-100:expected.effectiveness===0?-100
       :Math.round(100*damage/Math.max(1,defender.stats.hp))
         +(expected.damage>=defender.stats.hp?30:0)
+        +(actor.stats.speed>defender.stats.speed?accuracy*kantoOnlineFlinchChance(move.name)*.15:0)
+        +accuracy*kantoOnlineFreezeChance(move.name)*.15
         -(cost/5);
     decisions.push({action:'move',moveName:move.name,score});
   }

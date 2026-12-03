@@ -5,7 +5,8 @@
  */
 import type {KantoMove} from './kantoBattle.js';
 import {KANTO_POKEDEX} from '../catalog/kantoSpecies.js';
-import {kantoReactiveDamageCategory,KANTO_SPECIAL_DAMAGE_MOVES,kantoNonScalingDamage} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoReactiveDamageCategory,KANTO_SPECIAL_DAMAGE_MOVES,kantoNonScalingDamage,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoNaturalStatDrop} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {KANTO_MOVE_PP} from '../catalog/kantoMovePp.js';
 import {kantoMoveSecondaryEffect} from './kantoStatusEffects.js';
@@ -93,6 +94,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
   const scarcity=.45*(45-pp);
   if(move.category==='status'){
     const weights:Readonly<Record<string,number>>={
+      refresh:16,aromatherapy:22,sing:18,'lovely-kiss':18,'poison-gas':14,'will-o-wisp':16,
       growl:10,'tail-whip':10,leer:10,
       'poison-powder':14,'thunder-wave':16,'stun-spore':16,glare:16,
       hypnosis:18,'sleep-powder':18,spore:20,
@@ -102,7 +104,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
       'sunny-day':14,'rain-dance':14,sandstorm:14,hail:14,
       recover:18,rest:22,taunt:14,'double-team':14,roar:14,torment:14,snatch:14,teleport:14,'soft-boiled':18,synthesis:18,moonlight:18,'confuse-ray':18,supersonic:18,screech:14,disable:18,kinesis:14,'sand-attack':14,smokescreen:14,substitute:18,transform:18,metronome:18
     };
-    const weight=weights[move.name]??(kantoStageBoost(move.name)?14:undefined);
+    const weight=weights[move.name]??(kantoStageBoost(move.name)||kantoNaturalStatDrop(move.name)?14:undefined);
     if(weight===undefined)throw new RangeError('Suporte sem custo catalogado.');
     return clamp(10,['recover','rest','soft-boiled','synthesis','moonlight'].includes(move.name)?40:36,Math.round(scarcity+weight));
   }
@@ -127,7 +129,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
     ||!Number.isFinite(move.power)||move.power<=0||move.power>250)
     throw new RangeError('Golpe ofensivo inválido.');
   // Efeito por acerto usa o mesmo adicional fixo de secundário, uma vez.
-  const secondary=(kantoMoveSecondaryEffect(move.name)||['twineedle','shadow-ball','iron-tail','steel-wing','thunder','ice-beam','blizzard','secret-power'].includes(move.name))?4:0;
+  const secondary=(kantoOnlineSelfBoost(move.name)||kantoOnlineDamageDrop(move.name)||kantoOnlineConfusionChance(move.name)>0||kantoOnlineFlinchChance(move.name)>0||kantoOnlineFreezeChance(move.name)>0||kantoMoveSecondaryEffect(move.name)||['twineedle','shadow-ball','iron-tail','steel-wing','thunder','ice-beam','blizzard','secret-power'].includes(move.name))?4:0;
   const priority=move.priority>0?3:0;
   return clamp(KANTO_SP_BALANCE.minMoveSpCost,KANTO_SP_BALANCE.maxMoveSpCost,
     Math.round(scarcity+.18*move.power*kantoMoveExpectedHits(move.name)+secondary+priority));
