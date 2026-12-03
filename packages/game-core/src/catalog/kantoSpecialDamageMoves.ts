@@ -22,6 +22,11 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  'superpower':{name:'superpower',type:'fighting',category:'physical',power:120,accuracy:100,priority:0},
  'meteor-mash':{name:'meteor-mash',type:'steel',category:'physical',power:90,accuracy:90,priority:0},
  'silver-wind':{name:'silver-wind',type:'bug',category:'special',power:60,accuracy:100,priority:0},
+ 'take-down':{name:'take-down',type:'normal',category:'physical',power:90,accuracy:85,priority:0},
+ 'double-edge':{name:'double-edge',type:'normal',category:'physical',power:120,accuracy:100,priority:0},
+ submission:{name:'submission',type:'fighting',category:'physical',power:80,accuracy:80,priority:0},
+ 'jump-kick':{name:'jump-kick',type:'fighting',category:'physical',power:100,accuracy:95,priority:0},
+ 'high-jump-kick':{name:'high-jump-kick',type:'fighting',category:'physical',power:130,accuracy:90,priority:0},
  'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
  'super-fang':{name:'super-fang',type:'normal',category:'physical',power:0,accuracy:90,priority:0},
@@ -45,6 +50,8 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ const recoil=kantoRecoilFraction(name);if(recoil)return 'Recebe '+(recoil===1/3?'1/3':'25%')+' do dano efetivamente causado como recuo (mínimo 1 HP).';
+ if(kantoCrashMove(name))return 'Se errar, atingir imunidade ou for bloqueado, perde 50% do HP máximo (mínimo 1 HP).';
  if(name==='dream-eater')return 'Só acerta alvos adormecidos; recupera 50% do HP efetivamente retirado do alvo (sem cura por dano ao substituto).';
  const self=kantoOnlineSelfBoost(name);if(self)return self.chance+'% de chance de aumentar '+(self.boost.defenseBoosts?'Ataque, Defesa, Ataque Especial, Defesa Especial e Velocidade':'Ataque')+' em 1 estágio.';
  if(name==='superpower')return 'Reduz o próprio Ataque e Defesa em 1 estágio após acertar.';
@@ -69,3 +76,7 @@ const ALL_BOOSTS:StageBoost=Object.freeze({attackBoosts:1,defenseBoosts:1,specia
 export function kantoOnlineSelfBoost(name:string):Readonly<{chance:number;boost:StageBoost}>|null{
  return name==='metal-claw'?{chance:10,boost:{attackBoosts:1}}:name==='meteor-mash'?{chance:20,boost:{attackBoosts:1}}:name==='ancient-power'||name==='silver-wind'?{chance:10,boost:ALL_BOOSTS}:null;
 }
+
+/** Recoil/crash follow current move metadata rather than historical Gen III crash damage. */
+export function kantoRecoilFraction(name:string):number{return name==='double-edge'?1/3:name==='take-down'||name==='submission'?1/4:0;}
+export function kantoCrashMove(name:string):boolean{return name==='jump-kick'||name==='high-jump-kick';}
