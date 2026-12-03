@@ -383,7 +383,7 @@ export function resolveGymTurn(
     const supportEffect=kantoSupportEffect(move.name);
     const boost=kantoStageBoost(move.name);
     const extended=kantoExtendedSupport(move.name);
-    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
+    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||extended==='mist'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
     const accuracy=gymWeatherAccuracy(gymActiveWeather(state),move);
     if(roll()*100>=(selfDirected?accuracy:gymAccuracyAfterEvasion(move.name,accuracy,target.effects?.evasionBoosts??0,active.effects?.accuracyDrops??0))){
       if(sacrifice){selfKo(0,'errou');continue;}
@@ -479,6 +479,14 @@ export function resolveGymTurn(
         record(side+' usou disable'+(next===state?': sem efeito.':' e bloqueou '+target.lastUsedSkill+'.'));
         state=next;
         continue;
+      }
+      if(extended==='mist'){
+        const next=gymSetBarrier(state,recipient,'mist');
+        record(recipient+' usou mist'+(next===state?': névoa já ativa.':' e protegeu a equipe por cinco turnos.'));
+        state=next;continue;
+      }
+      if((extended==='accuracy-drop'||extended==='stat-drop'||extended==='defense-drop'||support?.kind==='lower-attack'||support?.kind==='lower-defense')&&gymBarrierActive(state,defendingSide,'mist')){
+        record(defendingSide+' bloqueou a redução de atributo de '+move.name+' com mist.');continue;
       }
       if(extended==='accuracy-drop'){
         state=gymDropAccuracy(state,defendingSide);
@@ -708,7 +716,7 @@ export function resolveGymTurn(
         record(side+' elevou atributos com '+move.name+'.');
       }
       if(move.name==='superpower'){
-        state=gymDropStat(gymDropStat(state,side,'attackDrops'),side,'defenseDrops');
+        state=gymDropStat(gymDropStat(state,side,'attackDrops',true),side,'defenseDrops',true);
         record(side+' perdeu Ataque e Defesa com superpower.');
       }
       if(move.name==='steel-wing'&&roll()*100<10){
@@ -752,7 +760,7 @@ export function resolveGymTurn(
       const damageDrop=kantoOnlineDamageDrop(move.name);
       if(landed&&damageDrop&&roll()*100<damageDrop.chance){
         state=damageDrop.stat==='accuracyDrops'?gymDropAccuracy(state,defendingSide):gymDropStat(state,defendingSide,damageDrop.stat);
-        record(defendingSide+' teve atributo reduzido por '+move.name+'.');
+        if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' teve atributo reduzido por '+move.name+'.');
       }
       const confusionChance=kantoOnlineConfusionChance(move.name);
       if(landed&&confusionChance>0&&roll()*100<confusionChance){
@@ -787,14 +795,14 @@ export function resolveGymTurn(
           record(defendingSide+' recebeu '+effect.status+' de '+move.name+'.');
       }else if(effect?.kind==='speed-drop'&&roll()*100<effect.chance){
         state=gymDropStat(state,defendingSide,'speedDrops');
-        record(defendingSide+' perdeu velocidade.');
+        if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' perdeu velocidade.');
       }
       // TM-only effects reuse the existing stage machinery, with no extra
       // roll against an immune target. Keep existing signature RNG unchanged.
       const effective=kantoTypeMultiplier(move.type,gymEffectiveCombatant(target).types)>0;
       if(effective&&move.name==='iron-tail'&&roll()*100<30){
         state=gymDropStat(state,defendingSide,'defenseDrops');
-        record(defendingSide+' perdeu Defense.');
+        if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' perdeu Defense.');
       }
       const psychic=move.name==='shadow-ball'
         ?(effective?{kind:'special-defense-drop' as const,chance:20}:null)
@@ -806,7 +814,7 @@ export function resolveGymTurn(
           if(next!==state){state=next;record(defendingSide+' ficou confuso por '+duration+' ações.');}
         }else{
           state=gymDropStat(state,defendingSide,'specialDefenseDrops');
-          record(defendingSide+' perdeu Special Defense.');
+          if(gymBarrierActive(state,defendingSide,'mist'))record(defendingSide+' bloqueou a redução de atributo com mist.');else record(defendingSide+' perdeu Special Defense.');
         }
       }
     }

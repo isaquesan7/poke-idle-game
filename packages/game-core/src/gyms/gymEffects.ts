@@ -56,7 +56,7 @@ export function gymReplaceFighter(
   fighters[idx]=replacement;
   return {...state,[side]:{...party,fighters}};
 }
-export type GymBarrier='reflect'|'light-screen'|'safeguard';
+export type GymBarrier='reflect'|'light-screen'|'safeguard'|'mist';
 export function gymBarrierActive(state:GymBattleState,side:GymSide,barrier:GymBarrier):boolean{
  return (state[side].barriers?.[barrier]??0)>state.turn;
 }
@@ -118,6 +118,7 @@ export function gymTickDisable(state:GymBattleState,side:GymSide):GymBattleState
  });
 }
 export function gymDropAccuracy(state:GymBattleState,side:GymSide):GymBattleState{
+ if(gymBarrierActive(state,side,'mist'))return state;
  return gymReplaceFighter(state,side,old=>{
   const effects=old.effects??GYM_EMPTY_EFFECTS;
   return (effects.accuracyDrops??0)>=6?old:{...old,effects:{...effects,accuracyDrops:Math.min(6,(effects.accuracyDrops??0)+1)}};
@@ -202,8 +203,9 @@ export function gymSpecialStat(value:number,boosts:number,drops=0):number{
  return stage>=0?Math.max(1,Math.floor(value*(2+stage)/2)):gymDamageStat(value,-stage);
 }
 export function gymDropStat(
-  state:GymBattleState,side:GymSide,stage:GymStage
+  state:GymBattleState,side:GymSide,stage:GymStage,selfInflicted=false
 ):GymBattleState{
+   if(!selfInflicted&&gymBarrierActive(state,side,'mist'))return state;
   return gymReplaceFighter(state,side,old=>{
     const effects=old.effects??GYM_EMPTY_EFFECTS;
     if(effects[stage]>=6)return old;
