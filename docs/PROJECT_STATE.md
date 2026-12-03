@@ -2863,3 +2863,7 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 ## MOVES19 — efeitos de recuo e congelamento (03/12/2026)
 - #366 integrado 76787b4e92d29ea1bb0f8641f428f61255b33b3b, três CI SUCCESS 47027535294/47027535229/47027535273; deploy ainda não confirmado.
 - Candidata: Bite, Rolling Kick, Headbutt, Bone Club, Waterfall, Hyper Fang, Astonish (efeito 32) e Ice Punch/Powder Snow (efeito 6) por level-up FRLG, metadados modernos do snapshot, recuo só após dano real e antes de ação do alvo; congelamento respeita sol e imunidade Ice. IA estima chance, custo SP usa adicional secundário existente, Pokédex descreve efeito, preview legado rejeita. Testes de aprendizado e turno real. CI obrigatório; sem SQL, cadastro, economia ou alterações manuais na Pokédex. Próximo: efeitos de redução de stats e outros suportes naturais.
+
+
+## MOVES20 — suportes de estágios naturais (03/12/2026)
+- Consolidada #367 antes de merge: String Shot (-1 velocidade FRLG), Scary Face (-2), Feather Dance (-2 ataque), Fake Tears/Metal Sound (-2 defesa especial), Tickle (-1 ataque/defesa), Cosmic Power (+1 defesa/defesa especial). Efeitos existentes por turno, caps 6, precisão/proteção/substituto, IA considera caps, SP e descrição Pokédex comuns. Testes de nível, custo e turno real. CI integral do HEAD novo obrigatório. Próximo efeitos secundários ofensivos (Acid, Aurora Beam, Crunch, Mud-Slap) e confusão. Sem SQL, cadastro, economia.

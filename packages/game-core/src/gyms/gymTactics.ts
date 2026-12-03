@@ -20,7 +20,7 @@ import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
 import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
-import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
+import {kantoNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureTm,gymSignatureSupport} from './gymSignatureTms.js';
@@ -252,6 +252,7 @@ export function gymAiDecision(args:{
   readonly actorBoostStages?:StageBoost;
   readonly targetConfusionTurns?:number;
   readonly targetDefenseDrops?:number;
+  readonly targetAttackDrops?:number;readonly targetSpeedDrops?:number;readonly targetSpecialDefenseDrops?:number;
   readonly actorTransformed?:boolean;
   readonly targetTransformed?:boolean;
   readonly actorSubstituteHp?:number;
@@ -298,6 +299,7 @@ export function gymAiDecision(args:{
           (args.targetSubstituteHp??0)>0?-100:
           extended==='confusion'?((args.targetConfusionTurns??0)>0?-100:Math.round(38*move.accuracy/100)):
           extended==='disable'?(!args.targetLastUsedSkill||args.targetDisabledSkill?-100:24):
+          extended==='stat-drop'?(Object.keys(kantoNaturalStatDrop(move.name)!).some(key=>({attackDrops:args.targetAttackDrops??0,defenseDrops:args.targetDefenseDrops??0,speedDrops:args.targetSpeedDrops??0,specialDefenseDrops:args.targetSpecialDefenseDrops??0}[key as 'attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops']<6))?24:-100):
           extended==='accuracy-drop'?((args.targetAccuracyDrops??0)>=6?-100:22):
           ((args.targetDefenseDrops??0)>=6||!moves.some(m=>m.category==='physical'&&m.power>0)?-100:24);
         decisions.push({action:'move',moveName:move.name,score});continue;

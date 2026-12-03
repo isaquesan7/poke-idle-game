@@ -9,7 +9,7 @@ const BOOSTS:Readonly<Record<string,StageBoost>>=Object.freeze({
  'swords-dance':{attackBoosts:2},'dragon-dance':{attackBoosts:1,speedBoosts:1},
  agility:{speedBoosts:2},harden:{defenseBoosts:1},withdraw:{defenseBoosts:1},
  barrier:{defenseBoosts:2},'acid-armor':{defenseBoosts:2},amnesia:{specialDefenseBoosts:2},
- meditate:{attackBoosts:1},sharpen:{attackBoosts:1},growth:{specialAttackBoosts:1}
+ meditate:{attackBoosts:1},sharpen:{attackBoosts:1},growth:{specialAttackBoosts:1},'cosmic-power':{defenseBoosts:1,specialDefenseBoosts:1}
 });
 export function kantoStageBoost(name:string):StageBoost|null{
  return Object.hasOwn(BOOSTS,name)?BOOSTS[name]!:null;

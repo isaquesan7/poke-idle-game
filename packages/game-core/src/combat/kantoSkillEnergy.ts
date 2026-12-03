@@ -6,6 +6,7 @@
 import type {KantoMove} from './kantoBattle.js';
 import {KANTO_POKEDEX} from '../catalog/kantoSpecies.js';
 import {kantoReactiveDamageCategory,KANTO_SPECIAL_DAMAGE_MOVES,kantoNonScalingDamage,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoNaturalStatDrop} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import {KANTO_MOVE_PP} from '../catalog/kantoMovePp.js';
 import {kantoMoveSecondaryEffect} from './kantoStatusEffects.js';
@@ -102,7 +103,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
       'sunny-day':14,'rain-dance':14,sandstorm:14,hail:14,
       recover:18,rest:22,taunt:14,'double-team':14,roar:14,torment:14,snatch:14,teleport:14,'soft-boiled':18,synthesis:18,moonlight:18,'confuse-ray':18,supersonic:18,screech:14,disable:18,kinesis:14,'sand-attack':14,smokescreen:14,substitute:18,transform:18,metronome:18
     };
-    const weight=weights[move.name]??(kantoStageBoost(move.name)?14:undefined);
+    const weight=weights[move.name]??(kantoStageBoost(move.name)||kantoNaturalStatDrop(move.name)?14:undefined);
     if(weight===undefined)throw new RangeError('Suporte sem custo catalogado.');
     return clamp(10,['recover','rest','soft-boiled','synthesis','moonlight'].includes(move.name)?40:36,Math.round(scarcity+weight));
   }

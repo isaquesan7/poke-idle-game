@@ -15,7 +15,7 @@ import {gymSecretPowerEffect,gymSnatchable} from './gymTerrain.js';
 import {gymMetronomeMove} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
 import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance} from '../catalog/kantoSpecialDamageMoves.js';
-import {kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
+import {kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost,kantoStageBoostDescription} from '../catalog/kantoStageBoostMoves.js';
 import {gymSignatureSupport} from './gymSignatureTms.js';
 import {gymPsychicSecondary} from './gymPsychicMoves.js';
@@ -430,6 +430,11 @@ export function resolveGymTurn(
         state=gymDropAccuracy(state,defendingSide);
         record(side+' usou '+move.name+' e reduziu Precisão.');
         continue;
+      }
+      if(extended==='stat-drop'){
+        const drop=kantoNaturalStatDrop(move.name)!;
+        for(const stat of ['attackDrops','defenseDrops','speedDrops','specialDefenseDrops'] as const)for(let i=0;i<(drop[stat]??0);i++)state=gymDropStat(state,defendingSide,stat);
+        record(side+' usou '+move.name+': '+describeNaturalStatDrop(drop)+'.');continue;
       }
       if(extended==='defense-drop'){
         state=gymDropStat(gymDropStat(state,defendingSide,'defenseDrops'),defendingSide,'defenseDrops');

@@ -1,12 +1,13 @@
 import type {KantoMove} from '../combat/kantoBattle.js';
 import {KANTO_FRLG_MOVE_META} from './kantoFrlgLevelupSnapshot.js';
-const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome'];
+const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle'];
 export const KANTO_EXTENDED_SUPPORT:Readonly<Record<string,KantoMove>>=Object.freeze(Object.fromEntries(
  Object.values(KANTO_FRLG_MOVE_META).filter(m=>names.includes(m.name)).map(m=>[m.name,{
   name:m.name,type:m.name==='moonlight'?'normal':m.type,category:'status' as const,power:0,accuracy:m.name==='disable'?55:m.accuracy??100,priority:m.priority
  }])
 ));
-export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|null{
+export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|null{
+ if(kantoNaturalStatDrop(name))return 'stat-drop';
  return ['soft-boiled','synthesis','moonlight'].includes(name)?'heal':['confuse-ray','supersonic'].includes(name)?'confusion':name==='screech'?'defense-drop':name==='disable'?'disable':['kinesis','sand-attack','smokescreen'].includes(name)?'accuracy-drop':name==='substitute'?'substitute':name==='transform'?'transform':name==='metronome'?'metronome':null;
 }
 export function kantoExtendedHealingFraction(name:string,weather:string|null):number{
@@ -15,5 +16,14 @@ export function kantoExtendedHealingFraction(name:string,weather:string|null):nu
  return 0;
 }
 export function kantoExtendedSupportDescription(name:string):string|null{
+ const drop=kantoNaturalStatDrop(name);if(drop)return describeNaturalStatDrop(drop);
  return name==='soft-boiled'?'Recupera até 50% do HP':name==='moonlight'||name==='synthesis'?'Recupera HP conforme o clima (50% normal, 2/3 sol, 25% demais)':name==='confuse-ray'||name==='supersonic'?'Confunde o alvo por 2 a 5 ações':name==='screech'?'Reduz Defesa em 2 estágios':name==='disable'?'Bloqueia a última habilidade usada por 2 a 5 ações (55% de precisão)':['kinesis','sand-attack','smokescreen'].includes(name)?'Reduz Precisão em 1 estágio':name==='substitute'?'Consome 25% do HP máximo para criar um substituto que absorve dano direto':name==='transform'?'Copia temporariamente tipos, atributos não-HP e golpes do alvo; preserva HP, nível e identidade':name==='metronome'?'Executa aleatoriamente um golpe compatível, sem custo adicional de SP':null;
+}
+
+export type NaturalStatDrop=Readonly<Partial<Record<'attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops',number>>>;
+const DROPS:Readonly<Record<string,NaturalStatDrop>>=Object.freeze({'string-shot':{speedDrops:1},'scary-face':{speedDrops:2},'feather-dance':{attackDrops:2},'fake-tears':{specialDefenseDrops:2},'metal-sound':{specialDefenseDrops:2},tickle:{attackDrops:1,defenseDrops:1}});
+export function kantoNaturalStatDrop(name:string):NaturalStatDrop|null{return Object.hasOwn(DROPS,name)?DROPS[name]!:null;}
+export function describeNaturalStatDrop(drop:NaturalStatDrop):string{
+ const labels={attackDrops:'Ataque',defenseDrops:'Defesa',speedDrops:'Velocidade',specialDefenseDrops:'Defesa Especial'};
+ return Object.entries(drop).map(([key,n])=>'Reduz '+labels[key as keyof typeof labels]+' em '+n+' estágio(s)').join(' · ');
 }
