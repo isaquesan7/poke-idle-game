@@ -183,7 +183,8 @@ it('MOVES10: new regional snapshots freeze the expanded enemy slots and exclude 
 });
 
 it('MOVES16: new wild snapshots may equip Teleport, old snapshots remain identical',()=>{
- const old={...fresh(),opponent:{speciesId:63,level:25},wildLoadoutVersion:1 as const};
+ const base=fresh();
+ const old={...base,regionId:3,trainer:{...base.trainer,level:12},opponent:{speciesId:63,level:25},wildLoadoutVersion:1 as const};
  const input={...old,wildLoadoutVersion:2 as const};
  const initial=createFrozenWildTurnSession(input)!;
  expect(initial.wild.equippedMoves).toContain('teleport');
