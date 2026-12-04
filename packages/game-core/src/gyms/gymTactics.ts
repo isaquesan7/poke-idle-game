@@ -266,6 +266,7 @@ export function gymAiDecision(args:{
   readonly targetDisabledSkill?:string;
   readonly activeBarriers?:readonly string[];
    readonly targetMist?:boolean;
+   readonly actorStockpile?:number;readonly actorCurled?:boolean;readonly actorFuryChain?:number;
    readonly actorFocused?:boolean;readonly actorAiming?:boolean;readonly actorMudSport?:boolean;readonly actorWaterSport?:boolean;readonly targetEvasionDrops?:number;readonly targetMinimized?:boolean;readonly firstActiveTurn?:boolean;
    readonly targetSeeded?:boolean;
    readonly targetDrowsy?:boolean;
@@ -284,7 +285,7 @@ export function gymAiDecision(args:{
   // A propriedade opcional 'moves' deve ser OMITIDA (exactOptionalPropertyTypes).
   const {moves: _loadout,...combatantWithoutSlots}=actor;
   const estimate=(move:KantoMove)=>kantoDamage(
-    {...combatantWithoutSlots,move:gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId),rank:move.name===KANTO_BASIC_ATTACK.name?0:actor.ranks?.[move.name]??(move.name===actor.move.name?actor.rank:0)},defender,.5,.5,1,args.defenderHp??defender.stats.hp,actorHp,false);
+    {...combatantWithoutSlots,move:gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId),rank:move.name===KANTO_BASIC_ATTACK.name?0:actor.ranks?.[move.name]??(move.name===actor.move.name?actor.rank:0)},defender,.5,.5,1,args.defenderHp??defender.stats.hp,actorHp,false,!!args.actorFocused,{stock:args.actorStockpile??0,chain:args.actorFuryChain??0,curled:!!args.actorCurled});
   // Ataque básico gratuito permanece disponível mesmo com SP esgotado.
   const basicDamage=estimate(KANTO_BASIC_ATTACK).damage;
   const decisions:GymAiDecision[]=[{action:'basic',score:Math.round(
@@ -300,7 +301,7 @@ export function gymAiDecision(args:{
       if(extended){
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
-        const score=extended==='focus-energy'?(args.actorFocused?-100:35):extended==='aim-lock'?(args.actorAiming||(args.targetSubstituteHp??0)>0?-100:moves.some(m=>kantoOhkoMove(m.name)&&actor.level>=defender.level||m.category!=='status'&&m.accuracy<80)?38:10):extended==='evasion-drop'?(args.targetMist||(args.targetSubstituteHp??0)>0||(args.targetEvasionDrops??0)>=6?-100:24):extended==='sport'?(move.name==='mud-sport'?args.actorMudSport?-100:(defender.moves??[defender.move]).some(m=>m.type==='electric'&&m.category!=='status')?30:-100:args.actorWaterSport?-100:(defender.moves??[defender.move]).some(m=>m.type==='fire'&&m.category!=='status')?30:-100):
+        const score=extended==='defense-curl'?(args.actorCurled&&(args.actorBoostStages?.defenseBoosts??0)>=6?-100:!args.actorCurled&&moves.some(m=>m.name==='rollout')?40:16):extended==='stockpile'?((args.actorStockpile??0)>=3||!moves.some(m=>m.name==='swallow'||m.name==='spit-up')?-100:30):extended==='swallow'?((args.actorStockpile??0)>0&&ratio<.65?Math.round(100*Math.min(1-ratio,[0,.25,.5,1][args.actorStockpile??0]!)):-100):extended==='belly-drum'?(ratio>.7&&(args.actorBoostStages?.attackBoosts??0)<4&&moves.some(m=>m.category==='physical')?40:-100):extended==='endure'?(!args.protectRepeated&&ratio<.2&&args.defenderStatus==='poison'?32:-100):extended==='focus-energy'?(args.actorFocused?-100:35):extended==='aim-lock'?(args.actorAiming||(args.targetSubstituteHp??0)>0?-100:moves.some(m=>kantoOhkoMove(m.name)&&actor.level>=defender.level||m.category!=='status'&&m.accuracy<80)?38:10):extended==='evasion-drop'?(args.targetMist||(args.targetSubstituteHp??0)>0||(args.targetEvasionDrops??0)>=6?-100:24):extended==='sport'?(move.name==='mud-sport'?args.actorMudSport?-100:(defender.moves??[defender.move]).some(m=>m.type==='electric'&&m.category!=='status')?30:-100:args.actorWaterSport?-100:(defender.moves??[defender.move]).some(m=>m.type==='fire'&&m.category!=='status')?30:-100):
            extended==='leech-seed'?(args.targetSeeded||defender.types.includes('grass')||(args.targetSubstituteHp??0)>0?-100:ratio<.6?48:30):
            extended==='yawn'?(args.targetDrowsy||args.defenderStatus||args.targetSafeguard||(args.targetSubstituteHp??0)>0?-100:args.targetHasReserve?25:40):
            extended==='mist'?(args.activeBarriers?.includes('mist')?-100:(defender.moves??[defender.move]).some(m=>{const e=kantoExtendedSupport(m.name);const k=kantoSupportEffect(m.name)?.kind;return e==='stat-drop'||e==='accuracy-drop'||e==='defense-drop'||k==='lower-attack'||k==='lower-defense'||!!kantoOnlineDamageDrop(m.name)})?32:5):
@@ -362,6 +363,7 @@ export function gymAiDecision(args:{
       decisions.push({action:'move',moveName:move.name,score});
       continue;
     }
+    if(move.name==='spit-up'&&!(args.actorStockpile??0))continue;
     if(move.name==='fake-out'&&args.firstActiveTurn===false)continue;
     if(kantoOhkoMove(move.name)){const accuracy=kantoOhkoAccuracy(actor.level,defender.level);decisions.push({action:'move',moveName:move.name,score:accuracy===0||kantoTypeMultiplier(move.type,defender.types)===0||(args.targetSubstituteHp??0)>0?-100:Math.round((args.actorAiming?100:accuracy)*(args.defenderHp??defender.stats.hp)/defender.stats.hp)-cost/5});continue;}
     if(move.name==='dream-eater'&&args.defenderStatus!=='sleep')continue;

@@ -17,7 +17,7 @@ import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
 import {kantoWeightHg,lowKickPower} from '../catalog/kantoWeights.js';
-import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoNonScalingDamage,kantoHighCriticalMove,kantoLowHpPower,kantoOhkoMove} from '../catalog/kantoSpecialDamageMoves.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoNonScalingDamage,kantoHighCriticalMove,kantoLowHpPower,kantoOhkoMove,kantoSequencePower} from '../catalog/kantoSpecialDamageMoves.js';
 import {KANTO_EXTENDED_SUPPORT} from '../catalog/kantoExtendedSupport.js';
 import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {KANTO_STAGE_BOOST_MOVES} from '../catalog/kantoStageBoostMoves.js';
@@ -229,7 +229,7 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
-  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore','fake-out','stomp'].includes(m.name)){
+  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore','fake-out','stomp','rollout','fury-cutter','thrash','petal-dance','outrage','spit-up','rage'].includes(m.name)){
     const canonical=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===canonical.type&&m.category===canonical.category&&m.power===canonical.power&&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
@@ -297,7 +297,8 @@ export function kantoDamage(
   targetHp:number=defender.stats.hp,
   actorHp:number=attacker.stats.hp,
   receivedDirectDamage:boolean=false,
-  focusedCritical:boolean=false
+  focusedCritical:boolean=false,
+  sequence:Readonly<{chain?:number;stock?:number;curled?:boolean}>={}
 ): {readonly damage:number;readonly critical:boolean;readonly effectiveness:number} {
   validateCombatant(attacker,true);validateCombatant(defender,true);
   if(attacker.move.category==='status')throw new RangeError('Golpe sem dano.');
@@ -323,7 +324,9 @@ export function kantoDamage(
   const defense=Math.max(1,physical?defender.stats.defense:defender.stats.specialDefense);
   const weightTarget=defender as Combatant & {copiedSpeciesId?:number;copiedMegaForm?:Combatant['megaForm']};
   const basePower=attacker.move.name==='low-kick'?lowKickPower(kantoWeightHg(weightTarget.copiedSpeciesId??defender.speciesId,weightTarget.copiedSpeciesId!==undefined?weightTarget.copiedMegaForm:defender.megaForm)):attacker.move.name==='flail'||attacker.move.name==='reversal'?kantoLowHpPower(actorHp,attacker.stats.hp):attacker.move.name==='revenge'&&receivedDirectDamage?120:attacker.move.power;
-  const power=kantoRankedMovePower(basePower,attacker.rank);
+  const sequencePower=kantoSequencePower(attacker.move.name,basePower,sequence.chain,sequence.stock,sequence.curled);
+  if(sequencePower===0)return {damage:0,critical:false,effectiveness:kantoTypeMultiplier(attacker.move.type,defender.types)};
+  const power=kantoRankedMovePower(sequencePower,attacker.rank);
   const base=Math.floor((((2*attacker.level/5+2)*power*attack/defense)/50)+2);
   // Básico é NEUTRO (sem STAB e sem imunidade/resistência por tipo).
   // Não aplicar essa exceção a Tackle, Scratch ou outros golpes Normais.
