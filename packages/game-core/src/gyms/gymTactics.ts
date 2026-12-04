@@ -19,7 +19,7 @@ import {gymEffectiveMove} from './gymVariableMoves.js';
 import {gymAccuracyAfterEvasion} from './gymEffects.js';
 import {gymWeatherMove,gymWeatherMultiplier,gymWeatherAccuracy,gymWeatherResidual} from './gymWeather.js';
 import type {GymWeather} from './gymWeather.js';
-import {kantoOnlineDamageDrop,kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoRecoilFraction,kantoCrashMove} from '../catalog/kantoSpecialDamageMoves.js';
+import {kantoOhkoMove,kantoOhkoAccuracy,kantoOnlineDamageDrop,kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoRecoilFraction,kantoCrashMove} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalInflictedStatus,kantoNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
 import {kantoStageBoost} from '../catalog/kantoStageBoostMoves.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
@@ -266,6 +266,7 @@ export function gymAiDecision(args:{
   readonly targetDisabledSkill?:string;
   readonly activeBarriers?:readonly string[];
    readonly targetMist?:boolean;
+   readonly actorFocused?:boolean;readonly actorAiming?:boolean;readonly actorMudSport?:boolean;readonly actorWaterSport?:boolean;readonly targetEvasionDrops?:number;readonly targetMinimized?:boolean;readonly firstActiveTurn?:boolean;
    readonly targetSeeded?:boolean;
    readonly targetDrowsy?:boolean;
    readonly targetSafeguard?:boolean;
@@ -299,7 +300,8 @@ export function gymAiDecision(args:{
       if(extended){
         const ratio=actorHp/actor.stats.hp;
         const heal=kantoExtendedHealingFraction(move.name,args.weather??null);
-        const score=extended==='leech-seed'?(args.targetSeeded||defender.types.includes('grass')||(args.targetSubstituteHp??0)>0?-100:ratio<.6?48:30):
+        const score=extended==='focus-energy'?(args.actorFocused?-100:35):extended==='aim-lock'?(args.actorAiming||(args.targetSubstituteHp??0)>0?-100:moves.some(m=>kantoOhkoMove(m.name)&&actor.level>=defender.level||m.category!=='status'&&m.accuracy<80)?38:10):extended==='evasion-drop'?(args.targetMist||(args.targetSubstituteHp??0)>0||(args.targetEvasionDrops??0)>=6?-100:24):extended==='sport'?(move.name==='mud-sport'?args.actorMudSport?-100:(defender.moves??[defender.move]).some(m=>m.type==='electric'&&m.category!=='status')?30:-100:args.actorWaterSport?-100:(defender.moves??[defender.move]).some(m=>m.type==='fire'&&m.category!=='status')?30:-100):
+           extended==='leech-seed'?(args.targetSeeded||defender.types.includes('grass')||(args.targetSubstituteHp??0)>0?-100:ratio<.6?48:30):
            extended==='yawn'?(args.targetDrowsy||args.defenderStatus||args.targetSafeguard||(args.targetSubstituteHp??0)>0?-100:args.targetHasReserve?25:40):
            extended==='mist'?(args.activeBarriers?.includes('mist')?-100:(defender.moves??[defender.move]).some(m=>{const e=kantoExtendedSupport(m.name);const k=kantoSupportEffect(m.name)?.kind;return e==='stat-drop'||e==='accuracy-drop'||e==='defense-drop'||k==='lower-attack'||k==='lower-defense'||!!kantoOnlineDamageDrop(m.name)})?32:5):
            args.targetMist&&(extended==='stat-drop'||extended==='accuracy-drop'||extended==='defense-drop')?-100:
@@ -360,13 +362,15 @@ export function gymAiDecision(args:{
       decisions.push({action:'move',moveName:move.name,score});
       continue;
     }
+    if(move.name==='fake-out'&&args.firstActiveTurn===false)continue;
+    if(kantoOhkoMove(move.name)){const accuracy=kantoOhkoAccuracy(actor.level,defender.level);decisions.push({action:'move',moveName:move.name,score:accuracy===0||kantoTypeMultiplier(move.type,defender.types)===0||(args.targetSubstituteHp??0)>0?-100:Math.round((args.actorAiming?100:accuracy)*(args.defenderHp??defender.stats.hp)/defender.stats.hp)-cost/5});continue;}
     if(move.name==='dream-eater'&&args.defenderStatus!=='sleep')continue;
     if(move.name==='snore'&&args.actorStatus!=='sleep')continue;
     const reactive=kantoReactiveDamageCategory(move.name);
     if(reactive){decisions.push({action:'move',moveName:move.name,score:defender.move.category===reactive&&kantoTypeMultiplier(move.type,defender.types)>0&&actorHp>actor.stats.hp*.35?24:-100});continue;}
     // Dano previsível com rolls médios fixos, nunca os futuros resultados do RNG.
     const expected=estimate(move);
-    const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),args.targetEvasionStage??0,args.actorAccuracyDrops??0)/100;
+    const accuracy=gymAccuracyAfterEvasion(move.name,gymWeatherAccuracy(args.weather??null,move),(args.targetEvasionStage??0)-(args.targetEvasionDrops??0),args.actorAccuracyDrops??0)/100;
     const delayed=['skull-bash','sky-attack','bounce'].includes(move.name)||move.name==='hyper-beam'||move.name==='dig'||move.name==='solar-beam'&&args.weather!=='sunny-day';
     const expectedDamage=move.name==='false-swipe'&&!(args.targetSubstituteHp??0)?Math.min(expected.damage,Math.max(0,(args.defenderHp??defender.stats.hp)-1)):expected.damage;
     const damage=expectedDamage*accuracy*gymWeatherMultiplier(args.weather??null,move.name==='hidden-power'?gymEffectiveMove(move,actor.affinity,args.actorStatus,actor.speciesId).type:move.type)*(delayed?.5:1)*(move.name==='focus-punch'?.25:1);

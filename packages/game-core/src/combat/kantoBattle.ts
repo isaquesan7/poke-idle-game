@@ -17,7 +17,7 @@ import { KANTO_LEVELUP_DAMAGE_MOVES } from '../catalog/kantoLevelMoves.js';
 import { kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect } from './kantoStatusEffects.js';
 import {GYM_NPC_SUPPORT_MOVES} from '../gyms/gymNpcSupportMoves.js';
 import {kantoWeightHg,lowKickPower} from '../catalog/kantoWeights.js';
-import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoNonScalingDamage,kantoHighCriticalMove,kantoLowHpPower} from '../catalog/kantoSpecialDamageMoves.js';
+import {KANTO_SPECIAL_DAMAGE_MOVES,kantoReactiveDamageCategory,kantoFixedDamage,kantoNonScalingDamage,kantoHighCriticalMove,kantoLowHpPower,kantoOhkoMove} from '../catalog/kantoSpecialDamageMoves.js';
 import {KANTO_EXTENDED_SUPPORT} from '../catalog/kantoExtendedSupport.js';
 import {KANTO_TELEPORT} from '../catalog/kantoTeleport.js';
 import {KANTO_STAGE_BOOST_MOVES} from '../catalog/kantoStageBoostMoves.js';
@@ -229,7 +229,7 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
-  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore'].includes(m.name)){
+  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore','fake-out','stomp'].includes(m.name)){
     const canonical=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===canonical.type&&m.category===canonical.category&&m.power===canonical.power&&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
@@ -296,7 +296,8 @@ export function kantoDamage(
   attackScale:number=1,
   targetHp:number=defender.stats.hp,
   actorHp:number=attacker.stats.hp,
-  receivedDirectDamage:boolean=false
+  receivedDirectDamage:boolean=false,
+  focusedCritical:boolean=false
 ): {readonly damage:number;readonly critical:boolean;readonly effectiveness:number} {
   validateCombatant(attacker,true);validateCombatant(defender,true);
   if(attacker.move.category==='status')throw new RangeError('Golpe sem dano.');
@@ -309,7 +310,7 @@ export function kantoDamage(
   // D064AS: dano fixo igual ao nível, sem STAB/defesas/crítico/variação.
   // O tipo Ghost ainda bloqueia alvos imunes (Normal); não aplicar resistência.
   if(attacker.move.name==='super-fang'&&(!Number.isSafeInteger(targetHp)||targetHp<1||targetHp>defender.stats.hp))throw new RangeError('HP atual inválido.');
-  const fixedDamage=attacker.move.name==='endeavor'?Math.max(0,targetHp-actorHp):kantoFixedDamage(attacker.move.name,attacker.level,targetHp);
+  const fixedDamage=kantoOhkoMove(attacker.move.name)?(attacker.level>=defender.level?targetHp:0):attacker.move.name==='endeavor'?Math.max(0,targetHp-actorHp):kantoFixedDamage(attacker.move.name,attacker.level,targetHp);
   if(fixedDamage!==null){
     const effectiveness=kantoTypeMultiplier(attacker.move.type,defender.types);
     return {damage:effectiveness===0?0:fixedDamage,
@@ -328,7 +329,8 @@ export function kantoDamage(
   // Não aplicar essa exceção a Tackle, Scratch ou outros golpes Normais.
   const basic=attacker.move.name===KANTO_BASIC_ATTACK.name;
   const stab=basic?1:attacker.types.includes(attacker.move.type)?1.5:1;
-  const critical=criticalRoll<(kantoHighCriticalMove(attacker.move.name)?.125:.0625);
+  const highCritical=kantoHighCriticalMove(attacker.move.name);
+  const critical=criticalRoll<(focusedCritical?(highCritical?1/3:.25):highCritical?.125:.0625);
   const effectiveness=basic?1:kantoTypeMultiplier(attacker.move.type,defender.types);
   const damage=effectiveness===0?0:
     Math.max(1,Math.floor(base*stab*(critical?1.5:1)*effectiveness*(.9+varianceRoll*.1)));

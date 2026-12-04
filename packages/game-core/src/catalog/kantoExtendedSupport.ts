@@ -1,12 +1,16 @@
 import type {KantoMove} from '../combat/kantoBattle.js';
 import {KANTO_FRLG_MOVE_META} from './kantoFrlgLevelupSnapshot.js';
-const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp','haze','minimize','detect','whirlwind','swagger','flatter','psych-up','splash','mean-look','block','mist','leech-seed','yawn'];
+const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp','haze','minimize','detect','whirlwind','swagger','flatter','psych-up','splash','mean-look','block','mist','leech-seed','yawn','sweet-scent','focus-energy','mind-reader','lock-on','mud-sport','water-sport'];
 export const KANTO_EXTENDED_SUPPORT:Readonly<Record<string,KantoMove>>=Object.freeze(Object.fromEntries(
  Object.values(KANTO_FRLG_MOVE_META).filter(m=>names.includes(m.name)).map(m=>[m.name,{
   name:m.name,type:m.name==='moonlight'?'normal':m.type,category:'status' as const,power:0,accuracy:m.name==='disable'?55:m.accuracy??100,priority:m.priority
  }])
 ));
-export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|'haze'|'confuse-boost'|'copy-stages'|'no-effect'|'switch-lock'|'mist'|'leech-seed'|'yawn'|null{
+export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|'haze'|'confuse-boost'|'copy-stages'|'no-effect'|'switch-lock'|'mist'|'leech-seed'|'yawn'|'evasion-drop'|'focus-energy'|'aim-lock'|'sport'|null{
+ if(name==='sweet-scent')return 'evasion-drop';
+ if(name==='focus-energy')return name;
+ if(name==='mind-reader'||name==='lock-on')return 'aim-lock';
+ if(name==='mud-sport'||name==='water-sport')return 'sport';
  if(name==='leech-seed'||name==='yawn')return name;
  if(name==='mist')return 'mist';
  if(name==='haze')return 'haze';
@@ -25,6 +29,10 @@ export function kantoExtendedHealingFraction(name:string,weather:string|null):nu
  return 0;
 }
 export function kantoExtendedSupportDescription(name:string):string|null{
+ if(name==='sweet-scent')return 'Reduz a evasão do alvo em 1 estágio; Mist impede a redução.';
+ if(name==='focus-energy')return 'Aumenta a chance de crítico para 25% (ou 33,3% em golpes de crítico elevado) até recolher o Pokémon.';
+ if(name==='mind-reader'||name==='lock-on')return 'Garante a precisão do próximo golpe direcionado ao mesmo alvo; não remove imunidades, Protect ou restrição de nível. Trocas cancelam.';
+ if(name==='mud-sport'||name==='water-sport')return 'Reduz pela metade o dano de golpes '+(name==='mud-sport'?'Elétricos':'de Fogo')+' dos dois lados enquanto o usuário estiver ativo.';
  if(name==='leech-seed')return 'Drena 1/8 do HP máximo do alvo por rodada e cura o Pokémon ativo aliado pelo dano real. Não afeta tipo Planta; acaba ao recolher o alvo.';
  if(name==='yawn')return 'Deixa o alvo sonolento; ao fim da rodada seguinte, adormece por 1 a 3 ações se ainda estiver ativo e sem status principal. Trocar cancela a sonolência.';
  if(name==='mist')return 'Protege a equipe contra reduções de atributos causadas pelo adversário durante cinco turnos, inclusive após trocas. Não impede reduções próprias nem Haze.';

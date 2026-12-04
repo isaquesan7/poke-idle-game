@@ -47,6 +47,12 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  bounce:{name:'bounce',type:'flying',category:'physical',power:85,accuracy:85,priority:0},
  gust:{name:'gust',type:'flying',category:'special',power:40,accuracy:100,priority:0},
  'sky-uppercut':{name:'sky-uppercut',type:'fighting',category:'physical',power:85,accuracy:90,priority:0},
+ 'horn-drill':{name:'horn-drill',type:'normal',category:'physical',power:0,accuracy:30,priority:0},
+ guillotine:{name:'guillotine',type:'normal',category:'physical',power:0,accuracy:30,priority:0},
+ fissure:{name:'fissure',type:'ground',category:'physical',power:0,accuracy:30,priority:0},
+ 'sheer-cold':{name:'sheer-cold',type:'ice',category:'special',power:0,accuracy:30,priority:0},
+ 'fake-out':{name:'fake-out',type:'normal',category:'physical',power:40,accuracy:100,priority:3},
+ stomp:{name:'stomp',type:'normal',category:'physical',power:65,accuracy:100,priority:0},
  snore:{name:'snore',type:'normal',category:'special',power:50,accuracy:100,priority:0},
  'dream-eater':{name:'dream-eater',type:'psychic',category:'special',power:100,accuracy:100,priority:0},
  'low-kick':{name:'low-kick',type:'fighting',category:'physical',power:60,accuracy:100,priority:0},
@@ -65,12 +71,17 @@ export function kantoFixedDamage(name:string,level:number,targetHp?:number):numb
  if(name==='super-fang')return targetHp===undefined?null:Math.max(1,Math.floor(targetHp/2));
  return name==='night-shade'||name==='seismic-toss'?level:name==='sonic-boom'?20:name==='dragon-rage'?40:null;
 }
-export function kantoNonScalingDamage(name:string):boolean{return name==='endeavor'||name==='super-fang'||kantoFixedDamage(name,1)!==null;}
+export function kantoOhkoMove(name:string):boolean{return ['horn-drill','guillotine','fissure','sheer-cold'].includes(name);}
+export function kantoOhkoAccuracy(actorLevel:number,targetLevel:number):number{return actorLevel<targetLevel?0:Math.min(100,30+actorLevel-targetLevel);}
+export function kantoNonScalingDamage(name:string):boolean{return kantoOhkoMove(name)||name==='endeavor'||name==='super-fang'||kantoFixedDamage(name,1)!==null;}
 /** Exact FRLG level-up snapshot effect 44 (high critical rate). */
 export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter','sky-attack'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(kantoOhkoMove(name))return 'Nocaute instantâneo se acertar; falha contra nível superior ou imunidade de tipo. Precisão 30% + diferença de nível, ignora estágios de precisão/evasão.';
+ if(name==='fake-out')return 'Só funciona na primeira rodada em campo; prioridade +3 e 100% de recuo se o alvo ainda não agiu.';
+ if(name==='stomp')return '30% de chance de recuo; dobra o dano e ignora evasão de alvos que usaram Minimize.';
  if(name==='skull-bash')return 'Prepara por uma rodada e aumenta Defesa em 1 estágio; ataca na próxima, sem novo custo de SP.';
  if(name==='sky-attack')return 'Prepara por uma rodada; na próxima ataca com chance de crítico dobrada e 30% de chance de recuo do alvo.';
  if(name==='bounce')return 'Salta na primeira rodada, evitando a maioria dos ataques; na próxima ataca com 30% de chance de paralisar.';
@@ -101,7 +112,7 @@ export function kantoSpecialDamageDescription(name:string):string|null{
 }
 
 /** Immediate secondary effects for the expanded online natural catalogue. */
-const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30,twister:20,'sky-attack':30,snore:30});
+const ONLINE_SECONDARY_CHANCES:Readonly<Record<string,number>>=Object.freeze({'ice-punch':10,'rolling-kick':30,'headbutt':30,'bite':30,'bone-club':10,'waterfall':20,'hyper-fang':10,'powder-snow':10,'astonish':30,twister:20,'sky-attack':30,snore:30,'fake-out':100,stomp:30});
 export function kantoOnlineFlinchChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?0:ONLINE_SECONDARY_CHANCES[name]??0;}
 export function kantoOnlineFreezeChance(name:string):number{return name==='ice-punch'||name==='powder-snow'?ONLINE_SECONDARY_CHANCES[name]??0:0;}
 
