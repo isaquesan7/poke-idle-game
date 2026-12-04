@@ -18,6 +18,7 @@ export interface GymEffects {
   readonly speedDrops:number;
   readonly specialDefenseDrops:number;
   readonly evasionBoosts?:number;
+  readonly evasionDrops?:number;
   readonly accuracyDrops?:number;
   readonly attackBoosts?:number;
   readonly defenseBoosts?:number;
@@ -137,8 +138,9 @@ export function gymDoubleTeam(state:GymBattleState,side:GymSide):GymBattleState{
  });
 }
 export function gymAccuracyAfterEvasion(name:string,accuracy:number,evasion:number,accuracyDrops=0):number{
- if(['shock-wave','aerial-ace','swift','feint-attack','faint-attack','magical-leaf','shadow-punch','vital-throw','yawn'].includes(name))return 100;
- return accuracy*3/(3+Math.max(0,Math.min(6,evasion+accuracyDrops)));
+ if(['shock-wave','aerial-ace','swift','feint-attack','faint-attack','magical-leaf','shadow-punch','vital-throw','yawn','mind-reader','lock-on'].includes(name))return 100;
+ const stage=Math.max(-6,Math.min(6,evasion+accuracyDrops));
+ return Math.min(100,stage>=0?accuracy*3/(3+stage):accuracy*(3-stage)/3);
 }
 export function gymThaw(state:GymBattleState,side:GymSide):GymBattleState{
  return gymReplaceFighter(state,side,old=>old.status==='freeze'?{...old,status:null}:old);

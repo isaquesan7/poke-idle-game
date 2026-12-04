@@ -37,6 +37,12 @@ export interface GymFighterState {
   readonly lastSkill?:string;
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
+  readonly enteredTurn?:number;
+  readonly focusedCritical?:true;
+  readonly minimized?:true;
+  readonly aimTarget?:number;
+  readonly mudSport?:true;
+  readonly waterSport?:true;
   readonly leechSeeded?:true;
   readonly yawnAt?:number;
   readonly binding?:Readonly<{moveName:string;sourceIndex:number;expiresAt:number}>;
@@ -136,6 +142,8 @@ function checkFighter(f:GymFighterState):void{
     ||!Number.isSafeInteger(f.confusionTurns??0)||(f.confusionTurns??0)<0
     ||(f.confusionTurns??0)>5
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
+    ||(f.enteredTurn!==undefined&&(!Number.isSafeInteger(f.enteredTurn)||f.enteredTurn<0))
+    ||(f.aimTarget!==undefined&&(!Number.isSafeInteger(f.aimTarget)||f.aimTarget<0||f.aimTarget>2))
     ||(f.leechSeeded!==undefined&&f.leechSeeded!==true)
     ||(f.yawnAt!==undefined&&(!Number.isSafeInteger(f.yawnAt)||f.yawnAt<1))
     ||(f.switchLock!==undefined&&(!['mean-look','block'].includes(f.switchLock.moveName)||!Number.isSafeInteger(f.switchLock.sourceIndex)||f.switchLock.sourceIndex<0||f.switchLock.sourceIndex>2))
@@ -254,7 +262,7 @@ export function gymSwitchLocked(state:GymBattleState,side:GymSide):boolean{
 export function gymClearBindingOnSwitch(state:GymBattleState,side:GymSide):GymBattleState{
  for(const who of [side,side==='player'?'leader':'player'] as const){
   const party=state[who];const fighter=party.fighters[party.activeIndex]!;
-  if(fighter.binding||fighter.switchLock){const {binding,switchLock,...clean}=fighter;state=replaceSide(state,who,updateFighter(party,party.activeIndex,clean));}
+  if(fighter.binding||fighter.switchLock||fighter.aimTarget!==undefined){const {binding,switchLock,aimTarget,...clean}=fighter;state=replaceSide(state,who,updateFighter(party,party.activeIndex,clean));}
  }
  return state;
 }
@@ -263,8 +271,8 @@ export function forceGymSwitch(state:GymBattleState,side:GymSide,toIndex:number)
  let party=state[side];
  if(state.outcome!=='ongoing'||party.needsReplacement||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
  state=gymClearBindingOnSwitch(state,side);party=state[side];
- const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,...clean}=party.fighters[party.activeIndex]!;
- return replaceSide(state,side,{...updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),activeIndex:toIndex});
+ const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,...clean}=party.fighters[party.activeIndex]!;
+ return replaceSide(state,side,{...updateFighter(updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),toIndex,{...party.fighters[toIndex]!,enteredTurn:state.turn+1}),activeIndex:toIndex});
 }
 /** Recuperação por recolhimento somente em trocas VOLUNTÁRIAS;
  * o adversário tem exatamente o mesmo limite do jogador.
@@ -304,10 +312,11 @@ export function switchGymPokemon(
       retreatRecoveriesUsed:outgoing.retreatRecoveriesUsed+1
     });
   }
-  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined||outgoing.leechSeeded||outgoing.yawnAt!==undefined){
-    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,...clean}=updated.fighters[current.activeIndex]!;
+  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined||outgoing.leechSeeded||outgoing.yawnAt!==undefined||outgoing.focusedCritical||outgoing.minimized||outgoing.mudSport||outgoing.waterSport||outgoing.aimTarget!==undefined){
+    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,...clean}=updated.fighters[current.activeIndex]!;
     updated=updateFighter(updated,current.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean);
   }
+  updated=updateFighter(updated,toIndex,{...updated.fighters[toIndex]!,enteredTurn:state.turn+(forced?0:1)});
   updated={
     ...updated,activeIndex:toIndex,needsReplacement:false,
     voluntarySwitchesUsed:current.voluntarySwitchesUsed+(forced?0:1)

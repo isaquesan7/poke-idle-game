@@ -100,7 +100,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
       hypnosis:18,'sleep-powder':18,spore:20,
       // A cura de 50% HP paga escassez de PP + bônus fixo 18 (D-039).
       toxic:18,'calm-mind':14,'bulk-up':14,
-      reflect:14,'light-screen':14,safeguard:14,protect:14,detect:14,minimize:18,whirlwind:14,haze:18,swagger:18,flatter:18,'psych-up':18,splash:10,'mean-look':18,block:18,mist:14,'leech-seed':18,yawn:18,
+      reflect:14,'light-screen':14,safeguard:14,protect:14,detect:14,minimize:18,whirlwind:14,haze:18,swagger:18,flatter:18,'psych-up':18,splash:10,'mean-look':18,block:18,mist:14,'leech-seed':18,yawn:18,'sweet-scent':14,'focus-energy':18,'mind-reader':18,'lock-on':18,'mud-sport':14,'water-sport':14,
       'sunny-day':14,'rain-dance':14,sandstorm:14,hail:14,
       recover:18,rest:22,taunt:14,'double-team':14,roar:14,torment:14,snatch:14,teleport:14,'soft-boiled':18,synthesis:18,moonlight:18,'confuse-ray':18,supersonic:18,screech:14,disable:18,kinesis:14,'sand-attack':14,smokescreen:14,substitute:18,transform:18,metronome:18
     };
