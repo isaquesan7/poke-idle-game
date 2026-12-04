@@ -37,6 +37,12 @@ export interface GymFighterState {
   readonly lastSkill?:string;
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
+  readonly curled?:true;
+  readonly stockpile?:number;
+  readonly furyChain?:number;
+  readonly rolloutChain?:number;
+  readonly rampageRemaining?:number;
+  readonly raging?:true;
   readonly enteredTurn?:number;
   readonly focusedCritical?:true;
   readonly minimized?:true;
@@ -51,7 +57,7 @@ export interface GymFighterState {
   readonly transformation?:GymTransformation;
   readonly disabledSkill?:Readonly<{name:string;actions:number}>;
   /** Forced next action; not a new move slot or a second SP payment. */
-  readonly pendingAction?:'solar-beam'|'dig'|'recharge'|'skull-bash'|'sky-attack'|'bounce';
+  readonly pendingAction?:'solar-beam'|'dig'|'recharge'|'skull-bash'|'sky-attack'|'bounce'|'rollout'|'thrash'|'petal-dance'|'outrage';
   readonly retreatRecoveriesUsed:number;
   readonly focusUses:number;
   readonly lastFocusTurn:number;
@@ -142,6 +148,8 @@ function checkFighter(f:GymFighterState):void{
     ||!Number.isSafeInteger(f.confusionTurns??0)||(f.confusionTurns??0)<0
     ||(f.confusionTurns??0)>5
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
+    ||[f.stockpile??0,f.furyChain??0,f.rolloutChain??0,f.rampageRemaining??0].some(n=>!Number.isSafeInteger(n)||n<0)
+    ||(f.stockpile??0)>3||(f.furyChain??0)>2||(f.rolloutChain??0)>4||(f.rampageRemaining??0)>2
     ||(f.enteredTurn!==undefined&&(!Number.isSafeInteger(f.enteredTurn)||f.enteredTurn<0))
     ||(f.aimTarget!==undefined&&(!Number.isSafeInteger(f.aimTarget)||f.aimTarget<0||f.aimTarget>2))
     ||(f.leechSeeded!==undefined&&f.leechSeeded!==true)
@@ -271,7 +279,7 @@ export function forceGymSwitch(state:GymBattleState,side:GymSide,toIndex:number)
  let party=state[side];
  if(state.outcome!=='ongoing'||party.needsReplacement||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
  state=gymClearBindingOnSwitch(state,side);party=state[side];
- const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,...clean}=party.fighters[party.activeIndex]!;
+ const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,curled,stockpile,furyChain,rolloutChain,rampageRemaining,raging,...clean}=party.fighters[party.activeIndex]!;
  return replaceSide(state,side,{...updateFighter(updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),toIndex,{...party.fighters[toIndex]!,enteredTurn:state.turn+1}),activeIndex:toIndex});
 }
 /** Recuperação por recolhimento somente em trocas VOLUNTÁRIAS;
@@ -312,8 +320,8 @@ export function switchGymPokemon(
       retreatRecoveriesUsed:outgoing.retreatRecoveriesUsed+1
     });
   }
-  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined||outgoing.leechSeeded||outgoing.yawnAt!==undefined||outgoing.focusedCritical||outgoing.minimized||outgoing.mudSport||outgoing.waterSport||outgoing.aimTarget!==undefined){
-    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,...clean}=updated.fighters[current.activeIndex]!;
+  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined||outgoing.leechSeeded||outgoing.yawnAt!==undefined||outgoing.focusedCritical||outgoing.minimized||outgoing.mudSport||outgoing.waterSport||outgoing.aimTarget!==undefined||outgoing.curled||outgoing.stockpile||outgoing.furyChain||outgoing.rolloutChain||outgoing.rampageRemaining||outgoing.raging||outgoing.pendingAction){
+    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,curled,stockpile,furyChain,rolloutChain,rampageRemaining,raging,pendingAction,...clean}=updated.fighters[current.activeIndex]!;
     updated=updateFighter(updated,current.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean);
   }
   updated=updateFighter(updated,toIndex,{...updated.fighters[toIndex]!,enteredTurn:state.turn+(forced?0:1)});

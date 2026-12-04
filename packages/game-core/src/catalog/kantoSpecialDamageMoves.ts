@@ -47,6 +47,13 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  bounce:{name:'bounce',type:'flying',category:'physical',power:85,accuracy:85,priority:0},
  gust:{name:'gust',type:'flying',category:'special',power:40,accuracy:100,priority:0},
  'sky-uppercut':{name:'sky-uppercut',type:'fighting',category:'physical',power:85,accuracy:90,priority:0},
+ rollout:{name:'rollout',type:'rock',category:'physical',power:30,accuracy:90,priority:0},
+ 'fury-cutter':{name:'fury-cutter',type:'bug',category:'physical',power:40,accuracy:95,priority:0},
+ thrash:{name:'thrash',type:'normal',category:'physical',power:120,accuracy:100,priority:0},
+ 'petal-dance':{name:'petal-dance',type:'grass',category:'special',power:120,accuracy:100,priority:0},
+ outrage:{name:'outrage',type:'dragon',category:'physical',power:120,accuracy:100,priority:0},
+ 'spit-up':{name:'spit-up',type:'normal',category:'special',power:100,accuracy:100,priority:0},
+ rage:{name:'rage',type:'normal',category:'physical',power:20,accuracy:100,priority:0},
  'horn-drill':{name:'horn-drill',type:'normal',category:'physical',power:0,accuracy:30,priority:0},
  guillotine:{name:'guillotine',type:'normal',category:'physical',power:0,accuracy:30,priority:0},
  fissure:{name:'fissure',type:'ground',category:'physical',power:0,accuracy:30,priority:0},
@@ -71,6 +78,13 @@ export function kantoFixedDamage(name:string,level:number,targetHp?:number):numb
  if(name==='super-fang')return targetHp===undefined?null:Math.max(1,Math.floor(targetHp/2));
  return name==='night-shade'||name==='seismic-toss'?level:name==='sonic-boom'?20:name==='dragon-rage'?40:null;
 }
+export function kantoRampageMove(name:string):name is 'thrash'|'petal-dance'|'outrage'{return ['thrash','petal-dance','outrage'].includes(name);}
+export function kantoSequencePower(name:string,base:number,chain=0,stock=0,curled=false):number{
+ if(name==='rollout')return base*2**Math.max(0,Math.min(4,chain))*(curled?2:1);
+ if(name==='fury-cutter')return base*2**Math.max(0,Math.min(2,chain));
+ if(name==='spit-up')return 100*Math.max(0,Math.min(3,stock));
+ return base;
+}
 export function kantoOhkoMove(name:string):boolean{return ['horn-drill','guillotine','fissure','sheer-cold'].includes(name);}
 export function kantoOhkoAccuracy(actorLevel:number,targetLevel:number):number{return actorLevel<targetLevel?0:Math.min(100,30+actorLevel-targetLevel);}
 export function kantoNonScalingDamage(name:string):boolean{return kantoOhkoMove(name)||name==='endeavor'||name==='super-fang'||kantoFixedDamage(name,1)!==null;}
@@ -79,6 +93,11 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter','sky-attack'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='rollout')return 'Sequência de até cinco ataques: dobra o poder após cada acerto e com Defense Curl; falha/interrupção encerra. Cobra SP no início.';
+ if(name==='fury-cutter')return 'Poder 40, 80, 160 em acertos consecutivos; reinicia ao falhar, usar outra ação ou trocar.';
+ if(kantoRampageMove(name))return 'Ataca por 2 a 3 rodadas consecutivas, sem novo custo de SP; ao terminar, o usuário fica confuso.';
+ if(name==='spit-up')return 'Consome as cargas de Stockpile para atacar com poder 100, 200 ou 300. Falha sem cargas.';
+ if(name==='rage')return 'Enquanto mantiver Rage, aumenta o Ataque em um estágio a cada golpe direto recebido.';
  if(kantoOhkoMove(name))return 'Nocaute instantâneo se acertar; falha contra nível superior ou imunidade de tipo. Precisão 30% + diferença de nível, ignora estágios de precisão/evasão.';
  if(name==='fake-out')return 'Só funciona na primeira rodada em campo; prioridade +3 e 100% de recuo se o alvo ainda não agiu.';
  if(name==='stomp')return '30% de chance de recuo; dobra o dano e ignora evasão de alvos que usaram Minimize.';
