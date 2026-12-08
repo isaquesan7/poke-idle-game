@@ -31,7 +31,11 @@ export function applyOnlineEvolution(raw:string,uid:number,targetSpeciesId:numbe
  // attack if the resulting loadout otherwise lacks one. No new ranks/lessons.
  let nextNames:string[]=[...equipped];
  if(!legal.some(m=>m.category!=='status')){
-  const attack=[...regionalNativeMoves(targetSpeciesId,evolved.level).values()].find(m=>m.category!=='status');
+  const native=regionalNativeMoves(targetSpeciesId,evolved.level);
+  // Magikarp evolves with Bite as its default attack, even when Thrash
+  // becomes available. Do not auto-equip a forced multi-turn attack.
+  const attack=(member.pokemonId===129&&targetSpeciesId===130?native.get('bite'):undefined)
+   ??[...native.values()].find(m=>m.category!=='status');
   if(!attack)return {status:'loadout-incompatible'} as const;
   nextNames=[attack.name,...nextNames.slice(0,3)];
  }
