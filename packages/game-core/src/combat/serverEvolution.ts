@@ -3,6 +3,7 @@ import {kantoEvolutionOptions,KANTO_EVOLUTION_STONES} from '../catalog/kantoEvol
 import {reduceKantoEvolutionJson} from '../legacy/pokemonEvolutionReducer.js';
 import {prepareRewardJournal} from '../legacy/rewardEvents.js';
 import {frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
+import {regionalNativeMoves} from './serverInheritedMoves.js';
 import {canonicalOnlineGymEquippedMoves} from './serverGymPreparation.js';
 
 export function applyOnlineEvolution(raw:string,uid:number,targetSpeciesId:number){
@@ -23,12 +24,25 @@ export function applyOnlineEvolution(raw:string,uid:number,targetSpeciesId:numbe
  if(!evolved||evolved.pokemonId!==targetSpeciesId)return {status:'invalid-save'} as const;
  const equipped=member.equippedMoveNames===undefined?[member.moveName]:member.equippedMoveNames;
  const legal=frozenValidatedEquippedMoves(member.pokemonId,member.level,equipped,member.evolutionHistory,member.machineLessons);
- if(!legal?.some(m=>m.category!=='status')||equipped[0]!==member.moveName)return {status:'loadout-incompatible'} as const;
+ if(!legal||equipped[0]!==member.moveName)return {status:'loadout-incompatible'} as const;
  const history=[...(member.evolutionHistory??[]),{from:member.pokemonId,to:targetSpeciesId,level:member.level,moves:[...equipped]}];
- const region=frozenValidatedEquippedMoves(targetSpeciesId,evolved.level,equipped,history,member.machineLessons);
- const gym=canonicalOnlineGymEquippedMoves(targetSpeciesId,evolved.level,equipped,history,member.machineLessons);
+ // A lawful support-only precursor (e.g. Splash or Teleport) can evolve.
+ // Keep its actual historical skills, and choose a currently legal natural
+ // attack if the resulting loadout otherwise lacks one. No new ranks/lessons.
+ let nextNames:string[]=[...equipped];
+ if(!legal.some(m=>m.category!=='status')){
+  const attack=[...regionalNativeMoves(targetSpeciesId,evolved.level).values()].find(m=>m.category!=='status');
+  if(!attack)return {status:'loadout-incompatible'} as const;
+  nextNames=[attack.name,...nextNames.slice(0,3)];
+ }
+ const region=frozenValidatedEquippedMoves(targetSpeciesId,evolved.level,nextNames,history,member.machineLessons);
+ const gym=canonicalOnlineGymEquippedMoves(targetSpeciesId,evolved.level,nextNames,history,member.machineLessons);
  if(!region?.some(m=>m.category!=='status')||!gym?.some(m=>m.category!=='status'))return {status:'loadout-incompatible'} as const;
  evolved.evolutionHistory=history;
+ if(!legal.some(m=>m.category!=='status')){
+  evolved.moveName=nextNames[0];
+  evolved.equippedMoveNames=nextNames;
+ }
  return {status:'ok',raw:JSON.stringify(after),fromSpeciesId:member.pokemonId,targetSpeciesId} as const;
 }
 
