@@ -46,7 +46,8 @@ export function inheritedOnlineMoves(speciesId:number,level:number,history:unkno
   const legal=new Map([...retained,...regionalNativeMoves(step.from,step.level),...entries.filter(e=>visited.has(e.speciesId)).map(e=>[e.move.name,e.move] as const)]);
   const next=new Map<string,KantoMove>();
   for(const name of step.moves){const m=legal.get(name);if(!m)return null;next.set(name,m);}
-  if(![...next.values()].some(m=>m.category!=='status'))return null;
+  // A valid precursor can have only support skills (Splash/Teleport).
+  // Each name is still checked against its exact source and level above.
   retained=next;previousTo=step.to;previousLevel=step.level;
  }
  visited.add(speciesId);

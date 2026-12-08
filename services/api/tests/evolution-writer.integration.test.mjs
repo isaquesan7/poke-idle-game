@@ -73,3 +73,26 @@ test('23F11B: canonical UID evolution is atomic and preserves the instance',asyn
   assert.equal(receipts.rows[0].n,2);
  }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
 });
+
+
+test('Magikarp level 20 evolves with Tackle or Splash-only, preserving UID and honest provenance',async()=>{
+ const core=await loadCombatAdapter();
+ for(const names of [['tackle','splash'],['splash']]){
+  const save=firstSave('Magikarp CI',4,1740000000000);
+  const raw=JSON.parse(save.journal.raw);
+  Object.assign(raw.roster[0],{pokemonId:129,level:20,xp:5,affinity:37,moveName:names[0],equippedMoveNames:names,upgrades:{}});
+  raw.seen=[129];raw.caughtSpecies=[129];
+  const before=JSON.stringify(raw);
+  const result=core.applyOnlineEvolution(before,1,130);
+  assert.equal(result.status,'ok');
+  const after=JSON.parse(result.raw),p=after.roster[0];
+  assert.equal(p.pokemonId,130);assert.equal(p.uid,1);assert.equal(p.level,20);assert.equal(p.xp,5);assert.equal(p.affinity,37);
+  assert.deepEqual(p.evolutionHistory,[{from:129,to:130,level:20,moves:names}]);
+  assert.deepEqual(p.equippedMoveNames,names[0]==='splash'?['bite','splash']:names);
+  assert.deepEqual(after.team,raw.team);assert.equal(after.coins,raw.coins);assert.ok(after.caughtSpecies.includes(130));
+  assert.ok(core.frozenValidatedEquippedMoves(130,20,p.equippedMoveNames,p.evolutionHistory));
+  assert.ok(core.canonicalOnlineGymEquippedMoves(130,20,p.equippedMoveNames,p.evolutionHistory));
+  assert.equal(core.applyOnlineEvolution(JSON.stringify({...raw,roster:[{...raw.roster[0],level:19}]}),1,130).status,'unavailable');
+  assert.equal(core.applyOnlineEvolution(JSON.stringify({...raw,roster:[{...raw.roster[0],moveName:'hyper-beam',equippedMoveNames:['hyper-beam']}]}),1,130).status,'loadout-incompatible');
+ }
+});

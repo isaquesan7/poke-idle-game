@@ -140,6 +140,20 @@ export function onlineCommand(action:PlayAction,snapshot:PlaySnapshot):{path:str
  default:return null;
  }
 }
+export class OnlineEvolutionRejected extends Error {}
+export function onlineEvolutionRejection(status:unknown):string{
+ switch(status){
+  case 'busy-arena':return 'Encerre a tentativa ativa da Arena antes de evoluir.';
+  case 'busy':return 'Encerre a batalha ou expedição pendente e resolva qualquer captura antes de evoluir.';
+  case 'stale':return 'O progresso mudou. Confirme a evolução novamente.';
+  case 'unavailable':return 'Evolução indisponível: confira o nível, a pedra e a espécie de destino.';
+  case 'loadout-incompatible':return 'Os golpes equipados não são compatíveis. Confira os golpes na coleção.';
+  case 'missing-pokemon':return 'Pokémon não encontrado na coleção atual.';
+  case 'invalid-save':return 'O servidor encontrou um estado inválido. Atualize a página; se persistir, procure o suporte.';
+  case 'duplicate':return 'A ação já foi recebida. Confira a espécie atual na coleção.';
+  default:return 'O servidor recusou a evolução. Atualize o progresso e tente novamente.';
+ }
+}
 export async function sendOnlineAction(action:PlayAction,snapshot:PlaySnapshot){
  const command=onlineCommand(action,snapshot);
  if(!command)return false;
@@ -147,6 +161,10 @@ export async function sendOnlineAction(action:PlayAction,snapshot:PlaySnapshot){
  // Read the entire reply before refreshing or closing the action. In
  // particular, trainer investment confirms the actual atomic revision.
  const receipt=await response.json();
+ if(action.type==='evolution'){
+  if(!response.ok)throw new OnlineEvolutionRejected(onlineEvolutionRejection(receipt?.status));
+  return receipt?.status==='evolved'&&receipt.revision===snapshot.revision+1&&receipt.pokemonUid===action.uid&&receipt.targetSpeciesId===action.targetSpeciesId;
+ }
  if(!response.ok)return false;
  if(action.type==='trainer-invest-batch')return receipt?.status==='ok'&&
    receipt.revision===snapshot.revision+1&&
