@@ -45,7 +45,7 @@ import type {TrainerSection} from './OnlineNavigation';
 import { GymScreen } from './GymScreen';
 import { PokemonTraining } from './PokemonTraining';
 import type {OnlineViews,RegionalReward,ReforgeCommand} from './onlinePlay';
-import {readOnlineAccount,startOnline,logoutOnline,sendOnlineAction,readOnlineViews,sendOnlineCommand,sendReforgeCommand,onlineBattleCommand,onlineMoveSlots} from './onlinePlay';
+import {readOnlineAccount,startOnline,logoutOnline,sendOnlineAction,OnlineEvolutionRejected,readOnlineViews,sendOnlineCommand,sendReforgeCommand,onlineBattleCommand,onlineMoveSlots} from './onlinePlay';
 import { RegionsScreen } from '../regions/RegionsScreen';
 import { ExpeditionScreen } from './ExpeditionScreen';
 import { estimatedServerNow,formatExpeditionDuration,timeUntilAffinityLoss } from './expeditionDisplay';
@@ -297,7 +297,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
       if(ok&&current.status==='ready')return {status:'ok',snapshot:current.snapshot};
       setFeedback('Ação não confirmada ou ainda não integrada. Confira o progresso do servidor.');
       return null;
-    }catch{await refreshOnline();setFeedback('Não foi possível confirmar a ação no servidor.');return null;}
+    }catch(error){await refreshOnline();setFeedback(error instanceof OnlineEvolutionRejected?error.message:'Não foi possível confirmar a ação no servidor.');return null;}
     finally{onlineLock.current=false;setBusy(false);}
   }
   async function onlineExtra(path:'inventory/loadout'|'shop/purchase'|'mastery/research'|'tm/teach'|'mega/challenge'|'mega/evolve'|'arena/start'|'arena/challenge'|'arena/abandon'|'arena/purchase',fields:Record<string,unknown>,expectedRevision?:number){
@@ -1015,6 +1015,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                 <section className={styles.panel+' '+styles.pokemonEvolutionPanel} id="pokemon-evolution" aria-label="Evolução do Pokémon">
                   <h2><i className="fa-solid fa-dna" aria-hidden="true"/> Evolução</h2>
                   {focusedEvolutions.length>0&&<p>Treine seu Pokémon para que ele possa evoluir.</p>}
+                  {online&&!!(onlineViews?.arena?.activeMode||onlineViews?.arena?.run)&&<p role="status">Encerre a tentativa ativa da Arena antes de evoluir.</p>}
                   {focusedEvolutions.length===0
                     ? <p>Nenhuma evolução natural disponível para este Pokémon.</p>
                     : <div className={styles.evolutionList}>
@@ -1037,7 +1038,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                             </div>
                             <button type="button" className={styles.primary}
                               aria-label={'Evoluir para '+target}
-                              disabled={busy||Boolean(expedition)||!available}
+                              disabled={busy||Boolean(expedition)||!available||!!(onlineViews?.arena?.activeMode||onlineViews?.arena?.run)||!!onlineViews?.region?.encounter||!!onlineViews?.gym?.gym}
                               onClick={()=>setEvolutionConfirm({uid:focused.uid,from:focused.pokemonId,to:rule.to,requirement,stone:rule.trigger==='stone',stoneId:rule.trigger==='stone'?rule.stone:undefined,revision:save.snapshot.revision})}>Evoluir</button>
                           </div>;
                         })}
@@ -1059,7 +1060,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                   {evolutionConfirm.revision!==save.snapshot.revision&&<p role="status">O progresso mudou. Feche e confirme novamente.</p>}
                   <div className={styles.evolutionConfirmActions}>
                     <button type="button" className={styles.secondary} onClick={()=>setEvolutionConfirm(null)}>Cancelar</button>
-                    <button type="button" className={styles.primary} disabled={busy||Boolean(expedition)||evolutionConfirm.revision!==save.snapshot.revision||focused.uid!==evolutionConfirm.uid||focused.pokemonId!==evolutionConfirm.from||!!onlineViews?.region?.encounter||!!onlineViews?.gym?.gym} onClick={()=>{
+                    <button type="button" className={styles.primary} disabled={busy||Boolean(expedition)||evolutionConfirm.revision!==save.snapshot.revision||focused.uid!==evolutionConfirm.uid||focused.pokemonId!==evolutionConfirm.from||!!onlineViews?.region?.encounter||!!onlineViews?.gym?.gym||!!(onlineViews?.arena?.activeMode||onlineViews?.arena?.run)} onClick={()=>{
                       const choice=evolutionConfirm;setEvolutionConfirm(null);
                       setEvolutionScene({uid:choice.uid,from:choice.from,to:choice.to,confirmed:false});
                       const action:PlayAction={type:'evolution',uid:choice.uid,targetSpeciesId:choice.to};
