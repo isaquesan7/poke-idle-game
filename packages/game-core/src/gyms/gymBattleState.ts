@@ -37,6 +37,12 @@ export interface GymFighterState {
   readonly lastSkill?:string;
   readonly lastUsedSkill?:string;
   readonly substituteHp?:number;
+  readonly identified?:true;
+  readonly rooted?:true;
+  readonly nightmare?:true;
+  readonly charged?:true;
+  readonly grudge?:true;
+  readonly perishAt?:number;
   readonly curled?:true;
   readonly stockpile?:number;
   readonly furyChain?:number;
@@ -67,6 +73,7 @@ export interface GymSideState {
   readonly activeIndex:number;
   /** Exclusive turn expiry for team-wide barriers; retained across switches. */
   readonly barriers?:Readonly<Partial<Record<'reflect'|'light-screen'|'safeguard'|'mist',number>>>;
+  readonly spikes?:number;
   readonly protectChain?:Readonly<{index:number;lastTurn:number;uses:number}>;
   readonly voluntarySwitchesUsed:number;
   /** True após o Pokémon ativo cair; a substituição é obrigatória e grátis. */
@@ -150,6 +157,7 @@ function checkFighter(f:GymFighterState):void{
     ||!Number.isSafeInteger(f.tauntActions??0)||(f.tauntActions??0)<0||(f.tauntActions??0)>2
     ||[f.stockpile??0,f.furyChain??0,f.rolloutChain??0,f.rampageRemaining??0].some(n=>!Number.isSafeInteger(n)||n<0)
     ||(f.stockpile??0)>3||(f.furyChain??0)>2||(f.rolloutChain??0)>4||(f.rampageRemaining??0)>2
+    ||(f.perishAt!==undefined&&(!Number.isSafeInteger(f.perishAt)||f.perishAt<3))
     ||(f.enteredTurn!==undefined&&(!Number.isSafeInteger(f.enteredTurn)||f.enteredTurn<0))
     ||(f.aimTarget!==undefined&&(!Number.isSafeInteger(f.aimTarget)||f.aimTarget<0||f.aimTarget>2))
     ||(f.leechSeeded!==undefined&&f.leechSeeded!==true)
@@ -265,7 +273,7 @@ export function gymActiveSwitchLock(state:GymBattleState,side:GymSide):GymFighte
  return lock&&foe.activeIndex===lock.sourceIndex&&foe.fighters[foe.activeIndex]!.hp>0?lock:undefined;
 }
 export function gymSwitchLocked(state:GymBattleState,side:GymSide):boolean{
- return !!(gymActiveBinding(state,side)||gymActiveSwitchLock(state,side));
+ return !!(state[side].fighters[state[side].activeIndex]!.rooted||gymActiveBinding(state,side)||gymActiveSwitchLock(state,side));
 }
 export function gymClearBindingOnSwitch(state:GymBattleState,side:GymSide):GymBattleState{
  for(const who of [side,side==='player'?'leader':'player'] as const){
@@ -274,13 +282,19 @@ export function gymClearBindingOnSwitch(state:GymBattleState,side:GymSide):GymBa
  }
  return state;
 }
+/** Entry hazards are team-wide; Flying types do not touch Spikes. */
+export function gymApplySpikesOnEntry(state:GymBattleState,side:GymSide):GymBattleState{
+ const party=state[side],fighter=party.fighters[party.activeIndex]!,layers=party.spikes??0;
+ if(!layers||gymEffectiveCombatant(fighter).types.includes('flying')||state.outcome!=='ongoing'||party.needsReplacement)return state;
+ return applyGymDamage(state,side,Math.max(1,Math.floor(fighter.combatant.stats.hp/[1,8,6,4][layers]!)));
+}
 /** Roar forces a conscious reserve without HP/SP restoration or voluntary quota. */
 export function forceGymSwitch(state:GymBattleState,side:GymSide,toIndex:number):GymBattleState{
  let party=state[side];
- if(state.outcome!=='ongoing'||party.needsReplacement||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
+ if(state.outcome!=='ongoing'||party.needsReplacement||party.fighters[party.activeIndex]!.rooted||toIndex===party.activeIndex||!party.fighters[toIndex]||party.fighters[toIndex]!.hp<=0)return state;
  state=gymClearBindingOnSwitch(state,side);party=state[side];
- const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,curled,stockpile,furyChain,rolloutChain,rampageRemaining,raging,...clean}=party.fighters[party.activeIndex]!;
- return replaceSide(state,side,{...updateFighter(updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),toIndex,{...party.fighters[toIndex]!,enteredTurn:state.turn+1}),activeIndex:toIndex});
+ const {pendingAction,tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,curled,stockpile,furyChain,rolloutChain,rampageRemaining,raging,identified,rooted,nightmare,charged,grudge,perishAt,...clean}=party.fighters[party.activeIndex]!;
+ return gymApplySpikesOnEntry(replaceSide(state,side,{...updateFighter(updateFighter(party,party.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean),toIndex,{...party.fighters[toIndex]!,enteredTurn:state.turn+1}),activeIndex:toIndex}),side);
 }
 /** Recuperação por recolhimento somente em trocas VOLUNTÁRIAS;
  * o adversário tem exatamente o mesmo limite do jogador.
@@ -320,8 +334,8 @@ export function switchGymPokemon(
       retreatRecoveriesUsed:outgoing.retreatRecoveriesUsed+1
     });
   }
-  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined||outgoing.leechSeeded||outgoing.yawnAt!==undefined||outgoing.focusedCritical||outgoing.minimized||outgoing.mudSport||outgoing.waterSport||outgoing.aimTarget!==undefined||outgoing.curled||outgoing.stockpile||outgoing.furyChain||outgoing.rolloutChain||outgoing.rampageRemaining||outgoing.raging||outgoing.pendingAction){
-    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,curled,stockpile,furyChain,rolloutChain,rampageRemaining,raging,pendingAction,...clean}=updated.fighters[current.activeIndex]!;
+  if(outgoing.tormented||outgoing.lastSkill!==undefined||outgoing.lastUsedSkill!==undefined||outgoing.disabledSkill!==undefined||outgoing.substituteHp!==undefined||outgoing.transformation!==undefined||outgoing.leechSeeded||outgoing.yawnAt!==undefined||outgoing.focusedCritical||outgoing.minimized||outgoing.mudSport||outgoing.waterSport||outgoing.aimTarget!==undefined||outgoing.curled||outgoing.stockpile||outgoing.furyChain||outgoing.rolloutChain||outgoing.rampageRemaining||outgoing.raging||outgoing.pendingAction||outgoing.identified||outgoing.rooted||outgoing.nightmare||outgoing.charged||outgoing.grudge||outgoing.perishAt!==undefined){
+    const {tormented,lastSkill,lastUsedSkill,disabledSkill,substituteHp,transformation,leechSeeded,yawnAt,focusedCritical,minimized,mudSport,waterSport,aimTarget,curled,stockpile,furyChain,rolloutChain,rampageRemaining,raging,pendingAction,identified,rooted,nightmare,charged,grudge,perishAt,...clean}=updated.fighters[current.activeIndex]!;
     updated=updateFighter(updated,current.activeIndex,transformation?{...clean,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0}}:clean);
   }
   updated=updateFighter(updated,toIndex,{...updated.fighters[toIndex]!,enteredTurn:state.turn+(forced?0:1)});
@@ -329,7 +343,7 @@ export function switchGymPokemon(
     ...updated,activeIndex:toIndex,needsReplacement:false,
     voluntarySwitchesUsed:current.voluntarySwitchesUsed+(forced?0:1)
   };
-  return {status:'applied',state:replaceSide(state,side,updated),recoveredSp};
+  return {status:'applied',state:gymApplySpikesOnEntry(replaceSide(state,side,updated),side),recoveredSp};
 }
 
 /** Ações de HP legalmente curativas (ex.: Recover) serão resolvidas

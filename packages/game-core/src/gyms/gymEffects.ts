@@ -11,7 +11,7 @@ import type {GymBattleState,GymFighterState,GymSide} from './gymBattleState.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import type {KantoBattleStatus} from '../combat/kantoStatusEffects.js';
 
-export type GymStage='attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops';
+export type GymStage='attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops'|'specialAttackDrops';
 export interface GymEffects {
   readonly attackDrops:number;
   readonly defenseDrops:number;
@@ -138,7 +138,7 @@ export function gymDoubleTeam(state:GymBattleState,side:GymSide):GymBattleState{
  });
 }
 export function gymAccuracyAfterEvasion(name:string,accuracy:number,evasion:number,accuracyDrops=0):number{
- if(['shock-wave','aerial-ace','swift','feint-attack','faint-attack','magical-leaf','shadow-punch','vital-throw','yawn','mind-reader','lock-on'].includes(name))return 100;
+ if(['shock-wave','aerial-ace','swift','feint-attack','faint-attack','magical-leaf','shadow-punch','vital-throw','yawn','mind-reader','lock-on','foresight','odor-sleuth','perish-song'].includes(name))return 100;
  const stage=Math.max(-6,Math.min(6,evasion+accuracyDrops));
  return Math.min(100,stage>=0?accuracy*3/(3+stage):accuracy*(3-stage)/3);
 }
@@ -210,8 +210,9 @@ export function gymDropStat(
    if(!selfInflicted&&gymBarrierActive(state,side,'mist'))return state;
   return gymReplaceFighter(state,side,old=>{
     const effects=old.effects??GYM_EMPTY_EFFECTS;
-    if(effects[stage]>=6)return old;
-    return {...old,effects:{...effects,[stage]:effects[stage]+1}};
+    const previous=effects[stage]??0;
+    if(previous>=6)return old;
+    return {...old,effects:{...effects,[stage]:previous+1}};
   });
 }
 export function gymDamageStat(value:number,drops:number):number{

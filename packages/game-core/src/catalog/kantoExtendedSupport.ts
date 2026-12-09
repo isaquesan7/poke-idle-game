@@ -1,12 +1,14 @@
 import type {KantoMove} from '../combat/kantoBattle.js';
 import {KANTO_FRLG_MOVE_META} from './kantoFrlgLevelupSnapshot.js';
-const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp','haze','minimize','detect','whirlwind','swagger','flatter','psych-up','splash','mean-look','block','mist','leech-seed','yawn','sweet-scent','focus-energy','mind-reader','lock-on','mud-sport','water-sport','defense-curl','stockpile','swallow','belly-drum','endure'];
+const names=['soft-boiled','synthesis','moonlight','confuse-ray','supersonic','screech','disable','kinesis','sand-attack','smokescreen','substitute','transform','metronome','string-shot','scary-face','feather-dance','fake-tears','metal-sound','tickle','refresh','aromatherapy','sing','lovely-kiss','poison-gas','will-o-wisp','haze','minimize','detect','whirlwind','swagger','flatter','psych-up','splash','mean-look','block','mist','leech-seed','yawn','sweet-scent','focus-energy','mind-reader','lock-on','mud-sport','water-sport','defense-curl','stockpile','swallow','belly-drum','endure','foresight','odor-sleuth','spite','nightmare','ingrain','charge','spikes','memento','grudge','perish-song'];
 export const KANTO_EXTENDED_SUPPORT:Readonly<Record<string,KantoMove>>=Object.freeze(Object.fromEntries(
  Object.values(KANTO_FRLG_MOVE_META).filter(m=>names.includes(m.name)).map(m=>[m.name,{
   name:m.name,type:m.name==='moonlight'?'normal':m.type,category:'status' as const,power:0,accuracy:m.name==='disable'?55:m.accuracy??100,priority:m.priority
  }])
 ));
-export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|'haze'|'confuse-boost'|'copy-stages'|'no-effect'|'switch-lock'|'mist'|'leech-seed'|'yawn'|'evasion-drop'|'focus-energy'|'aim-lock'|'sport'|'defense-curl'|'stockpile'|'swallow'|'belly-drum'|'endure'|null{
+export function kantoExtendedSupport(name:string):'heal'|'confusion'|'defense-drop'|'disable'|'accuracy-drop'|'substitute'|'transform'|'metronome'|'stat-drop'|'cleanse'|'inflict-status'|'haze'|'confuse-boost'|'copy-stages'|'no-effect'|'switch-lock'|'mist'|'leech-seed'|'yawn'|'evasion-drop'|'focus-energy'|'aim-lock'|'sport'|'defense-curl'|'stockpile'|'swallow'|'belly-drum'|'endure'|'identify'|'spite'|'nightmare'|'ingrain'|'charge'|'spikes'|'memento'|'grudge'|'perish-song'|null{
+ if(name==='foresight'||name==='odor-sleuth')return 'identify';
+ if(name==='spite'||name==='nightmare'||name==='ingrain'||name==='charge'||name==='spikes'||name==='memento'||name==='grudge'||name==='perish-song')return name;
  if(name==='defense-curl'||name==='stockpile'||name==='swallow'||name==='belly-drum'||name==='endure')return name;
  if(name==='sweet-scent')return 'evasion-drop';
  if(name==='focus-energy')return name;
@@ -30,6 +32,15 @@ export function kantoExtendedHealingFraction(name:string,weather:string|null):nu
  return 0;
 }
 export function kantoExtendedSupportDescription(name:string):string|null{
+ if(name==='foresight'||name==='odor-sleuth')return 'Identifica o alvo: ignora bônus de evasão e permite golpes Normal e Lutador contra Fantasma. Termina na troca do alvo.';
+ if(name==='spite')return 'Reduz 8, 12, 16 ou 20 SP do alvo se ele já usou uma habilidade (adaptação de PP individual para SP compartilhado).';
+ if(name==='nightmare')return 'Causa 1/4 do HP máximo por rodada enquanto o alvo dorme. Acordar ou trocar encerra.';
+ if(name==='ingrain')return 'Recupera 1/16 do HP máximo por rodada; impede troca voluntária, fuga e expulsão enquanto ativo.';
+ if(name==='charge')return 'Dobra o dano do próximo ataque Elétrico se usado na ação seguinte; não acumula.';
+ if(name==='spikes')return 'Espalha até três camadas no lado adversário: Pokémon terrestres recebem 1/8, 1/6 ou 1/4 do HP máximo ao entrar. Rapid Spin remove.';
+ if(name==='memento')return 'Sacrifica o usuário após acertar e reduz Ataque e Ataque Especial do alvo em dois estágios; Mist protege as reduções.';
+ if(name==='grudge')return 'Se for nocauteado por uma habilidade ofensiva antes da próxima ação, esgota o SP do atacante (adaptação de PP); não afeta básico ou dano residual.';
+ if(name==='perish-song')return 'Marca os dois ativos para desmaiarem no fim da terceira rodada após cantar; trocar cancela. Ignora Protect e substituto.';
  if(name==='defense-curl')return 'Aumenta Defesa em um estágio e dobra o poder de Rollout até recolher o Pokémon.';
  if(name==='stockpile')return 'Armazena uma carga, até três, para Spit Up ou Swallow. Não altera Defesa nesta regra Gen III.';
  if(name==='swallow')return 'Consome todas as cargas de Stockpile e cura 25%, 50% ou 100% do HP máximo conforme 1, 2 ou 3 cargas.';
