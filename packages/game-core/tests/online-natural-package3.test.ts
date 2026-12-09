@@ -72,3 +72,14 @@ it('Perish Song expires on third following round and clears on switch',()=>{
  let next=s;for(let i=0;i<3;i++)next=turn(next,'basic');
  expect(next.player.fighters[0].hp).toBe(0);expect(next.leader.fighters[0].hp).toBe(0);
 });
+
+it('Spite prevents an already-selected paid action when the remaining SP is insufficient',()=>{
+ const cost=kantoMoveSpCost(move('tackle'));
+ const base=start('spite');
+ const party=base.leader;
+ const fighters=[...party.fighters] as unknown as [typeof party.fighters[0],typeof party.fighters[1],typeof party.fighters[2]];
+ fighters[0]={...fighters[0],sp:cost,lastUsedSkill:'tackle'};
+ const r=turn({...base,leader:{...party,fighters}},'spite','tackle');
+ expect(r.leader.fighters[0].sp).toBeLessThan(cost);
+ expect(r.player.fighters[0].hp).toBe(1000);
+});

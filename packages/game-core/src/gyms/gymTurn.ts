@@ -208,6 +208,7 @@ export function resolveGymTurn(
       snapshots.push(state);observed=state;
     };
     for(const side of ['player','leader'] as const){
+      if(state.outcome!=='ongoing')break;
       if(!state[side].needsReplacement)continue;
       const action=side==='player'?playerAction:leaderAction;
       if(action.kind!=='switch')return failure(input,'Substituição obrigatória inválida.');
@@ -342,6 +343,9 @@ export function resolveGymTurn(
     if(!pending&&active.tormented&&active.lastSkill===move.name){record(side+' não pôde repetir '+move.name+' devido a Torment.');continue;}
     if(taunted&&move.category==='status'){record(side+' não pôde usar '+move.name+' devido a Taunt.');continue;}
     const cost=pending?0:kantoMoveSpCost(move);
+    // Spite can drain SP after both choices have been validated. The
+    // selected action fails safely rather than overdrawing or throwing.
+    if(cost>state[side].fighters[state[side].activeIndex]!.sp){record(side+' não teve SP suficiente para '+move.name+'.');continue;}
     state=spendGymSp(state,side,cost);
     if(!pending){
       if(move.name===KANTO_BASIC_ATTACK.name){if(active.lastSkill!==undefined)state=gymRememberSkill(state,side,null);}

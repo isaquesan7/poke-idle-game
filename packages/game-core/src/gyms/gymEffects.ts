@@ -11,7 +11,7 @@ import type {GymBattleState,GymFighterState,GymSide} from './gymBattleState.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import type {KantoBattleStatus} from '../combat/kantoStatusEffects.js';
 
-export type GymStage='attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops';
+export type GymStage='attackDrops'|'defenseDrops'|'speedDrops'|'specialDefenseDrops'|'specialAttackDrops';
 export interface GymEffects {
   readonly attackDrops:number;
   readonly defenseDrops:number;
@@ -210,8 +210,9 @@ export function gymDropStat(
    if(!selfInflicted&&gymBarrierActive(state,side,'mist'))return state;
   return gymReplaceFighter(state,side,old=>{
     const effects=old.effects??GYM_EMPTY_EFFECTS;
-    if(effects[stage]>=6)return old;
-    return {...old,effects:{...effects,[stage]:effects[stage]+1}};
+    const previous=effects[stage]??0;
+    if(previous>=6)return old;
+    return {...old,effects:{...effects,[stage]:previous+1}};
   });
 }
 export function gymDamageStat(value:number,drops:number):number{
