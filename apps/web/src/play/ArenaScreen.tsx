@@ -24,10 +24,32 @@ function Replay({duel,onClose,onContinue,nextLabel,busy}:{duel:ArenaDuel;onClose
  return <section className={styles.panel} data-testid="arena-replay"><h2>Andar {duel.floor} · Batalha da Arena</h2>
  <BattleStage stageRef={stageRef} player={fighter(duel.player)} wild={fighter(duel.opponent)} frame={frame} playerMaxHp={duel.player.maxHp} wildMaxHp={duel.opponent.maxHp} playerMaxSp={duel.player.maxSp} wildMaxSp={duel.opponent.maxSp} playing={!done} cue={duel.id+':'+visible} opponentLabel="Adversário da Arena" vitals={{playerHp:duel.player.hp,wildHp:duel.opponent.hp,playerSp:duel.player.sp,wildSp:duel.opponent.sp}}/>
  <BattlePlayback log={duel.log} turns={duel.turns} playing={!done} onProgress={setVisible} onFinished={()=>setDone(true)} holdLastFrame/>
- {done&&<RegionDialog title={'Resultado · Andar '+duel.floor} onClose={close}><div className={css.result} data-testid="arena-result"><strong>{duel.outcome==='win'?'Vitória!':duel.outcome==='loss'?'Derrota':'Empate'}</strong><p>{duel.outcome==='win'?'Progresso confirmado pelo servidor.':duel.runEnded===false?'Combatente eliminado. Escolha outro Pokémon disponível para desafiar novamente este andar.':'Tentativa encerrada. Você pode reiniciar no andar 1, sem perder os pontos conquistados.'}</p>{duel.reward&&<div className={css.summary} data-testid="arena-reward"><div><small><ItemArt id="arena-coin"/> Pontos de Arena</small><strong>+{duel.points??0}</strong></div><div><small><ItemArt id="gold-coin"/> Ouro</small><strong>+{duel.reward.coins}</strong></div><div><small>XP Pokémon</small><strong>+{duel.reward.pokemonXp}</strong></div><div><small>XP Treinador</small><strong>+{duel.reward.trainerXp}</strong></div></div>}{duel.outcome==='win'&&duel.rewardEligible===false&&<p>Andar já recompensado nesta semana.</p>}<p>Nenhum drop de itens neste modo. {onContinue?'Deseja continuar a tentativa ou parar por aqui?':'Confira o progresso da tentativa ao voltar à Arena.'}</p><details><summary>Consultar diário da batalha</summary><ol className={styles.battleLog}>{duel.log.map((line,i)=><li key={i}>{line}</li>)}</ol></details>{error&&<p role="alert">{error}</p><div className={css.replayActions}>
- <button className={styles.secondary} disabled={advancing} onClick={close}>Voltar à Arena</button>
- {onContinue&&<button className={styles.primary} disabled={busy||advancing} onClick={()=>void advance()}>{advancing?'Iniciando…':nextLabel}</button>}
- </div></div></RegionDialog>}
+ {done && (
+  <RegionDialog title={'Resultado · Andar '+duel.floor} onClose={close}>
+   <div className={css.result} data-testid="arena-result">
+    <strong>{duel.outcome==='win'?'Vitória!':duel.outcome==='loss'?'Derrota':'Empate'}</strong>
+    <p>{duel.outcome==='win'?'Progresso confirmado pelo servidor.':duel.runEnded===false?'Combatente eliminado. Escolha outro Pokémon disponível para desafiar novamente este andar.':'Tentativa encerrada. Você pode reiniciar no andar 1, sem perder os pontos conquistados.'}</p>
+    {duel.reward && (
+     <div className={css.summary} data-testid="arena-reward">
+      <div><small><ItemArt id="arena-coin"/> Pontos de Arena</small><strong>+{duel.points??0}</strong></div>
+      <div><small><ItemArt id="gold-coin"/> Ouro</small><strong>+{duel.reward.coins}</strong></div>
+      <div><small>XP Pokémon</small><strong>+{duel.reward.pokemonXp}</strong></div>
+      <div><small>XP Treinador</small><strong>+{duel.reward.trainerXp}</strong></div>
+     </div>
+    )}
+    {duel.outcome==='win' && duel.rewardEligible===false && <p>Andar já recompensado nesta semana.</p>}
+    <p>Nenhum drop de itens neste modo. {onContinue?'Deseja continuar a tentativa ou parar por aqui?':'Confira o progresso da tentativa ao voltar à Arena.'}</p>
+    <details><summary>Consultar diário da batalha</summary>
+     <ol className={styles.battleLog}>{duel.log.map((line,i)=><li key={i}>{line}</li>)}</ol>
+    </details>
+    {error ? <p role="alert">{error}</p> : null}
+    <div className={css.replayActions}>
+     <button className={styles.secondary} disabled={advancing} onClick={close}>Voltar à Arena</button>
+     {onContinue ? <button className={styles.primary} disabled={busy||advancing} onClick={()=>void advance()}>{advancing?'Iniciando…':nextLabel}</button> : null}
+    </div>
+   </div>
+  </RegionDialog>
+ )}
  </section>;
 }
 export function ArenaScreen({view:root,busy,onAction,onRefresh,onCollection}:{view:ArenaView;busy:boolean;onAction:Mutate;onRefresh:()=>void;onCollection:()=>void}){

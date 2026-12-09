@@ -2997,3 +2997,5 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 - Revisão: consulta de diário disponível dentro dos resultados finais dos três modos. Em Ginásio, pagamento automático só durante execução automática ativa; ao reabrir terminal por reload, confirmação explícita preservada (fixture KO em segunda aba não paga por conta própria). Resultado previsto rotulado antes do pagamento e recibo efetivo após confirmação. Arena preserva modo selecionado mesmo ao encerrar run; em derrota com reservas, opção nomeia o próximo combatente elegível; não encerra a tentativa prematuramente. Teste de avanço consecutivo no mobile adicionado. CI ainda pendente.
 
 - CI e2d99d2: quatro workflows 48220676494/491/143/227 falharam na compilação JSX do ArenaScreen (TS2657/TS1005, esbuild expected brace). Corrigida estrutura condicional do resultado; novo CI obrigatório, sem deploy.
+
+- Reescrita estrutural legível do JSX da modal Arena: fecha explicitamente todas as expressões de erro, recompensas e ações. Nenhuma mudança no fluxo; CI no HEAD atualizado obrigatório.
