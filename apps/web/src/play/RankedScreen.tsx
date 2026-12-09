@@ -26,7 +26,7 @@ function Replay({value,onClose}:{value:RankedReplay;onClose:()=>void}){
  useBattleCamera(stageRef,step<total,match.id,String(step));
  const raw=step>0?replay.frames[step-1]:undefined;
  const swap=(side:'player'|'wild'|null|undefined)=>side==='player'?'wild' as const:side==='wild'?'player' as const:side;
- const frame=raw?perspective==='player'?raw:{...raw,playerHp:raw.wildHp,wildHp:raw.playerHp,playerSp:raw.wildSp,wildSp:raw.playerSp,target:swap(raw.target)??null,actor:swap(raw.actor)}:null;
+ const frame=raw?perspective==='player'?raw:{...raw,playerHp:raw.wildHp,wildHp:raw.playerHp,...(raw.wildSp!==undefined?{playerSp:raw.wildSp}:{}),...(raw.playerSp!==undefined?{wildSp:raw.playerSp}:{}),target:swap(raw.target)??null,...(raw.actor?{actor:raw.actor==='player'?'wild' as const:'player' as const}:{})}:null;
  const fighter=(member:RankedMember)=>({name:member.name,level:member.level,art:<PokemonArt id={kantoPokemonFormProfile(member.speciesId,member.megaForm)?.artId??member.speciesId} name={member.name} large/>});
  return <section className={gymStyles.panel} data-testid="ranked-replay"><div className={css.heading}><h2>Batalha contra {match.opponentName}</h2><button className={styles.secondary} onClick={onClose}>Voltar às Ranqueadas</button></div>
  {p&&f&&<BattleStage stageRef={stageRef} player={fighter(p)} wild={fighter(f)} frame={frame?{...frame,playerHp:p.hp,wildHp:f.hp,playerSp:p.sp,wildSp:f.sp}:null} playerMaxHp={p.maxHp} wildMaxHp={f.maxHp} playerMaxSp={p.maxSp} wildMaxSp={f.maxSp} playing={step<total&&playing} cue={match.id+':'+step} opponentLabel={'Pokémon de '+match.opponentName} vitals={{playerHp:p.hp,wildHp:f.hp,playerSp:p.sp,wildSp:f.sp}}/>}

@@ -13,7 +13,7 @@ export function useBattleCamera(ref:RefObject<HTMLDivElement|null>,enabled:boole
    const visible=rect.top>=0&&rect.bottom<=height;
    const tall=rect.height>height;
    if(first||(!tall&&!visible)||(tall&&(rect.top< -24||rect.top>80))){
-    node.scrollIntoView({block:tall?'start':'center',behavior:'instant'});
+    node.scrollIntoView({block:tall?'start':'center',behavior:'auto'});
    }
    last.current=battleId;
   });

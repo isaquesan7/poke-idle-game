@@ -49,6 +49,8 @@ export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,bloc
  const [reveal,setReveal]=useState({key:'',visible:0});
  const prev=useRef({id:'',length:0});
  const sent=useRef('');
+ const settledAttempt=useRef('');
+ const [settlementFailed,setSettlementFailed]=useState(false);
  const key=e?e.id+':'+(g?.actionNumber??0)+':'+e.log.length:'';
  const prior=Math.max(g?.presentation?.logOffset??0,e&&prev.current.id===e.id?Math.min(prev.current.length,e.log.length):0);
  const playing=!searching&&!!e&&e.log.length>0&&shown.key!==key;
@@ -57,7 +59,12 @@ export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,bloc
  const levelUp=!!w&&w.phase==='paid'&&levelUpEncounterId===w.id;
  const focusedEncounter=useRef('');
  const onCommandRef=useRef(onCommand);onCommandRef.current=onCommand;
- useEffect(()=>{if(!e){setAuto(false);sent.current='';prev.current={id:'',length:0};return;}},[e?.id]);
+ useEffect(()=>{if(!e){setAuto(false);sent.current='';prev.current={id:'',length:0};return;}setSettlementFailed(false);},[e?.id]);
+ useEffect(()=>{
+  if(mode!=='gym'||!g||playing||busy||!['resolved','certified'].includes(g.phase)||settledAttempt.current===g.id)return;
+  settledAttempt.current=g.id;setSettlementFailed(false);
+  void onCommandRef.current('reward').then(ok=>{if(!ok)setSettlementFailed(true);});
+ },[mode,g?.id,g?.phase,playing,busy]);
  useEffect(()=>{
   if(!e||busy||blocked||playing||searching||!auto||!['await-player','resolved','certified'].includes(e.phase)||mode==='gym'&&e.phase!=='await-player')return;
   if(e.phase==='await-player'&&!e.recommendedAction){setAuto(false);return;}
@@ -128,9 +135,9 @@ export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,bloc
  </div>
  {g&&display?.player&&display.opponent&&<div className={gymStyles.benchColumns}><Reserve party={display.player} label="Suas reservas"/><Reserve party={display.opponent} label={'Reservas de '+g.leader}/></div>}
  {e&&!searching&&log.length>0&&<BattlePlayback key={key} log={log} initialVisible={prior} turns={e.turn} playing={playing} holdLastFrame onProgress={n=>setReveal(old=>old.key===key&&old.visible===n?old:{key,visible:n})} onFinished={()=>{prev.current={id:e.id,length:log.length};setShown({key,length:log.length});}}/>}
- {mode==='gym'&&g&&!playing&&['resolved','certified'].includes(g.phase)&&<RegionDialog title="Resultado do Ginásio" onClose={()=>{if(!busy)void onCommand('reward');}}><h2>{g.outcome==='player-win'?'Vitória!':g.outcome==='draw'?'Empate':'Derrota'}</h2><p>Confirme o resultado para receber as recompensas registradas pelo servidor.</p><button className={styles.primary} disabled={busy} onClick={()=>void onCommand('reward')}>Finalizar confronto</button></RegionDialog>}
+ {mode==='gym'&&g&&!playing&&['resolved','certified'].includes(g.phase)&&<div role="status">{settlementFailed?<><p>Não foi possível confirmar o resultado. Confira a conexão e tente novamente.</p><button className={styles.primary} disabled={busy} onClick={()=>{setSettlementFailed(false);void onCommand('reward').then(ok=>{if(!ok)setSettlementFailed(true);});}}>Finalizar confronto</button></>:<p>Confirmando recompensas com o servidor…</p>}</div>}
  {mode==='gym'&&gymReward&&onDismissGymReward&&<RegionDialog title="Recompensas do Ginásio" onClose={onDismissGymReward}><h2>{gymReward.outcome==='player-win'?'Vitória!':gymReward.outcome==='draw'?'Empate':'Derrota'}</h2><div className={styles.battleRewards}><div><small>XP Treinador</small><strong>+{gymReward.trainerXp}</strong></div><div><small><ItemArt id="gold-coin"/> Ouro</small><strong>+{gymReward.coins}</strong></div></div>{gymReward.badgeId&&<p><BadgeArt id={gymReward.badgeId} earned/> Insígnia conquistada</p>}<p>Nenhum XP de Pokémon ou drop de itens neste modo.</p><button className={styles.primary} onClick={onDismissGymReward}>Voltar aos Ginásios</button></RegionDialog>}
- {mode==='region'&&e&&!searching&&!playing&&['resolved','certified'].includes(e.phase)&&<button className={styles.primary} disabled={busy} onClick={()=>void onCommand('reward')}>{mode==='gym'?'Finalizar confronto':'Receber recompensas'}</button>}
+ {mode==='region'&&e&&!searching&&!playing&&['resolved','certified'].includes(e.phase)&&<button className={styles.primary} disabled={busy} onClick={()=>void onCommand('reward')}>Receber recompensas</button>}
  {mode==='region'&&reward&&onDismissReward&&<RegionDialog title="Resultado da batalha" onClose={onDismissReward}><h2>{reward.outcome==='win'?'Vitória!':reward.outcome==='draw'?'Empate':'Derrota'}</h2><div className={styles.battleRewards}><div><small><i className="fa-solid fa-user" aria-hidden="true"/> XP do treinador</small><strong>+{reward.trainerXp}</strong></div><div><small><i className="fa-solid fa-dragon" aria-hidden="true"/> XP do Pokémon</small><strong>+{reward.pokemonXp}</strong></div><div><small><ItemArt id="gold-coin"/> Ouro</small><strong>+{reward.coins}</strong></div><div><small><PokeballSymbol/> Captura</small><strong>{reward.capture==='captured'?'Bem-sucedida':reward.capture==='failed'?'Falhou':'Não realizada'}</strong></div></div><h3>Itens dropados</h3>{reward.loot.stored.length+reward.loot.pending.length===0?<p>Nenhum item dropado.</p>:<ul className={styles.rewardDrops}>{[...reward.loot.stored.map(item=>({item,pending:false})),...reward.loot.pending.map(item=>({item,pending:true}))].map(({item,pending},i)=><li key={i} className={styles.rewardDropCard} data-rarity={item.kind==='gear'?item.gear.rarity:item.kind==='tm'?machineRarity(item.itemId)??undefined:undefined}><span className={styles.rewardDropIcon}>{item.kind==='ball'?<PokeballArt id={item.itemId}/>:item.kind==='gear'?<GearArt id={item.gear.templateId} rarity={item.gear.rarity} fallback="fa-shield-halved"/>:<ItemArt id={item.kind==='fragment'?'reforge-fragment':item.itemId} size={40} fallback={item.kind==='tm'?'fa-compact-disc':'fa-gem'}/>}</span><strong>{item.kind==='gear'?LEGACY_ITEMS.find(x=>x.id===item.gear.templateId)?.name??item.gear.templateId:item.kind==='tm'?item.itemId.toUpperCase()+' — '+(kantoMachine(item.itemId)?.moveName??''):item.kind==='fragment'?'Fragmentos de Reforja':balls[item.itemId]??stones[item.itemId]??item.itemId}</strong><small>{item.kind==='gear'?rarities[item.gear.rarity]??item.gear.rarity:'Quantidade: '+item.quantity}</small><small><i className={'fa-solid '+(pending?'fa-clock':'fa-check')} aria-hidden="true"/> {pending?'Pendente':item.kind==='fragment'?'Saldo da Reforja':'Na mochila'}</small></li>)}</ul>}<button type="button" className={styles.primary} onClick={onDismissReward}>Continuar</button></RegionDialog>}
  </section>;
 }
