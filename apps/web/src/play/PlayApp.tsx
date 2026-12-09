@@ -44,7 +44,7 @@ import {kantoSpecies} from '@kanto/game-core';
 import type {TrainerSection} from './OnlineNavigation';
 import { GymScreen } from './GymScreen';
 import { PokemonTraining } from './PokemonTraining';
-import type {OnlineViews,RegionalReward,ReforgeCommand} from './onlinePlay';
+import type {OnlineViews,RegionalReward,ReforgeCommand,GymReward} from './onlinePlay';
 import {readOnlineAccount,startOnline,logoutOnline,sendOnlineAction,OnlineEvolutionRejected,readOnlineViews,sendOnlineCommand,sendReforgeCommand,onlineBattleCommand,onlineMoveSlots} from './onlinePlay';
 import { RegionsScreen } from '../regions/RegionsScreen';
 import { ExpeditionScreen } from './ExpeditionScreen';
@@ -168,6 +168,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
   const [tab, setTab] = useState<Tab>(initialTab);
   const [regionalArea, setRegionalArea] = useState(1);
   const [regionalReward,setRegionalReward]=useState<RegionalReward|null>(null);
+  const [gymReward,setGymReward]=useState<GymReward|null>(null);
   const [arenaEncounterId,setArenaEncounterId]=useState<string|null>(null);
   const [expeditionArea, setExpeditionArea] = useState(1);
   const [captureBall,setCaptureBall] = useState<KantoBallId|null>('poke-ball');
@@ -339,6 +340,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
           if(partner&&Number.isSafeInteger(before.playerLevel)&&partner.level>before.playerLevel)setLevelUpNotice({battleId:before.id});
         }
       }
+      if(mode==='gym'&&command==='reward'&&result?.paid)setGymReward(result.paid);
       if(command==='turn'&&result?.escaped)setFeedback(result.escapedBy==='wild'?'O Pokémon selvagem usou Teleport e fugiu. Nenhuma recompensa recebida.':'Teleport: encontro encerrado sem recompensas.');
       if(command==='finish'){if(mode==='region'&&result?.rewardSummary)setRegionalReward(result.rewardSummary);else setFeedback(result?.capture==='captured'?'Pokémon capturado!':result?.capture==='failed'?'A captura falhou.':'Batalha encerrada.');}return true;}
     catch{await refreshOnline();setFeedback('Ação de combate não confirmada. Confira o estado atualizado.');return false;}
@@ -1590,7 +1592,7 @@ export function PlayApp({initialTab='overview',online=false}:{readonly initialTa
                 </section>
               </>
             )}
-            {tab==='gyms'&&online&&<OnlineBattle masteredSpecies={masteredSpecies} mode="gym" region={onlineViews?.region??null} gym={onlineViews?.gym??null} data={data} regionId={regionalArea} regionName={battleRegion.name} busy={busy} blocked={!!onlineViews?.region?.encounter||!!expedition||!!inventory?.pending||!!inventory?.expeditionPending} onCommand={(command,choice)=>runOnlineBattle('gym',command,choice)} onBack={()=>setTab('collection')}/>}
+            {tab==='gyms'&&online&&<OnlineBattle masteredSpecies={masteredSpecies} mode="gym" gymReward={gymReward} onDismissGymReward={()=>setGymReward(null)} region={onlineViews?.region??null} gym={onlineViews?.gym??null} data={data} regionId={regionalArea} regionName={battleRegion.name} busy={busy} blocked={!!onlineViews?.region?.encounter||!!expedition||!!inventory?.pending||!!inventory?.expeditionPending} onCommand={(command,choice)=>runOnlineBattle('gym',command,choice)} onBack={()=>setTab('collection')}/>}
             {tab === 'gyms' && !online && <GymScreen game={ballGame??{}} data={data}
               busy={busy} revision={save.snapshot.revision} onAction={dispatch}
               onOpenCollection={()=>setTab('collection')}/>}

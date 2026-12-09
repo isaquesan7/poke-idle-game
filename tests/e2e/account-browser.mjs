@@ -1468,6 +1468,14 @@ try{
   const repeat=await responseFor(arenaPage,'/api/v1/arena/challenge',()=>challenge.click());
   assert.equal(repeat.result.duel.outcome,'win');assert.equal(repeat.result.points,0);assert.equal(repeat.result.balance,1);
   assert.deepEqual(repeat.result.reward,{coins:0,trainerXp:0,pokemonXp:0});
+  const replay=arenaPage.getByTestId('arena-replay');
+  await replay.waitFor();
+  await arenaPage.waitForFunction(()=>{const stage=document.querySelector('[data-testid="arena-replay"] [data-testid="battle-stage"]');if(!stage)return false;const r=stage.getBoundingClientRect();return r.top>=-24&&r.top<innerHeight&&r.bottom>0;});
+  const skip=replay.getByRole('button',{name:'Pular apresentação',exact:true});if(await skip.isEnabled())await skip.click();
+  const result=arenaPage.getByRole('dialog',{name:'Resultado · Andar 1'});
+  await result.waitFor();
+  const continued=await responseFor(arenaPage,'/api/v1/arena/challenge',()=>result.getByRole('button',{name:'Continuar para o andar 2',exact:true}).click());
+  assert.equal(continued.result.duel.floor,2);assert.equal(continued.result.duel.uid,arenaUids[2]);
   await finishReplay();
   await arenaPage.getByRole('button',{name:'Abandonar tentativa',exact:true}).click();
   await responseFor(arenaPage,'/api/v1/arena/abandon',()=>arenaPage.getByRole('dialog',{name:'Abandonar tentativa?'}).getByRole('button',{name:'Confirmar',exact:true}).click());
