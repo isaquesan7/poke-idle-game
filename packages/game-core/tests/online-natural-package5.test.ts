@@ -46,3 +46,31 @@ it('Sleep Talk fails awake, on waking or without compatible equipped moves',()=>
   expect(n.player.fighters[0].sp).toBe(s.player.fighters[0].sp-kantoMoveSpCost(move('sleep-talk')));
  }
 });
+
+it('Baton Pass, Pay Day, Knock Off and Covet use exact FRLG levels and descriptions',()=>{
+ for(const [id,level,name] of [[122,47,'baton-pass'],[133,36,'baton-pass'],[52,18,'pay-day'],[53,18,'pay-day'],[83,21,'knock-off'],[108,18,'knock-off'],[143,45,'covet']] as const){
+  expect(onlineNativeLevelMoves(id,level).find(e=>e.move.name===name)?.move).toEqual(move(name));
+  expect(pokedexLevelMoves(id)).toContainEqual(expect.objectContaining({name,learnedAt:level,description:expect.any(String)}));
+  expect(kantoMoveSpCost(move(name))).toBeGreaterThan(0);
+ }
+});
+it('Baton Pass consumes a voluntary switch and transfers stages without copying them',()=>{
+ const s=gymReplaceFighter(start('baton-pass'),'player',f=>({...f,effects:{attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0,attackBoosts:2},substituteHp:100}));
+ const n=turn(s,'baton-pass');
+ expect(n.player.activeIndex).toBe(1);expect(n.player.voluntarySwitchesUsed).toBe(1);
+ expect(n.player.fighters[0].effects?.attackBoosts??0).toBe(0);
+ expect(n.player.fighters[0].substituteHp).toBeUndefined();
+ expect(n.player.fighters[1].effects?.attackBoosts).toBe(2);
+ expect(n.player.fighters[1].substituteHp).toBeGreaterThan(0);
+ expect(n.player.fighters[0].hp).toBe(1000);expect(n.player.fighters[1].hp).toBe(1000);
+ const blocked=turn({...s,player:{...s.player,voluntarySwitchesUsed:3}},'baton-pass');
+ expect(blocked.player.activeIndex).toBe(0);expect(blocked.player.voluntarySwitchesUsed).toBe(3);
+ expect(blocked.player.fighters[0].effects?.attackBoosts).toBe(2);
+});
+it('Remaining damage portions use normal SP and damage with no inventory effects',()=>{
+ for(const name of ['pay-day','knock-off','covet']){
+  const s=start(name),n=turn(s,name);
+  expect(n.leader.fighters[0].hp).toBeLessThan(1000);
+  expect(n.player.fighters[0].sp).toBe(s.player.fighters[0].sp-kantoMoveSpCost(move(name)));
+ }
+});

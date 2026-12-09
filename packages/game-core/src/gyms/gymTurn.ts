@@ -23,7 +23,7 @@ import {kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect} from '../combat/kan
 import {kantoRollHitCount} from '../combat/kantoMultiHit.js';
 import {kantoSupportEffect} from '../catalog/kantoSupportMoves.js';
 import {kantoMoveSpCost,KANTO_BASIC_ATTACK,KANTO_SP_BALANCE} from '../combat/kantoSkillEnergy.js';
-import {gymActiveBinding,gymActiveSwitchLock,gymSwitchLocked,gymUproarActive,applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
+import {gymActiveBinding,gymActiveSwitchLock,gymSwitchLocked,gymUproarActive,applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,gymBatonPass,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
 import type {GymBattleState,GymSide,GymFighterState} from './gymBattleState.js';
 
 export const GYM_MAX_TURNS=120;
@@ -430,7 +430,7 @@ export function resolveGymTurn(
     const supportEffect=kantoSupportEffect(move.name);
     const boost=kantoStageBoost(move.name);
     const extended=kantoExtendedSupport(move.name);
-    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||extended==='mist'||extended==='focus-energy'||extended==='sport'||extended==='defense-curl'||extended==='stockpile'||extended==='swallow'||extended==='belly-drum'||extended==='endure'||extended==='ingrain'||extended==='charge'||extended==='spikes'||extended==='grudge'||extended==='perish-song'||extended==='imprison'||extended==='destiny-bond'||extended==='camouflage'||extended==='conversion'||extended==='conversion-2'||extended==='curse'&&!gymEffectiveCombatant(active).types.includes('ghost')||move.name==='future-sight'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
+    const selfDirected=extended==='baton-pass'||extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||extended==='mist'||extended==='focus-energy'||extended==='sport'||extended==='defense-curl'||extended==='stockpile'||extended==='swallow'||extended==='belly-drum'||extended==='endure'||extended==='ingrain'||extended==='charge'||extended==='spikes'||extended==='grudge'||extended==='perish-song'||extended==='imprison'||extended==='destiny-bond'||extended==='camouflage'||extended==='conversion'||extended==='conversion-2'||extended==='curse'&&!gymEffectiveCombatant(active).types.includes('ghost')||move.name==='future-sight'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
     const ohko=kantoOhkoMove(move.name);
     const aimed=!selfDirected&&active.aimTarget===state[defendingSide].activeIndex;
     if(aimed)state=gymReplaceFighter(state,side,old=>{const {aimTarget,...clean}=old;return clean;});
@@ -479,6 +479,11 @@ export function resolveGymTurn(
       const recipient=stolen?defendingSide:side;
       const beneficiary=state[recipient].fighters[state[recipient].activeIndex]!;
       if(stolen){snatching.delete(defendingSide);record(defendingSide+' roubou '+move.name+' com snatch.');}
+      if(extended==='baton-pass'){
+        const changed=gymBatonPass(state,side);
+        if(changed.status!=='applied'){record(side+' usou baton-pass: '+changed.reason);continue;}
+        state=changed.state;record(side+' transferiu estágios com baton-pass; troca consumida, +'+changed.recoveredSp+' SP no recolhido.');continue;
+      }
       if(extended==='transform'){
         const next=transformGymFighter(state,side);
         const changed=next!==state;state=next;

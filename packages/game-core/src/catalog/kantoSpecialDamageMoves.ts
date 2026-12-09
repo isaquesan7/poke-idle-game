@@ -47,6 +47,9 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  bounce:{name:'bounce',type:'flying',category:'physical',power:85,accuracy:85,priority:0},
  gust:{name:'gust',type:'flying',category:'special',power:40,accuracy:100,priority:0},
  'sky-uppercut':{name:'sky-uppercut',type:'fighting',category:'physical',power:85,accuracy:90,priority:0},
+ 'pay-day':{name:'pay-day',type:'normal',category:'physical',power:40,accuracy:100,priority:0},
+ 'knock-off':{name:'knock-off',type:'dark',category:'physical',power:65,accuracy:100,priority:0},
+ covet:{name:'covet',type:'normal',category:'physical',power:60,accuracy:100,priority:0},
  pursuit:{name:'pursuit',type:'dark',category:'physical',power:40,accuracy:100,priority:0},
  'future-sight':{name:'future-sight',type:'psychic',category:'special',power:120,accuracy:100,priority:0},
  uproar:{name:'uproar',type:'normal',category:'special',power:90,accuracy:100,priority:0},
@@ -102,6 +105,9 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter','sky-attack'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='pay-day')return 'Ataque físico de poder 40. Não gera moedas extras nesta versão; economia permanece inalterada.';
+ if(name==='knock-off')return 'Ataque físico de poder 65. Sem remoção ou bônus de item, pois não há itens segurados por Pokémon no combate atual.';
+ if(name==='covet')return 'Ataque físico de poder 60. Sem roubo de itens, pois não há itens segurados por Pokémon no combate atual.';
  if(name==='pursuit')return 'Intercepta a troca voluntária adversária antes de acontecer, com dano dobrado contra o Pokémon que sairia.';
  if(name==='future-sight')return 'Agenda dano neutro, sem STAB ou crítico, ao lado adversário no fim da segunda rodada seguinte. Uma previsão por lado; atinge o ativo mesmo após troca.';
  if(name==='uproar')return 'Ataca por 2 a 5 rodadas consecutivas, paga SP apenas no início, acorda os ativos e impede sono durante a sequência.';

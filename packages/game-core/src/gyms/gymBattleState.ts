@@ -373,6 +373,26 @@ export function gymTeamIsDefeated(state:GymBattleState,side:GymSide):boolean{
   return state[side].fighters.every(f=>f.hp===0);
 }
 
+/** Baton Pass uses the existing voluntary switch quota and recovery. The receiver's
+ * stages are replaced, never stacked; the source's transferred stages are cleared. */
+export function gymBatonPass(state:GymBattleState,side:GymSide):GymStateResult{
+ const party=state[side],source=party.fighters[party.activeIndex]!;
+ const to=party.fighters.findIndex((f,i)=>i!==party.activeIndex&&f.hp>0);
+ if(to<0||party.needsReplacement)return blocked(state,'Sem reserva consciente.');
+ const swapped=switchGymPokemon(state,side,to);
+ if(swapped.status!=='applied')return swapped;
+ const after=swapped.state[side];
+ const empty={attackDrops:0,defenseDrops:0,speedDrops:0,specialDefenseDrops:0};
+ let next=updateFighter(after,party.activeIndex,{...after.fighters[party.activeIndex]!,effects:empty});
+ const receiver=next.fighters[to]!;
+ if(receiver.hp>0&&swapped.state.outcome==='ongoing'){
+  const {substituteHp:_oldSub,...clean}=receiver;
+  const hp=Math.min(source.substituteHp??0,gymSubstituteCost(receiver));
+  next=updateFighter(next,to,{...clean,effects:{...(source.effects??empty)},...(hp>0?{substituteHp:hp}:{})});
+ }
+ return {...swapped,state:replaceSide(swapped.state,side,next)};
+}
+
 /** Cura EXPLÍCITA por golpe legal, jamais efeito de troca/KO. */
 export function healGymHp(state:GymBattleState,side:GymSide,amount:number):GymBattleState{
   if(state.outcome!=='ongoing'||!Number.isSafeInteger(amount)||amount<0)
