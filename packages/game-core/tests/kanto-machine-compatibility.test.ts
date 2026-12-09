@@ -51,7 +51,7 @@ describe('first-region TM moves with existing combat effects',()=>{
  it('uses the exact published FRLG gym stats and does not grant native moves',()=>{
   expect(executableMachineMove('rock-tomb')).toEqual(gymSignatureTm('boulder',95)?.move);
   expect(executableMachineMove('shock-wave')).toEqual(gymSignatureTm('thunder',25)?.move);
-  expect(regionalMachinePool(1,'common').map(m=>m.id)).toEqual(['tm03','tm05','tm10','tm12','tm21','tm27','tm28','tm32','tm34','tm39','tm43']);
+  expect(regionalMachinePool(1,'common').map(m=>m.id)).toEqual(['tm03','tm05','tm10','tm12','tm21','tm27','tm28','tm32','tm34','tm39','tm43','tm46']);
   expect(frozenValidatedEquippedMoves(25,10,['shock-wave'])).toBeNull();
   expect(frozenValidatedEquippedMoves(25,10,['shock-wave'],undefined,[{tmId:'tm34',speciesId:25}])?.[0]?.name).toBe('shock-wave');
   expect(canonicalOnlineGymEquippedMoves(25,10,['shock-wave'],undefined,[{tmId:'tm34',speciesId:25}])?.[0]?.name).toBe('shock-wave');
@@ -259,5 +259,38 @@ describe('TM06 — verified online Toxic and Calm Mind',()=>{
   const continued=resolveFrozenWildTurn(snapshot,JSON.parse(JSON.stringify(poisoned.turnState)),{kind:'basic'},1236);
   if(continued?.status!=='applied')throw Error('toxic restart rejected');
   expect(continued).toEqual(resolveFrozenWildTurn(snapshot,poisoned.turnState,{kind:'basic'},1236));
+ });
+});
+
+import {pokedexMachineMoves} from '../src/catalog/pokedexMoveCatalog.js';
+describe('TM46 and archived TM dependencies',()=>{
+ it('exposes only the Gen III damage portion of Thief, with real lesson validation and existing common loot',()=>{
+  const move=executableMachineMove('thief')!;
+  expect(move).toEqual({name:'thief',type:'dark',category:'special',power:40,accuracy:100,priority:0});
+  expect(kantoMovePp('thief')).toBe(10);expect(kantoMoveSpCost(move)).toBe(23);
+  const lesson=[{tmId:'tm46',speciesId:19}];
+  expect(validatedMachineLessons(19,10,undefined,lesson)?.get('thief')).toEqual(move);
+  expect(frozenValidatedEquippedMoves(19,10,['thief'],undefined,lesson)).toEqual([move]);
+  expect(canonicalOnlineGymEquippedMoves(19,10,['thief'],undefined,lesson)).toEqual([move]);
+  expect(frozenValidatedEquippedMoves(19,10,['thief'])).toBeNull();
+  expect(validatedMachineLessons(7,10,undefined,[{tmId:'tm46',speciesId:7}])).toBeNull();
+  expect(regionalMachinePool(1,'common').map(m=>m.id)).toContain('tm46');
+  expect(pokedexMachineMoves(19)).toContainEqual(expect.objectContaining({id:'tm46',implemented:true,move:expect.objectContaining({name:'thief',sp:23,description:expect.stringContaining('Não rouba itens')})}));
+  const stats={hp:1000,attack:30,defense:50,specialAttack:80,specialDefense:50,speed:90};
+  const p:Combatant={speciesId:19,name:'Player',level:30,types:['normal'],stats,move,rank:0};
+  const f:Combatant={speciesId:63,name:'Opponent',level:30,types:['psychic'],stats:{...stats,speed:10},move:KANTO_BATTLE_MOVES.tackle!,rank:0};
+  const s=createGymBattleState([{uid:1,combatant:p},{uid:2,combatant:p},{uid:3,combatant:p}],[f,f,f]);
+  const result=resolveGymTurn(s,{kind:'move',moveName:'thief'},{kind:'basic'},123);
+  if(result.status!=='applied')throw Error('turn rejected');
+  expect(result.state.leader.fighters[0].hp).toBeLessThan(1000);
+  expect(result.state.player.fighters[0].sp).toBe(s.player.fighters[0].sp-23);
+ });
+ it('keeps Skill Swap and Attract unavailable while their mechanics are absent',()=>{
+  expect(executableMachineMove('skill-swap')).toBeNull();expect(executableMachineMove('attract')).toBeNull();
+  expect(KANTO_MACHINES.filter(tm=>!executableMachineMove(tm.moveName)).map(tm=>tm.id)).toEqual(['tm45','tm48']);
+  for(let region=1;region<=10;region++){
+   expect(regionalMachinePool(region,'epic').some(tm=>tm.id==='tm48')).toBe(false);
+   expect(regionalMachinePool(region,'uncommon').some(tm=>tm.id==='tm45')).toBe(false);
+  }
  });
 });

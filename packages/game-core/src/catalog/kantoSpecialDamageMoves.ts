@@ -105,6 +105,7 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter','sky-attack'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='thief')return 'Ataque especial Sombrio de poder 40 (ficha Gen III). Não rouba itens, pois itens segurados pelos Pokémon estão arquivados nesta fase.';
  if(name==='pay-day')return 'Ataque físico de poder 40. Não gera moedas extras nesta versão; economia permanece inalterada.';
  if(name==='knock-off')return 'Ataque físico de poder 65. Sem remoção ou bônus de item, pois não há itens segurados por Pokémon no combate atual.';
  if(name==='covet')return 'Ataque físico de poder 60. Sem roubo de itens, pois não há itens segurados por Pokémon no combate atual.';
