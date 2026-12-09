@@ -10,6 +10,7 @@ export type GymDisplay={player:Party;opponent:Party};
 export type GymPresentation={before:GymDisplay;events:{display:GymDisplay;frame:KantoBattleVisualFrame}[];turn:number;logOffset:number};
 export type GymEncounter=Encounter&{presentation:GymPresentation|null;narration:({turn:number;side:'player'|'opponent';actor:number;foe:number;entered:number}|null)[];gymId:string;leader:string;actionNumber:number;player:Party|null;opponent:Party|null};
 export type RegionView={revision:number;encounter:RegionEncounter|null;pendingLoot:boolean;regions:{id:number;unlocked:boolean}[]};
+export type GymReward={gymId:string;outcome:string;badgeId:string|null;coins:number;trainerXp:number};
 export type GymView={revision:number;gym:GymEncounter|null;canReserve:boolean;nextGym:{gymId:string;leader:string;leaderLevel:number;teamUids:number[]}|null};
 import {pokemonMoveSlots} from '@kanto/game-core';
 import type {LegacyPokemon} from '../storage/legacySave';
@@ -185,7 +186,7 @@ export async function onlineBattleCommand(mode:'region'|'gym',view:RegionView|Gy
  }
  if(!e)throw Error('Combate indisponível');
  if(command==='turn'){const action=mode==='region'&&choice==='teleport'&&'actions' in e?e.actions?.find(a=>a.kind==='move'&&a.moveName==='teleport'):choice?null:e.recommendedAction;if(e.phase!=='await-player'||!action)throw Error('Sem ação legal');return await send('turn',{[key]:e.id,actionId:aid(),expectedRevision:rev,action});}
- if(command==='reward'){if(e.phase==='resolved'){const v=await send('certify',{[key]:e.id,actionId:aid(),expectedRevision:rev});rev=v.revision;}else if(e.phase!=='certified')throw Error('Resultado indisponível');await send('settle',{[key]:e.id,actionId:aid(),expectedRevision:rev});return;}
+ if(command==='reward'){if(e.phase==='resolved'){const v=await send('certify',{[key]:e.id,actionId:aid(),expectedRevision:rev});rev=v.revision;}else if(e.phase!=='certified')throw Error('Resultado indisponível');return await send('settle',{[key]:e.id,actionId:aid(),expectedRevision:rev});}
  if(mode==='region'&&e.phase==='paid'&&choice)return await send('finish',{[key]:e.id,actionId:aid(),expectedRevision:rev,choice});
  throw Error('Ação indisponível');
 }

@@ -5,10 +5,11 @@ import {PokeballArt,PokeballSymbol} from './PokeballArt';
 import {useEffect,useRef,useState} from 'react';
 import {kantoPokemonFormProfile,KANTO_BATTLE_SPECIES,KANTO_GYMS,kantoNextGym,xpThreshold,LEGACY_ITEMS,kantoMachine,machineRarity} from '@kanto/game-core';
 import type {LegacySave} from '../storage/legacySave';
-import type {Actor,Party,RegionView,GymView,RegionalReward} from './onlinePlay';
+import type {Actor,Party,RegionView,GymView,RegionalReward,GymReward} from './onlinePlay';
 import presentation from './PokemonPresentation.module.css';
 import {EncounterPresentation} from './EncounterPresentation';
 import {BattleStage} from './BattleStage';
+import {useBattleCamera} from './useBattleCamera';
 import {BattlePlayback} from './BattlePlayback';
 import {PokemonArt} from './JourneyShell';
 import {battlePendingLabel} from './battlePending';
@@ -23,13 +24,13 @@ const art=(id:number,form?:unknown)=>kantoPokemonFormProfile(id,form)?.artId??id
 const stones:Record<string,string>={'fire-stone':'Pedra de Fogo','water-stone':'Pedra de Água','thunder-stone':'Pedra do Trovão','leaf-stone':'Pedra da Folha','moon-stone':'Pedra da Lua'};
 const rarities:Record<string,string>={common:'Comum',uncommon:'Incomum',rare:'Raro',epic:'Épico',legendary:'Lendário'};
 const balls:Record<string,string>={'poke-ball':'Poké Ball','great-ball':'Great Ball','ultra-ball':'Ultra Ball'};
-function Reserve({party,label}:{party:Party;label:string}){
+export function Reserve({party,label}:{party:Pick<Party,'activeIndex'|'fighters'>;label:string}){
  return <div className={gymStyles.reserveGroup}><strong>{label}</strong><div className={gymStyles.reserveCards}>
  {party.fighters.map((p,i)=>i===party.activeIndex?null:<div key={i} className={gymStyles.reserveCard+(p.hp===0?' '+gymStyles.reserveFainted:'')} data-fainted={p.hp===0?'true':'false'}>
  <div className={gymStyles.reserveSprite}><PokemonArt id={art(p.speciesId,p.megaForm)} name={name(p.speciesId,p.megaForm)}/>{p.hp===0&&<span className={gymStyles.reserveKoTag}>Nocauteado</span>}</div><div className={gymStyles.reserveInfo}><strong>{name(p.speciesId,p.megaForm)}</strong><small>Nv. {p.level}</small><label>HP {p.hp}/{p.maxHp}<progress value={p.hp} max={p.maxHp}/></label><label>SP {p.sp}/{p.maxSp}<progress value={p.sp} max={p.maxSp}/></label></div></div>)}
  </div></div>;
 }
-export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,blocked,onCommand,onBack,reward,onDismissReward,levelUpEncounterId,masteredSpecies=[]}:{mode:'region'|'gym';region:RegionView|null;gym:GymView|null;data:LegacySave;regionId:number;regionName:string;busy:boolean;blocked:boolean;onCommand:BattleCommand;onBack:()=>void;reward?:RegionalReward|null;onDismissReward?:()=>void;levelUpEncounterId?:string|null;masteredSpecies?:readonly number[]}){
+export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,blocked,onCommand,onBack,reward,onDismissReward,levelUpEncounterId,masteredSpecies=[],gymReward,onDismissGymReward}:{mode:'region'|'gym';region:RegionView|null;gym:GymView|null;data:LegacySave;regionId:number;regionName:string;busy:boolean;blocked:boolean;onCommand:BattleCommand;onBack:()=>void;reward?:RegionalReward|null;onDismissReward?:()=>void;levelUpEncounterId?:string|null;masteredSpecies?:readonly number[];gymReward?:GymReward|null;onDismissGymReward?:()=>void}){
  const e=mode==='region'?region?.encounter:gym?.gym;
  const g=mode==='gym'?gym?.gym:null;
  const w=mode==='region'?region?.encounter:null;
@@ -48,14 +49,22 @@ export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,bloc
  const [reveal,setReveal]=useState({key:'',visible:0});
  const prev=useRef({id:'',length:0});
  const sent=useRef('');
+ const settledAttempt=useRef('');
+ const [settlementFailed,setSettlementFailed]=useState(false);
  const key=e?e.id+':'+(g?.actionNumber??0)+':'+e.log.length:'';
  const prior=Math.max(g?.presentation?.logOffset??0,e&&prev.current.id===e.id?Math.min(prev.current.length,e.log.length):0);
  const playing=!searching&&!!e&&e.log.length>0&&shown.key!==key;
  const visible=playing?(reveal.key===key?reveal.visible:Math.min(e?.log.length??0,prior+1)):(e?.log.length??0);
+ useBattleCamera(stageRef,mode==='gym'&&!!g&&!gymReward,g?.id??'',key+':'+visible);
  const levelUp=!!w&&w.phase==='paid'&&levelUpEncounterId===w.id;
  const focusedEncounter=useRef('');
  const onCommandRef=useRef(onCommand);onCommandRef.current=onCommand;
- useEffect(()=>{if(!e){setAuto(false);sent.current='';prev.current={id:'',length:0};return;}},[e?.id]);
+ useEffect(()=>{if(!e){setAuto(false);sent.current='';prev.current={id:'',length:0};return;}setSettlementFailed(false);},[e?.id]);
+ useEffect(()=>{
+  if(mode!=='gym'||!g||!auto||playing||busy||!['resolved','certified'].includes(g.phase)||settledAttempt.current===g.id)return;
+  settledAttempt.current=g.id;setSettlementFailed(false);
+  void onCommandRef.current('reward').then(ok=>{if(!ok)setSettlementFailed(true);});
+ },[mode,g?.id,g?.phase,playing,busy,auto]);
  useEffect(()=>{
   if(!e||busy||blocked||playing||searching||!auto||!['await-player','resolved','certified'].includes(e.phase)||mode==='gym'&&e.phase!=='await-player')return;
   if(e.phase==='await-player'&&!e.recommendedAction){setAuto(false);return;}
@@ -64,8 +73,8 @@ export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,bloc
   const timer=window.setTimeout(()=>{sent.current=token;void onCommandRef.current(e.phase==='await-player'?'turn':'reward').then(ok=>{if(!ok)setAuto(false);});},180);
   return()=>window.clearTimeout(timer);
  },[e?.id,e?.phase,e?.log.length,auto,busy,blocked,playing,searching]);
- useEffect(()=>{if(!e){focusedEncounter.current='';return;}if(busy||searching||reward||!stageRef.current)return;if(focusedEncounter.current!==e.id){focusedEncounter.current=e.id;stageRef.current.focus({preventScroll:true});stageRef.current.scrollIntoView({block:'center'});}},[e?.id,busy,reward,searching]);
- useEffect(()=>{if(busy||searching||playing||reward)return;const target=levelUp?stageRef.current:w?.phase==='paid'?captureRef.current:e?stageRef.current:startRef.current;target?.focus({preventScroll:true});target?.scrollIntoView({block:levelUp?'center':'nearest'});},[e?.id,e?.phase,busy,playing,reward,levelUp,searching]);
+ useEffect(()=>{if(mode==='gym')return;if(!e){focusedEncounter.current='';return;}if(busy||searching||reward||!stageRef.current)return;if(focusedEncounter.current!==e.id){focusedEncounter.current=e.id;stageRef.current.focus({preventScroll:true});stageRef.current.scrollIntoView({block:'center'});}},[e?.id,busy,reward,searching]);
+ useEffect(()=>{if(mode==='gym'||busy||searching||playing||reward)return;const target=levelUp?stageRef.current:w?.phase==='paid'?captureRef.current:e?stageRef.current:startRef.current;target?.focus({preventScroll:true});target?.scrollIntoView({block:levelUp?'center':'nearest'});},[e?.id,e?.phase,busy,playing,reward,levelUp,searching]);
  function launch(){
   if(searching)return;sent.current='';setAuto(true);
   if(mode==='region'){setSearchPhase('searching');searchStarted.current=performance.now();setRevealedId(null);}
@@ -100,12 +109,16 @@ export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,bloc
    return actor&&actor.hp>0&&pending?[{...pending,speciesId:actor.speciesId,side:i===0?'player':'opponent'}]:[];
   }):[];
  const next=kantoNextGym(data.badges);
+ const lastGymLog=useRef<readonly string[]>([]);
  const log=e?.log.map((line,i)=>{
   if(!g)return line;
   const match=/^(player|leader)\s+(.+)$/.exec(line),actor=g.narration?.[i];
   if(!match||!actor)return line.replace(/\bplayer\b/g,()=>data.name).replace(/\bleader\b/g,()=>g.leader);
   return narrateGymAction(actor.turn,match[2]!,name(actor.actor),name(actor.foe),actor.side==='player'?data.name:g.leader,name(actor.entered));
  })??[];
+ if(g)lastGymLog.current=log;
+ const gymResult=mode==='gym'&&g&&!playing&&['resolved','certified'].includes(g.phase);
+ const pendingGym=KANTO_GYMS.find(x=>x.id===g?.gymId);
  return <section className={mode==='gym'?gymStyles.screen:styles.panel} data-testid={'online-'+mode+'-battle'}>
  {mode==='gym'&&!e&&<><div className={gymStyles.intro}><div><p className={gymStyles.kicker}>DESAFIO OFICIAL · KANTO</p><h2>Ginásios Pokémon</h2><p>Defina sua equipe na Coleção. A IA conduz o duelo 3 × 3.</p></div><strong className={gymStyles.progress}>{data.badges.length}/8 insígnias</strong></div><div className={gymStyles.gymList}>{KANTO_GYMS.map(x=><article key={x.id} className={next?.id===x.id?gymStyles.gymCurrent:gymStyles.gymCard}><small>{x.order} · {x.city}</small><strong className={gymStyles.badgeTitle}><BadgeArt id={x.id} earned={data.badges.includes(x.id)}/> {x.name}</strong><span>{x.leader}</span><small>{data.badges.includes(x.id)?'✓ Insígnia conquistada':next?.id===x.id?'Desafio atual':'Bloqueado'}</small></article>)}</div></>}
  <div className={mode==='gym'?gymStyles.panel:styles.battleIntro}>
@@ -126,7 +139,9 @@ export function OnlineBattle({mode,region,gym,data,regionId,regionName,busy,bloc
  </div>
  {g&&display?.player&&display.opponent&&<div className={gymStyles.benchColumns}><Reserve party={display.player} label="Suas reservas"/><Reserve party={display.opponent} label={'Reservas de '+g.leader}/></div>}
  {e&&!searching&&log.length>0&&<BattlePlayback key={key} log={log} initialVisible={prior} turns={e.turn} playing={playing} holdLastFrame onProgress={n=>setReveal(old=>old.key===key&&old.visible===n?old:{key,visible:n})} onFinished={()=>{prev.current={id:e.id,length:log.length};setShown({key,length:log.length});}}/>}
- {e&&!searching&&!playing&&['resolved','certified'].includes(e.phase)&&<button className={styles.primary} disabled={busy} onClick={()=>void onCommand('reward')}>{mode==='gym'?'Finalizar confronto':'Receber recompensas'}</button>}
+ {gymResult&&g&&(!auto||settlementFailed)?<RegionDialog title="Resultado do Ginásio" onClose={()=>{if(!busy)void onCommand('reward');}}><h2>{g.outcome==='player-win'?'Vitória!':g.outcome==='draw'?'Empate':'Derrota'}</h2><p>{settlementFailed?'Não foi possível confirmar as recompensas. Tente novamente.':'Resultado registrado. Confirme para concluir o pagamento.'}</p><div className={styles.battleRewards}><div><small>XP Treinador previsto</small><strong>+{g.outcome==='player-win'?(pendingGym?.trainerXp??0):0}</strong></div><div><small>Ouro previsto</small><strong>+{g.outcome==='player-win'?(pendingGym?.coins??0):0}</strong></div></div><button className={styles.primary} disabled={busy} onClick={()=>{setSettlementFailed(false);void onCommand('reward').then(ok=>{if(!ok)setSettlementFailed(true);});}}>Finalizar confronto</button></RegionDialog>:gymResult?<p role="status">Confirmando recompensas com o servidor…</p>:null}
+ {mode==='gym'&&gymReward&&onDismissGymReward&&<RegionDialog title="Recompensas do Ginásio" onClose={onDismissGymReward}><h2>{gymReward.outcome==='player-win'?'Vitória!':gymReward.outcome==='draw'?'Empate':'Derrota'}</h2><div className={styles.battleRewards}><div><small>XP Treinador</small><strong>+{gymReward.trainerXp}</strong></div><div><small><ItemArt id="gold-coin"/> Ouro</small><strong>+{gymReward.coins}</strong></div></div>{gymReward.badgeId&&<p><BadgeArt id={gymReward.badgeId} earned/> Insígnia conquistada</p>}<p>Nenhum XP de Pokémon ou drop de itens neste modo.</p><details><summary>Consultar diário da batalha</summary><ol className={styles.battleLog}>{lastGymLog.current.map((line,i)=><li key={i}>{line}</li>)}</ol></details><button className={styles.primary} onClick={onDismissGymReward}>Voltar aos Ginásios</button></RegionDialog>}
+ {mode==='region'&&e&&!searching&&!playing&&['resolved','certified'].includes(e.phase)&&<button className={styles.primary} disabled={busy} onClick={()=>void onCommand('reward')}>Receber recompensas</button>}
  {mode==='region'&&reward&&onDismissReward&&<RegionDialog title="Resultado da batalha" onClose={onDismissReward}><h2>{reward.outcome==='win'?'Vitória!':reward.outcome==='draw'?'Empate':'Derrota'}</h2><div className={styles.battleRewards}><div><small><i className="fa-solid fa-user" aria-hidden="true"/> XP do treinador</small><strong>+{reward.trainerXp}</strong></div><div><small><i className="fa-solid fa-dragon" aria-hidden="true"/> XP do Pokémon</small><strong>+{reward.pokemonXp}</strong></div><div><small><ItemArt id="gold-coin"/> Ouro</small><strong>+{reward.coins}</strong></div><div><small><PokeballSymbol/> Captura</small><strong>{reward.capture==='captured'?'Bem-sucedida':reward.capture==='failed'?'Falhou':'Não realizada'}</strong></div></div><h3>Itens dropados</h3>{reward.loot.stored.length+reward.loot.pending.length===0?<p>Nenhum item dropado.</p>:<ul className={styles.rewardDrops}>{[...reward.loot.stored.map(item=>({item,pending:false})),...reward.loot.pending.map(item=>({item,pending:true}))].map(({item,pending},i)=><li key={i} className={styles.rewardDropCard} data-rarity={item.kind==='gear'?item.gear.rarity:item.kind==='tm'?machineRarity(item.itemId)??undefined:undefined}><span className={styles.rewardDropIcon}>{item.kind==='ball'?<PokeballArt id={item.itemId}/>:item.kind==='gear'?<GearArt id={item.gear.templateId} rarity={item.gear.rarity} fallback="fa-shield-halved"/>:<ItemArt id={item.kind==='fragment'?'reforge-fragment':item.itemId} size={40} fallback={item.kind==='tm'?'fa-compact-disc':'fa-gem'}/>}</span><strong>{item.kind==='gear'?LEGACY_ITEMS.find(x=>x.id===item.gear.templateId)?.name??item.gear.templateId:item.kind==='tm'?item.itemId.toUpperCase()+' — '+(kantoMachine(item.itemId)?.moveName??''):item.kind==='fragment'?'Fragmentos de Reforja':balls[item.itemId]??stones[item.itemId]??item.itemId}</strong><small>{item.kind==='gear'?rarities[item.gear.rarity]??item.gear.rarity:'Quantidade: '+item.quantity}</small><small><i className={'fa-solid '+(pending?'fa-clock':'fa-check')} aria-hidden="true"/> {pending?'Pendente':item.kind==='fragment'?'Saldo da Reforja':'Na mochila'}</small></li>)}</ul>}<button type="button" className={styles.primary} onClick={onDismissReward}>Continuar</button></RegionDialog>}
  </section>;
 }
