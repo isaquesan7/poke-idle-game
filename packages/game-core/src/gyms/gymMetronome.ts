@@ -18,3 +18,8 @@ export function gymMetronomeMove(roll:number):KantoMove{
  if(!Number.isFinite(roll)||roll<0||roll>=1)throw new RangeError('Invalid Metronome roll');
  return GYM_METRONOME_MOVES[Math.floor(roll*GYM_METRONOME_MOVES.length)]!;
 }
+
+/** Sleep Talk uses only the equipped immediate whitelist, never the global pool. */
+export function gymSleepTalkMoves(moves:readonly KantoMove[]):readonly KantoMove[]{
+ return moves.filter(m=>GYM_METRONOME_MOVES.some(allowed=>allowed.name===m.name));
+}

@@ -10,6 +10,7 @@ import {gymLegalTurnActions,resolveGymTurn} from './gymTurn.js';
 import {gymActiveWeather} from './gymWeather.js';
 import {gymSpecialStat,gymBarrierActive} from './gymEffects.js';
 import {gymAiDecision} from './gymTactics.js';
+import {gymSleepTalkMoves} from './gymMetronome.js';
 import {kantoTypeMultiplier} from '../combat/kantoBattle.js';
 
 function isLegal(action:GymTurnAction,legal:readonly GymTurnAction[]):boolean{
@@ -53,8 +54,11 @@ export function gymChooseAiAction(
   if(actor.pendingAction)return {kind:'basic'};
   const enemySide=side==='player'?'leader':'player';
   const enemy=state[enemySide].fighters[state[enemySide].activeIndex]!;
-  const permittedMoves=(gymEffectiveCombatant(actor).moves??[gymEffectiveCombatant(actor).move])
-    .filter(m=>legal.some(a=>a.kind==='move'&&a.moveName===m.name)&&(m.name!=='snore'||actor.status==='sleep'&&(actor.sleepActions??0)>0));
+  const own=gymEffectiveCombatant(actor), slots=own.moves??[own.move];
+  const asleep=actor.status==='sleep'&&(actor.sleepActions??0)>0;
+  const sleepTalk=legal.find(a=>a.kind==='move'&&a.moveName==='sleep-talk');
+  if(asleep&&sleepTalk&&gymSleepTalkMoves(slots).length)return sleepTalk;
+  const permittedMoves=slots.filter(m=>legal.some(a=>a.kind==='move'&&a.moveName===m.name)&&m.name!=='sleep-talk'&&(m.name!=='snore'||asleep));
   const bench=legal.flatMap(a=>a.kind==='switch'?[{
     index:a.toIndex,combatant:party.fighters[a.toIndex]!.combatant,
     hp:party.fighters[a.toIndex]!.hp

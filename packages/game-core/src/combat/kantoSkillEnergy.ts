@@ -102,7 +102,7 @@ export function kantoMoveSpCost(move:KantoMove):number{
       toxic:18,'calm-mind':14,'bulk-up':14,
       reflect:14,'light-screen':14,safeguard:14,protect:14,detect:14,minimize:18,whirlwind:14,haze:18,swagger:18,flatter:18,'psych-up':18,splash:10,'mean-look':18,block:18,mist:14,'leech-seed':18,yawn:18,'sweet-scent':14,'focus-energy':18,'mind-reader':18,'lock-on':18,'mud-sport':14,'water-sport':14,'defense-curl':14,stockpile:14,swallow:18,'belly-drum':22,endure:14,foresight:14,'odor-sleuth':14,spite:18,nightmare:18,ingrain:18,charge:14,spikes:18,memento:22,grudge:22,'perish-song':22,'mirror-move':18,mimic:18,encore:18,imprison:18,curse:18,'destiny-bond':22,camouflage:14,conversion:14,'conversion-2':14,
       'sunny-day':14,'rain-dance':14,sandstorm:14,hail:14,
-      recover:18,rest:22,taunt:14,'double-team':14,roar:14,torment:14,snatch:14,teleport:14,'soft-boiled':18,synthesis:18,moonlight:18,'confuse-ray':18,supersonic:18,screech:14,disable:18,kinesis:14,'sand-attack':14,smokescreen:14,substitute:18,transform:18,metronome:18
+      recover:18,rest:22,taunt:14,'double-team':14,roar:14,torment:14,snatch:14,teleport:14,'soft-boiled':18,synthesis:18,moonlight:18,'confuse-ray':18,supersonic:18,screech:14,disable:18,kinesis:14,'sand-attack':14,smokescreen:14,substitute:18,transform:18,metronome:18,'sleep-talk':18
     };
     const weight=weights[move.name]??(kantoStageBoost(move.name)||kantoNaturalStatDrop(move.name)?14:undefined);
     if(weight===undefined)throw new RangeError('Suporte sem custo catalogado.');
