@@ -34,3 +34,20 @@
 4. LIGA03: persistência/API autoritativa, recibos e testes.
 5. LIGA04: tela, continuidade e jornada de navegador, CI e homologação.
 6. Expansões (rematches difíceis, ranking próprio, recompensas periódicas) ficam fora da primeira versão até autorização.
+
+
+## LIGA01 — primeira candidata de balanceamento (09/12/2026)
+
+Referência real: Giovanni, treinador 84, Dugtrio 78 / Nidoqueen 81 / Nidoking 84, 60.000 moedas e 4.000 XP treinador. Elenco abaixo é adaptação para 3×3, não reprodução integral do FRLG. Blue (rival) é nome proposto para o campeão fixo.
+
+| Adversário | Nv. treinador | Trio em ordem |
+| --- | ---: | --- |
+| Lorelei | 88 | Dewgong 85, Cloyster 86, Lapras 88 |
+| Bruno | 90 | Onix 87, Hitmonlee 89, Machamp 90 |
+| Agatha | 93 | Golbat 89, Haunter 91, Gengar 93 |
+| Lance | 96 | Gyarados 92, Aerodactyl 94, Dragonite 96 |
+| Blue | 100 | Arcanine 96, Exeggutor 98, Blastoise 100 |
+
+Laboratório: treinamento legal pelo nível, equipamentos de referência dos líderes, oito insígnias e afinidade 100; título de referência líder (+6) no adversário e Mestre de Ginásios no jogador. Moves/ranks derivados de gymTrainedMoves(expanded=true) e gymOpponentRanks, exclusivamente naturais executáveis, sem TM nesta candidata. Simular com dois trios de referência (iniciais Kanto e Lapras/Jolteon/Alakazam) em 86, 92 e 100, oito seeds por grupo, comparar Giovanni e distribuição de 0–5 vitórias na Liga. Não representam todos os jogadores, Megas, TMs ou conjuntos lendários. Política A: HP/SP/KO/status e contagem de sono/toxic preservados; política B: somente HP/SP/KO preservados, status limpos. Ambas zeram efeitos voláteis, clima, barreiras, cotas por confronto; abre com primeiro sobrevivente. Não implementar nenhuma até revisar os resultados. O teste registra elenco, stats, moves, ranks e histogramas nos logs do CI; não confundir execução iniciada com simulação concluída.
+
+Proposta econômica para discussão (não implementada): primeiro triunfo por membro paga 30k/2.000, 35k/2.500, 40k/3.000, 45k/3.500, 100k/8.000 moedas/XP treinador respectivamente (total 250.000 moedas e 19.000 XP). Prêmio e título de campeão somente na primeira conclusão; repetir tentativa não duplica pagamentos por membro. Sem drops, XP Pokémon, bônus de título ou prêmio semanal até aprovação explícita. Pode revisar os valores após simulação e análise de economia.

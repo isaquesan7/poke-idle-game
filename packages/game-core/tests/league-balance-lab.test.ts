@@ -1,0 +1,115 @@
+/**
+ * LIGA01 — laboratory only. No exports to the runtime, writers or economy.
+ * Compare the actual 3x3 motor and two candidate boundary policies, not
+ * an invented damage formula. The diagnostic is not a proof of win rate.
+ */
+import {describe,it,expect} from 'vitest';
+import type {Combatant} from '../src/combat/kantoBattle.js';
+import {kantoSpecies} from '../src/catalog/kantoSpecies.js';
+import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../src/gyms/kantoGyms.js';
+import {prepareGymLeader,prepareGymOpponent,gymTrainedMoves,gymPokemonTraining,gymOpponentRanks,GYM_LEADER_TITLE} from '../src/gyms/gymTactics.js';
+import {trainerTotals} from '../src/stats/trainer.js';
+import {pokemonFinalStats} from '../src/stats/pokemon.js';
+import {createGymBattleState} from '../src/gyms/gymBattleState.js';
+import type {GymBattleState,GymFighterState} from '../src/gyms/gymBattleState.js';
+import {gymChooseAiAction} from '../src/gyms/gymAiTurn.js';
+import {resolveGymTurn} from '../src/gyms/gymTurn.js';
+
+type Trio<T>=readonly [T,T,T];
+const candidates=[
+ {name:'Lorelei',trainer:88,profile:2,team:[[87,85],[91,86],[131,88]]},
+ {name:'Bruno',trainer:90,profile:8,team:[[95,87],[106,89],[68,90]]},
+ {name:'Agatha',trainer:93,profile:5,team:[[42,89],[93,91],[94,93]]},
+ {name:'Lance',trainer:96,profile:8,team:[[130,92],[142,94],[149,96]]},
+ {name:'Blue',trainer:100,profile:8,team:[[59,96],[103,98],[9,100]]}
+] as const;
+const badges=KANTO_GYMS.map(g=>({id:g.id,stats:g.badgeStats}));
+function trainer(level:number,profile:number,isPlayer:boolean){
+ const npc=prepareGymLeader({...KANTO_GYMS[profile-1]!,trainerLevel:level});
+ return trainerTotals({manual:npc.manual,equipment:npc.equipment,badges,activeTitle:isPlayer?KANTO_GYM_MASTER_TITLE_STATS:GYM_LEADER_TITLE.stats});
+}
+function combatant(id:number,level:number,totals:ReturnType<typeof trainer>):Combatant{
+ const s=kantoSpecies(id)!;
+ const moves=gymTrainedMoves(id,level,undefined,true);
+ const ranks=gymOpponentRanks(id,level,moves);
+ const manual=gymPokemonTraining(id,level,moves);
+ expect(moves.length).toBeGreaterThan(0);
+ expect(moves.length).toBeLessThanOrEqual(4);
+ return {speciesId:id,name:s.name,level,types:s.types,stats:pokemonFinalStats(s.base,level,manual,totals,100),move:moves[0]!,moves,rank:ranks[moves[0]!.name]??0,ranks,affinity:100};
+}
+const foes=candidates.map(c=>{
+ const totals=trainer(c.trainer,c.profile,false);
+ return c.team.map(([id,level])=>combatant(id,level,totals)) as unknown as Trio<Combatant>;
+});
+const giovanni=prepareGymOpponent(KANTO_GYMS[7]!,true).team;
+function resolve(initial:GymBattleState,seed:number){
+ let state=initial;
+ for(let i=0;i<512&&state.outcome==='ongoing';i++){
+  const result=resolveGymTurn(state,gymChooseAiAction(state,'player'),gymChooseAiAction(state,'leader'),seed);
+  if(result.status!=='applied')throw Error('Ação ilegal da IA: '+result.reason);
+  state=result.state;seed=result.seedAfter;
+ }
+ if(state.outcome==='ongoing')throw Error('Limite de iterações do laboratório excedido');
+ return {state,seed};
+}
+type Policy='persistent-status'|'clear-status';
+function carry(initial:GymBattleState,previous:GymBattleState,policy:Policy):GymBattleState{
+ if(previous.outcome!=='player-win')throw Error('Avanço inválido');
+ const fighters=initial.player.fighters.map((f,i)=>{
+  const old=previous.player.fighters[i]!;
+  if(old.uid!==f.uid||old.combatant.speciesId!==f.combatant.speciesId)throw Error('Equipe modificada');
+  return {...f,hp:old.hp,sp:old.sp,
+   ...(policy==='persistent-status'?{status:old.status,sleepActions:old.sleepActions??0,...(old.toxicStage!==undefined?{toxicStage:old.toxicStage}:{})}:{})};
+ }) as unknown as Trio<GymFighterState>;
+ const activeIndex=fighters.findIndex(f=>f.hp>0);
+ if(activeIndex<0)throw Error('Nenhum sobrevivente');
+ for(let i=0;i<3;i++){
+  expect(fighters[i]!.hp).toBe(previous.player.fighters[i]!.hp);
+  expect(fighters[i]!.sp).toBe(previous.player.fighters[i]!.sp);
+ }
+ return {...initial,player:{...initial.player,fighters,activeIndex}};
+}
+function run(team:Trio<Combatant>,seed:number,policy:Policy){
+ const slots=team.map((combatant,i)=>({uid:i+1,combatant})) as unknown as Trio<{uid:number;combatant:Combatant}>;
+ let previous:GymBattleState|undefined;
+ let cleared=0;
+ for(const opponent of foes){
+  const opening=createGymBattleState(slots,opponent);
+  const next=resolve(previous?carry(opening,previous,policy):opening,seed);
+  seed=next.seed;previous=next.state;
+  if(previous.outcome!=='player-win')break;
+  cleared++;
+ }
+ return cleared;
+}
+describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
+ it('usa elenco, atributos e golpes executáveis do motor atual',()=>{
+  expect(foes).toHaveLength(5);
+  expect(candidates.every((c,i)=>c.trainer>84&&(i===0||c.trainer>candidates[i-1]!.trainer))).toBe(true);
+  console.info('LIGA01_ELENCO '+JSON.stringify(candidates.map((c,i)=>({name:c.name,trainer:c.trainer,team:foes[i]!.map(p=>({name:p.name,level:p.level,stats:p.stats,moves:p.moves?.map(m=>({name:m.name,rank:p.ranks?.[m.name]??0}))}))}))));
+ });
+ it('compara Giovanni e a sequência de cinco confrontos sem cura de HP/SP',()=>{
+  const rows=[];
+  for(const [name,ids] of [['Iniciais',[6,3,9]],['Cobertura',[131,135,65]]] as const){
+   for(const level of [86,92,100]){
+    const totals=trainer(level,8,true);
+    const team=ids.map(id=>combatant(id,level,totals)) as unknown as Trio<Combatant>;
+    const slots=team.map((combatant,i)=>({uid:i+1,combatant})) as unknown as Trio<{uid:number;combatant:Combatant}>;
+    let baseline=0;
+    const persistent=Array<number>(6).fill(0),clear=Array<number>(6).fill(0);
+    for(let i=0;i<8;i++){
+     const seed=(Math.imul(i+1,2654435761)>>>0);
+     if(resolve(createGymBattleState(slots,giovanni),seed).state.outcome==='player-win')baseline++;
+     const a=run(team,seed,'persistent-status'),b=run(team,seed,'clear-status');
+     persistent[a]=(persistent[a]??0)+1;clear[b]=(clear[b]??0)+1;
+    }
+    expect(persistent.reduce((a,b)=>a+b,0)).toBe(8);
+    expect(clear.reduce((a,b)=>a+b,0)).toBe(8);
+    rows.push({team:name,level,giovanniWins:baseline,persistent,clear});
+   }
+  }
+  // Histograms: index = number of consecutive members defeated (0..5).
+  // A low win rate is a finding, not a failing invariant or a fabricated success.
+  console.info('LIGA01_RESULTADO '+JSON.stringify(rows));
+ },120_000);
+});
