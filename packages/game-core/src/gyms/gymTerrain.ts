@@ -15,6 +15,9 @@ export function gymSecretPowerEffect(regionId:number|undefined):SecretPowerEffec
   default:return 'paralysis';
  }
 }
+export function gymCamouflageType(regionId:number|undefined):string{
+ switch(regionId){case 1:case 5:case 6:case 8:return 'grass';case 2:case 3:case 9:return 'rock';case 4:case 7:return 'water';default:return 'normal';}
+}
 export function gymSnatchable(name:string):boolean{
  return name==='substitute'||kantoExtendedSupport(name)==='heal'||kantoExtendedSupport(name)==='cleanse'||!!kantoStageBoost(name)||['recover','rest','bulk-up','calm-mind','double-team','minimize','reflect','light-screen','safeguard','mist','focus-energy','defense-curl','stockpile','swallow','belly-drum','ingrain','charge'].includes(name);
 }

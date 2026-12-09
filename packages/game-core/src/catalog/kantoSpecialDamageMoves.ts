@@ -47,6 +47,9 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  bounce:{name:'bounce',type:'flying',category:'physical',power:85,accuracy:85,priority:0},
  gust:{name:'gust',type:'flying',category:'special',power:40,accuracy:100,priority:0},
  'sky-uppercut':{name:'sky-uppercut',type:'fighting',category:'physical',power:85,accuracy:90,priority:0},
+ pursuit:{name:'pursuit',type:'dark',category:'physical',power:40,accuracy:100,priority:0},
+ 'future-sight':{name:'future-sight',type:'psychic',category:'special',power:120,accuracy:100,priority:0},
+ uproar:{name:'uproar',type:'normal',category:'special',power:90,accuracy:100,priority:0},
  'rapid-spin':{name:'rapid-spin',type:'normal',category:'physical',power:50,accuracy:100,priority:0},
  magnitude:{name:'magnitude',type:'ground',category:'physical',power:70,accuracy:100,priority:0},
  rollout:{name:'rollout',type:'rock',category:'physical',power:30,accuracy:90,priority:0},
@@ -99,6 +102,9 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter','sky-attack'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='pursuit')return 'Intercepta a troca voluntária adversária antes de acontecer, com dano dobrado contra o Pokémon que sairia.';
+ if(name==='future-sight')return 'Agenda dano neutro, sem STAB ou crítico, ao lado adversário no fim da segunda rodada seguinte. Uma previsão por lado; atinge o ativo mesmo após troca.';
+ if(name==='uproar')return 'Ataca por 2 a 5 rodadas consecutivas, paga SP apenas no início, acorda os ativos e impede sono durante a sequência.';
  if(name==='rapid-spin')return 'Após causar dano, remove Spikes do lado aliado, Leech Seed e aprisionamento do usuário; não aumenta Velocidade.';
  if(name==='magnitude')return 'Poder aleatório de 10 a 150; dano dobrado contra alvo no subsolo.';
  if(name==='rollout')return 'Sequência de até cinco ataques: dobra o poder após cada acerto e com Defense Curl; falha/interrupção encerra. Cobra SP no início.';
