@@ -47,6 +47,8 @@ export const KANTO_SPECIAL_DAMAGE_MOVES:Readonly<Record<string,KantoMove>>=Objec
  bounce:{name:'bounce',type:'flying',category:'physical',power:85,accuracy:85,priority:0},
  gust:{name:'gust',type:'flying',category:'special',power:40,accuracy:100,priority:0},
  'sky-uppercut':{name:'sky-uppercut',type:'fighting',category:'physical',power:85,accuracy:90,priority:0},
+ 'rapid-spin':{name:'rapid-spin',type:'normal',category:'physical',power:50,accuracy:100,priority:0},
+ magnitude:{name:'magnitude',type:'ground',category:'physical',power:70,accuracy:100,priority:0},
  rollout:{name:'rollout',type:'rock',category:'physical',power:30,accuracy:90,priority:0},
  'fury-cutter':{name:'fury-cutter',type:'bug',category:'physical',power:40,accuracy:95,priority:0},
  thrash:{name:'thrash',type:'normal',category:'physical',power:120,accuracy:100,priority:0},
@@ -79,6 +81,10 @@ export function kantoFixedDamage(name:string,level:number,targetHp?:number):numb
  return name==='night-shade'||name==='seismic-toss'?level:name==='sonic-boom'?20:name==='dragon-rage'?40:null;
 }
 export function kantoRampageMove(name:string):name is 'thrash'|'petal-dance'|'outrage'{return ['thrash','petal-dance','outrage'].includes(name);}
+export function kantoMagnitudePower(roll:number):number{
+ if(!Number.isFinite(roll)||roll<0||roll>=1)throw new RangeError('Roll de magnitude inválido.');
+ return roll<.05?10:roll<.15?30:roll<.35?50:roll<.65?70:roll<.85?90:roll<.95?110:150;
+}
 export function kantoSequencePower(name:string,base:number,chain=0,stock=0,curled=false):number{
  if(name==='rollout')return base*2**Math.max(0,Math.min(4,chain))*(curled?2:1);
  if(name==='fury-cutter')return base*2**Math.max(0,Math.min(2,chain));
@@ -93,6 +99,8 @@ export function kantoHighCriticalMove(name:string):boolean{
  return ['karate-chop','razor-leaf','crabhammer','slash','cross-chop','air-cutter','sky-attack'].includes(name);
 }
 export function kantoSpecialDamageDescription(name:string):string|null{
+ if(name==='rapid-spin')return 'Após causar dano, remove Spikes do lado aliado, Leech Seed e aprisionamento do usuário; não aumenta Velocidade.';
+ if(name==='magnitude')return 'Poder aleatório de 10 a 150; dano dobrado contra alvo no subsolo.';
  if(name==='rollout')return 'Sequência de até cinco ataques: dobra o poder após cada acerto e com Defense Curl; falha/interrupção encerra. Cobra SP no início.';
  if(name==='fury-cutter')return 'Poder 40, 80, 160 em acertos consecutivos; reinicia ao falhar, usar outra ação ou trocar.';
  if(kantoRampageMove(name))return 'Ataca por 2 a 3 rodadas consecutivas, sem novo custo de SP; ao terminar, o usuário fica confuso.';

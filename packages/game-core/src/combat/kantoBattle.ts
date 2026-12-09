@@ -202,12 +202,12 @@ const TYPES: Readonly<Record<string,Relation>> = {
   fairy:{double:['fighting','dragon','dark'],half:['fire','poison','steel']}
 };
 
-export function kantoTypeMultiplier(moveType:string, defenderTypes:readonly string[]):number {
+export function kantoTypeMultiplier(moveType:string, defenderTypes:readonly string[],identified=false):number {
   const relation = TYPES[moveType];
   if (!relation || defenderTypes.length < 1 || defenderTypes.length > 2
     || defenderTypes.some(type=>!TYPES[type])) throw new RangeError('Tipos inválidos.');
   return defenderTypes.reduce((total,type)=>total*(
-    relation.none?.includes(type) ? 0
+    relation.none?.includes(type) ? (identified&&type==='ghost'&&(moveType==='normal'||moveType==='fighting')?1:0)
       : relation.double?.includes(type) ? 2
         : relation.half?.includes(type) ? 0.5 : 1
   ),1);
@@ -229,7 +229,7 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
-  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore','fake-out','stomp','rollout','fury-cutter','thrash','petal-dance','outrage','spit-up','rage'].includes(m.name)){
+  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore','fake-out','stomp','rollout','fury-cutter','thrash','petal-dance','outrage','spit-up','rage','rapid-spin','magnitude'].includes(m.name)){
     const canonical=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===canonical.type&&m.category===canonical.category&&m.power===canonical.power&&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
@@ -298,7 +298,7 @@ export function kantoDamage(
   actorHp:number=attacker.stats.hp,
   receivedDirectDamage:boolean=false,
   focusedCritical:boolean=false,
-  sequence:Readonly<{chain?:number;stock?:number;curled?:boolean}>={}
+  sequence:Readonly<{chain?:number;stock?:number;curled?:boolean;magnitude?:number;identified?:boolean}>={}
 ): {readonly damage:number;readonly critical:boolean;readonly effectiveness:number} {
   validateCombatant(attacker,true);validateCombatant(defender,true);
   if(attacker.move.category==='status')throw new RangeError('Golpe sem dano.');
@@ -313,7 +313,7 @@ export function kantoDamage(
   if(attacker.move.name==='super-fang'&&(!Number.isSafeInteger(targetHp)||targetHp<1||targetHp>defender.stats.hp))throw new RangeError('HP atual inválido.');
   const fixedDamage=kantoOhkoMove(attacker.move.name)?(attacker.level>=defender.level?targetHp:0):attacker.move.name==='endeavor'?Math.max(0,targetHp-actorHp):kantoFixedDamage(attacker.move.name,attacker.level,targetHp);
   if(fixedDamage!==null){
-    const effectiveness=kantoTypeMultiplier(attacker.move.type,defender.types);
+    const effectiveness=kantoTypeMultiplier(attacker.move.type,defender.types,sequence.identified);
     return {damage:effectiveness===0?0:fixedDamage,
       critical:false,effectiveness};
   }
@@ -324,7 +324,7 @@ export function kantoDamage(
   const defense=Math.max(1,physical?defender.stats.defense:defender.stats.specialDefense);
   const weightTarget=defender as Combatant & {copiedSpeciesId?:number;copiedMegaForm?:Combatant['megaForm']};
   const basePower=attacker.move.name==='low-kick'?lowKickPower(kantoWeightHg(weightTarget.copiedSpeciesId??defender.speciesId,weightTarget.copiedSpeciesId!==undefined?weightTarget.copiedMegaForm:defender.megaForm)):attacker.move.name==='flail'||attacker.move.name==='reversal'?kantoLowHpPower(actorHp,attacker.stats.hp):attacker.move.name==='revenge'&&receivedDirectDamage?120:attacker.move.power;
-  const sequencePower=kantoSequencePower(attacker.move.name,basePower,sequence.chain,sequence.stock,sequence.curled);
+  const sequencePower=attacker.move.name==='magnitude'?(sequence.magnitude??70):kantoSequencePower(attacker.move.name,basePower,sequence.chain,sequence.stock,sequence.curled);
   if(sequencePower===0)return {damage:0,critical:false,effectiveness:kantoTypeMultiplier(attacker.move.type,defender.types)};
   const power=kantoRankedMovePower(sequencePower,attacker.rank);
   const base=Math.floor((((2*attacker.level/5+2)*power*attack/defense)/50)+2);
@@ -334,7 +334,7 @@ export function kantoDamage(
   const stab=basic?1:attacker.types.includes(attacker.move.type)?1.5:1;
   const highCritical=kantoHighCriticalMove(attacker.move.name);
   const critical=criticalRoll<(focusedCritical?(highCritical?1/3:.25):highCritical?.125:.0625);
-  const effectiveness=basic?1:kantoTypeMultiplier(attacker.move.type,defender.types);
+  const effectiveness=basic?1:kantoTypeMultiplier(attacker.move.type,defender.types,sequence.identified);
   const damage=effectiveness===0?0:
     Math.max(1,Math.floor(base*stab*(critical?1.5:1)*effectiveness*(.9+varianceRoll*.1)));
   return {damage,critical,effectiveness};

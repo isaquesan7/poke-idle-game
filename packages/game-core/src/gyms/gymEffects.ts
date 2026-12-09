@@ -138,7 +138,7 @@ export function gymDoubleTeam(state:GymBattleState,side:GymSide):GymBattleState{
  });
 }
 export function gymAccuracyAfterEvasion(name:string,accuracy:number,evasion:number,accuracyDrops=0):number{
- if(['shock-wave','aerial-ace','swift','feint-attack','faint-attack','magical-leaf','shadow-punch','vital-throw','yawn','mind-reader','lock-on'].includes(name))return 100;
+ if(['shock-wave','aerial-ace','swift','feint-attack','faint-attack','magical-leaf','shadow-punch','vital-throw','yawn','mind-reader','lock-on','foresight','odor-sleuth','perish-song'].includes(name))return 100;
  const stage=Math.max(-6,Math.min(6,evasion+accuracyDrops));
  return Math.min(100,stage>=0?accuracy*3/(3+stage):accuracy*(3-stage)/3);
 }
