@@ -229,7 +229,7 @@ function validMove(m:KantoMove|undefined,allowNpcSupport=false):boolean{
     return !!canonical&&m.power===0&&m.type===canonical.type
       &&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
-  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore','fake-out','stomp','rollout','fury-cutter','thrash','petal-dance','outrage','spit-up','rage','rapid-spin','magnitude'].includes(m.name)){
+  if(['low-kick','flail','reversal','revenge','false-swipe','vital-throw','snore','fake-out','stomp','rollout','fury-cutter','thrash','petal-dance','outrage','spit-up','rage','rapid-spin','magnitude','pursuit','future-sight','uproar'].includes(m.name)){
     const canonical=KANTO_SPECIAL_DAMAGE_MOVES[m.name]!;
     return allowNpcSupport&&m.type===canonical.type&&m.category===canonical.category&&m.power===canonical.power&&m.accuracy===canonical.accuracy&&m.priority===canonical.priority;
   }
@@ -330,10 +330,10 @@ export function kantoDamage(
   const base=Math.floor((((2*attacker.level/5+2)*power*attack/defense)/50)+2);
   // Básico é NEUTRO (sem STAB e sem imunidade/resistência por tipo).
   // Não aplicar essa exceção a Tackle, Scratch ou outros golpes Normais.
-  const basic=attacker.move.name===KANTO_BASIC_ATTACK.name;
+  const basic=attacker.move.name===KANTO_BASIC_ATTACK.name||attacker.move.name==='future-sight';
   const stab=basic?1:attacker.types.includes(attacker.move.type)?1.5:1;
   const highCritical=kantoHighCriticalMove(attacker.move.name);
-  const critical=criticalRoll<(focusedCritical?(highCritical?1/3:.25):highCritical?.125:.0625);
+  const critical=attacker.move.name!=='future-sight'&&criticalRoll<(focusedCritical?(highCritical?1/3:.25):highCritical?.125:.0625);
   const effectiveness=basic?1:kantoTypeMultiplier(attacker.move.type,defender.types,sequence.identified);
   const damage=effectiveness===0?0:
     Math.max(1,Math.floor(base*stab*(critical?1.5:1)*effectiveness*(.9+varianceRoll*.1)));

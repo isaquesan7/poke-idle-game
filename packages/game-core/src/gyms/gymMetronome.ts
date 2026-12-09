@@ -10,6 +10,10 @@ export const GYM_METRONOME_MOVES:readonly KantoMove[]=Object.freeze(NAMES.map(na
  if(!move||move.priority!==0)throw new Error('Invalid Metronome call: '+name);
  return move;
 }));
+/** Copy only immediate, nonrecursive supported actions from the actual enemy slots. */
+export function gymCopyableMove(name:string|undefined,moves:readonly KantoMove[]):KantoMove|undefined{
+ return name&&GYM_METRONOME_MOVES.some(m=>m.name===name)?moves.find(m=>m.name===name):undefined;
+}
 export function gymMetronomeMove(roll:number):KantoMove{
  if(!Number.isFinite(roll)||roll<0||roll>=1)throw new RangeError('Invalid Metronome roll');
  return GYM_METRONOME_MOVES[Math.floor(roll*GYM_METRONOME_MOVES.length)]!;

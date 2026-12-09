@@ -6,7 +6,7 @@ import {kantoNonScalingDamage} from '../catalog/kantoSpecialDamageMoves.js';
  * O motor regional não é alterado. Efeitos ainda não contemplados (sono,
  * confusão e acerto secundário por impacto) devem ser recusados no turno.
  */
-import {gymEffectiveCombatant} from './gymBattleState.js';
+import {gymEffectiveCombatant,gymUproarActive} from './gymBattleState.js';
 import type {GymBattleState,GymFighterState,GymSide} from './gymBattleState.js';
 import type {StageBoost,StageBoostKey} from '../catalog/kantoStageBoostMoves.js';
 import type {KantoBattleStatus} from '../combat/kantoStatusEffects.js';
@@ -264,7 +264,7 @@ export function gymApplySleep(
     throw new RangeError('Duração de sono inválida.');
   const actor=state[side].fighters[state[side].activeIndex]!;
   // Não gerar sequer uma cópia de estado quando o status já está ocupado.
-  if(actor.status!==null||gymBarrierActive(state,side,'safeguard'))return state;
+  if(actor.status!==null||gymBarrierActive(state,side,'safeguard')||gymUproarActive(state))return state;
   return gymReplaceFighter(state,side,old=>({
     ...old,status:'sleep',sleepActions:actions
   }));

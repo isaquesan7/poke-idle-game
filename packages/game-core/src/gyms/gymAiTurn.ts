@@ -68,6 +68,7 @@ export function gymChooseAiAction(
     weather:gymActiveWeather(state),
     activeBarriers:(['reflect','light-screen','safeguard','mist'] as const).filter(b=>gymBarrierActive(state,side,b)),
      targetMist:gymBarrierActive(state,enemySide,'mist'),
+     actorImprison:!!actor.imprison,actorDestiny:!!actor.destinyBond,...(actor.lastHitType?{actorLastHitType:actor.lastHitType}:{}),targetCursed:!!enemy.cursed,targetEncore:!!enemy.encore,targetFutureSight:!!state[enemySide].futureSight,
      actorRooted:!!actor.rooted,actorCharged:!!actor.charged,targetIdentified:!!enemy.identified,targetNightmare:!!enemy.nightmare,targetSp:enemy.sp,targetSpikes:state[enemySide].spikes??0,actorPerish:actor.perishAt!==undefined,targetPerish:enemy.perishAt!==undefined,
      actorStockpile:actor.stockpile??0,actorCurled:!!actor.curled,actorFuryChain:actor.furyChain??0,
      actorFocused:!!actor.focusedCritical,actorAiming:actor.aimTarget===state[enemySide].activeIndex,actorMudSport:!!actor.mudSport,actorWaterSport:!!actor.waterSport,targetEvasionDrops:enemy.effects?.evasionDrops??0,targetMinimized:!!enemy.minimized,firstActiveTurn:state.turn===(actor.enteredTurn??0),
@@ -103,7 +104,7 @@ export function gymChooseAiAction(
         ?{kind:'switch',toIndex:proposed.toIndex}
         :{kind:'basic'};
   // Nunca confiar apenas na heurística: o resolvedor é autoridade.
-  return isLegal(action,legal)?action:{kind:'basic'};
+  return isLegal(action,legal)?action:legal.find(a=>a.kind==='move')??legal[0]??{kind:'basic'};
 }
 
 /** O treinador fornece APENAS sua ação. Líder decide pelas mesmas regras
