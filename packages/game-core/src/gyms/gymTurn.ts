@@ -375,7 +375,7 @@ export function resolveGymTurn(
       const copied=caller==='metronome'?gymMetronomeMove(roll()):gymCopyableMove(target.lastUsedSkill,enemy.moves??[enemy.move]);
       if(!copied){record(side+' usou '+caller+' sem habilidade compatível.');continue;}
       move=copied;
-      record(side+' usou '+caller+' e executou '+move.name+' (-'+cost+' SP).',{moveName:caller,moveType:'normal'});
+      record(side+' usou '+caller+(caller==='metronome'?' e sorteou ':' e executou ')+move.name+' (-'+cost+' SP).',{moveName:caller,moveType:'normal'});
     }
     // Hidden Power type must be effective for damage, weather, logs, immunity and barriers.
     if(move.name==='hidden-power')move=gymEffectiveMove(move,undefined,null,gymEffectiveCombatant(active).speciesId);
