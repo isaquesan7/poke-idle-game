@@ -74,3 +74,9 @@ it('Remaining damage portions use normal SP and damage with no inventory effects
   expect(n.player.fighters[0].sp).toBe(s.player.fighters[0].sp-kantoMoveSpCost(move(name)));
  }
 });
+
+it('archived doubles, abilities and held-item supports remain unavailable in the active natural catalogue',()=>{
+ for(const [id,name] of [[133,'helping-hand'],[35,'follow-me'],[64,'role-play'],[122,'trick'],[137,'recycle']] as const){
+  expect(onlineNativeLevelMoves(id,100).some(e=>e.move.name===name)).toBe(false);
+ }
+});
