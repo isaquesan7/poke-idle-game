@@ -16,25 +16,26 @@ const points=(n:number)=>(n>0?'+':'')+n+' pts';
 function Art({p}:{p:RankedMember}){return <PokemonArt id={kantoPokemonFormProfile(p.speciesId,p.megaForm)?.artId??p.speciesId} name={p.name}/>;}
 function Replay({value,onClose}:{value:RankedReplay;onClose:()=>void}){
  const {replay,match,perspective}=value;
- const [step,setStep]=useState(0),[playing,setPlaying]=useState(true);
+ const [step,setStep]=useState(0),[playing,setPlaying]=useState(true),[done,setDone]=useState(false);
  const total=replay.snapshots.length;
  useEffect(()=>{if(!playing||step>=total)return;const timer=window.setTimeout(()=>setStep(s=>Math.min(total,s+1)),650);return()=>window.clearTimeout(timer);},[playing,step,total]);
+ useEffect(()=>{if(step<total||done)return;const timer=window.setTimeout(()=>setDone(true),900);return()=>window.clearTimeout(timer);},[step,total,done]);
  const state:RankedVisual=step===0?replay.initial:step>=total?replay.final:replay.snapshots[step-1]??replay.initial;
  const own=state[perspective],enemy=state[perspective==='player'?'leader':'player'];
  const p=own.fighters[own.activeIndex],f=enemy.fighters[enemy.activeIndex];
  const stageRef=useRef<HTMLDivElement>(null);
- useBattleCamera(stageRef,step<total,match.id,String(step));
+ useBattleCamera(stageRef,!done,match.id,String(step));
  const raw=step>0?replay.frames[step-1]:undefined;
  const swap=(side:'player'|'wild'|null|undefined)=>side==='player'?'wild' as const:side==='wild'?'player' as const:side;
  const frame=raw?perspective==='player'?raw:{...raw,playerHp:raw.wildHp,wildHp:raw.playerHp,...(raw.wildSp!==undefined?{playerSp:raw.wildSp}:{}),...(raw.playerSp!==undefined?{wildSp:raw.playerSp}:{}),target:swap(raw.target)??null,...(raw.actor?{actor:raw.actor==='player'?'wild' as const:'player' as const}:{})}:null;
  const fighter=(member:RankedMember)=>({name:member.name,level:member.level,art:<PokemonArt id={kantoPokemonFormProfile(member.speciesId,member.megaForm)?.artId??member.speciesId} name={member.name} large/>});
  return <section className={gymStyles.panel} data-testid="ranked-replay"><div className={css.heading}><h2>Batalha contra {match.opponentName}</h2><button className={styles.secondary} onClick={onClose}>Voltar às Ranqueadas</button></div>
- {p&&f&&<BattleStage stageRef={stageRef} player={fighter(p)} wild={fighter(f)} frame={frame?{...frame,playerHp:p.hp,wildHp:f.hp,playerSp:p.sp,wildSp:f.sp}:null} playerMaxHp={p.maxHp} wildMaxHp={f.maxHp} playerMaxSp={p.maxSp} wildMaxSp={f.maxSp} playing={step<total&&playing} cue={match.id+':'+step} opponentLabel={'Pokémon de '+match.opponentName} vitals={{playerHp:p.hp,wildHp:f.hp,playerSp:p.sp,wildSp:f.sp}}/>}
+ {p&&f&&<BattleStage stageRef={stageRef} player={fighter(p)} wild={fighter(f)} frame={frame?{...frame,playerHp:p.hp,wildHp:f.hp,playerSp:p.sp,wildSp:f.sp}:null} playerMaxHp={p.maxHp} wildMaxHp={f.maxHp} playerMaxSp={p.maxSp} wildMaxSp={f.maxSp} playing={!done&&playing} cue={match.id+':'+step} opponentLabel={'Pokémon de '+match.opponentName} vitals={{playerHp:p.hp,wildHp:f.hp,playerSp:p.sp,wildSp:f.sp}}/>}
  <div className={gymStyles.benchColumns}><Reserve party={own} label="Suas reservas"/><Reserve party={enemy} label={'Reservas de '+match.opponentName}/></div>
  <p>Rodada {state.round} · evento {step}/{total}</p>
- <div className={css.actions}><button className={styles.secondary} onClick={()=>setPlaying(v=>!v)} disabled={step>=total}>{playing?'Pausar':'Continuar'}</button><button className={styles.secondary} onClick={()=>{setStep(0);setPlaying(true);}}>Reiniciar</button><button className={styles.secondary} onClick={()=>{setStep(total);setPlaying(false);}}>Ir ao resultado</button></div>
+ <div className={css.actions}><button className={styles.secondary} onClick={()=>setPlaying(v=>!v)} disabled={step>=total}>{playing?'Pausar':'Continuar'}</button><button className={styles.secondary} onClick={()=>{setDone(false);setStep(0);setPlaying(true);}}>Reiniciar</button><button className={styles.secondary} onClick={()=>{setStep(total);setPlaying(false);setDone(true);}}>Ir ao resultado</button></div>
  <details><summary>Diário da batalha</summary><div className={css.log} aria-label="Diário da batalha">{replay.log.slice(0,step).map((line,i)=><p key={i}>{line.replace(/\bplayer\b/g,perspective==='player'?'Sua equipe':match.opponentName).replace(/\bleader\b/g,perspective==='leader'?'Sua equipe':match.opponentName)}</p>)}</div></details>
- {step>=total&&<RegionDialog title="Resultado da ranqueada" onClose={onClose}><h2 className={css.result} data-result={match.outcome}>{outcome[match.outcome]} · {points(match.points)}</h2><p>Pontuação após esta batalha: {match.rating}</p><p>Recompensas da temporada são resgatadas separadamente. Não há XP ou drops por partida.</p><button className={styles.primary} onClick={onClose}>Voltar às Ranqueadas</button></RegionDialog>}</section>;
+ {done&&<RegionDialog title="Resultado da ranqueada" onClose={onClose}><h2 className={css.result} data-result={match.outcome}>{outcome[match.outcome]} · {points(match.points)}</h2><p>Pontuação após esta batalha: {match.rating}</p><p>Recompensas da temporada são resgatadas separadamente. Não há XP ou drops por partida.</p><details><summary>Consultar diário da batalha</summary><div className={css.log}>{replay.log.map((line,i)=><p key={i}>{line.replace(/\bplayer\b/g,perspective==='player'?'Sua equipe':match.opponentName).replace(/\bleader\b/g,perspective==='leader'?'Sua equipe':match.opponentName)}</p>)}</div></details><button className={styles.primary} onClick={onClose}>Voltar às Ranqueadas</button></RegionDialog>}</section>;
 }
 export function RankedScreen({onCollection,revision,onReward}:{onCollection:()=>void;revision:number;onReward:()=>Promise<unknown>}){
  const [view,setView]=useState<RankedView|null>(null),[section,setSection]=useState<'challenge'|'ranking'|'history'|'rewards'>('challenge'),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[replay,setReplay]=useState<RankedReplay|null>(null);
