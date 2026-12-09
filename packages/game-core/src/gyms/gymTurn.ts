@@ -12,7 +12,7 @@ import {gymReplaceFighter,gymCleanseStatus,gymApplyStatus,gymDropStat,gymApplySt
   gymApplySleep,gymTickSleep,gymApplyToxic,gymTickToxic,gymCalmMind,gymSpecialStat,gymBulkUp,gymSteelWingBoost,gymOverheatDrop,gymBarrierActive,gymSetBarrier,gymBreakScreens,gymProtectedDamage,gymProtectAttempt,gymPendingAction,gymRestSleep,gymTaunt,gymTickTaunt,gymDoubleTeam,gymAccuracyAfterEvasion,gymThaw,gymTorment,gymRememberSkill,gymDisable,gymTickDisable,gymDropAccuracy} from './gymEffects.js';
 import {gymWeatherMove,gymActiveWeather,gymSetWeather,gymWeatherAccuracy,gymWeatherDamage,gymWeatherResidual} from './gymWeather.js';
 import {gymSecretPowerEffect,gymSnatchable,gymCamouflageType} from './gymTerrain.js';
-import {gymMetronomeMove,gymCopyableMove} from './gymMetronome.js';
+import {gymMetronomeMove,gymCopyableMove,gymSleepTalkMoves} from './gymMetronome.js';
 import {gymEffectiveMove} from './gymVariableMoves.js';
 import {kantoSacrificeMove,kantoReactiveDamageCategory,kantoOnlineFlinchChance,kantoOnlineFreezeChance,kantoOnlineDamageDrop,kantoOnlineConfusionChance,kantoOnlineSelfBoost,kantoRecoilFraction,kantoCrashMove,kantoBindingMove,kantoChargedNaturalMove,kantoCanHitAirborne,kantoOhkoMove,kantoOhkoAccuracy,kantoRampageMove,kantoMagnitudePower} from '../catalog/kantoSpecialDamageMoves.js';
 import {kantoNaturalInflictedStatus,kantoNaturalStatDrop,describeNaturalStatDrop,kantoExtendedSupport,kantoExtendedHealingFraction} from '../catalog/kantoExtendedSupport.js';
@@ -23,7 +23,7 @@ import {kantoMoveSecondaryEffect,kantoPerHitSecondaryEffect} from '../combat/kan
 import {kantoRollHitCount} from '../combat/kantoMultiHit.js';
 import {kantoSupportEffect} from '../catalog/kantoSupportMoves.js';
 import {kantoMoveSpCost,KANTO_BASIC_ATTACK,KANTO_SP_BALANCE} from '../combat/kantoSkillEnergy.js';
-import {gymActiveBinding,gymActiveSwitchLock,gymSwitchLocked,gymUproarActive,applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
+import {gymActiveBinding,gymActiveSwitchLock,gymSwitchLocked,gymUproarActive,applyGymDamage,applyGymDirectDamage,createGymSubstitute,gymSubstituteCost,gymEffectiveCombatant,transformGymFighter,applyGymResidual,spendGymSp,switchGymPokemon,gymBatonPass,healGymHp,focusGymSp,forceGymSwitch} from './gymBattleState.js';
 import type {GymBattleState,GymSide,GymFighterState} from './gymBattleState.js';
 
 export const GYM_MAX_TURNS=120;
@@ -316,7 +316,7 @@ export function resolveGymTurn(
     if(active.status==='sleep'){
       state=gymTickSleep(state,side);
       if((active.sleepActions??0)>0){
-        if(chosen.move?.name!=='snore'){
+        if(chosen.move?.name!=='snore'&&chosen.move?.name!=='sleep-talk'){
           record(side+' está dormindo e perdeu a ação.');
           continue;
         }
@@ -356,7 +356,7 @@ export function resolveGymTurn(
     if(state[defendingSide].needsReplacement)break;
     const target=state[defendingSide].fighters[state[defendingSide].activeIndex]!;
     let move=chosen.move!;
-    const called=move.name==='metronome'||move.name==='mirror-move';
+    const called=move.name==='metronome'||move.name==='mirror-move'||move.name==='sleep-talk';
     if(!pending&&gymImprisoned(state,side,move.name)){record(side+' teve '+move.name+' bloqueado por imprison.');continue;}
     if(!pending&&active.disabledSkill?.name===move.name){record(side+' não pôde usar '+move.name+' devido a Disable.');continue;}
     if(!pending&&active.tormented&&active.lastSkill===move.name){record(side+' não pôde repetir '+move.name+' devido a Torment.');continue;}
@@ -372,10 +372,13 @@ export function resolveGymTurn(
     }
     if(called){
       const caller=move.name,enemy=gymEffectiveCombatant(target);
-      const copied=caller==='metronome'?gymMetronomeMove(roll()):gymCopyableMove(target.lastUsedSkill,enemy.moves??[enemy.move]);
+      if(caller==='sleep-talk'&&state[side].fighters[state[side].activeIndex]!.status!=='sleep'){record(side+' usou sleep-talk, mas está acordado (-'+cost+' SP).');continue;}
+      const own=gymEffectiveCombatant(active);
+      const pool=caller==='sleep-talk'?gymSleepTalkMoves(own.moves??[own.move]):[];
+      const copied=caller==='metronome'?gymMetronomeMove(roll()):caller==='sleep-talk'?(pool.length?pool[Math.floor(roll()*pool.length)]:undefined):gymCopyableMove(target.lastUsedSkill,enemy.moves??[enemy.move]);
       if(!copied){record(side+' usou '+caller+' sem habilidade compatível.');continue;}
       move=copied;
-      record(side+' usou '+caller+(caller==='metronome'?' e sorteou ':' e executou ')+move.name+' (-'+cost+' SP).',{moveName:caller,moveType:'normal'});
+      record(side+' usou '+caller+(caller==='mirror-move'?' e executou ':' e sorteou ')+move.name+' (-'+cost+' SP).',{moveName:caller,moveType:'normal'});
     }
     // Hidden Power type must be effective for damage, weather, logs, immunity and barriers.
     if(move.name==='hidden-power')move=gymEffectiveMove(move,undefined,null,gymEffectiveCombatant(active).speciesId);
@@ -427,7 +430,7 @@ export function resolveGymTurn(
     const supportEffect=kantoSupportEffect(move.name);
     const boost=kantoStageBoost(move.name);
     const extended=kantoExtendedSupport(move.name);
-    const selfDirected=extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||extended==='mist'||extended==='focus-energy'||extended==='sport'||extended==='defense-curl'||extended==='stockpile'||extended==='swallow'||extended==='belly-drum'||extended==='endure'||extended==='ingrain'||extended==='charge'||extended==='spikes'||extended==='grudge'||extended==='perish-song'||extended==='imprison'||extended==='destiny-bond'||extended==='camouflage'||extended==='conversion'||extended==='conversion-2'||extended==='curse'&&!gymEffectiveCombatant(active).types.includes('ghost')||move.name==='future-sight'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
+    const selfDirected=extended==='baton-pass'||extended==='substitute'||extended==='heal'||extended==='cleanse'||extended==='haze'||extended==='copy-stages'||extended==='no-effect'||extended==='mist'||extended==='focus-energy'||extended==='sport'||extended==='defense-curl'||extended==='stockpile'||extended==='swallow'||extended==='belly-drum'||extended==='endure'||extended==='ingrain'||extended==='charge'||extended==='spikes'||extended==='grudge'||extended==='perish-song'||extended==='imprison'||extended==='destiny-bond'||extended==='camouflage'||extended==='conversion'||extended==='conversion-2'||extended==='curse'&&!gymEffectiveCombatant(active).types.includes('ghost')||move.name==='future-sight'||!!boost||!!gymWeatherMove(move.name)||supportEffect?.kind==='heal'||['bulk-up','calm-mind','reflect','light-screen','safeguard','protect','detect','rest','double-team','minimize','snatch'].includes(move.name);
     const ohko=kantoOhkoMove(move.name);
     const aimed=!selfDirected&&active.aimTarget===state[defendingSide].activeIndex;
     if(aimed)state=gymReplaceFighter(state,side,old=>{const {aimTarget,...clean}=old;return clean;});
@@ -476,6 +479,11 @@ export function resolveGymTurn(
       const recipient=stolen?defendingSide:side;
       const beneficiary=state[recipient].fighters[state[recipient].activeIndex]!;
       if(stolen){snatching.delete(defendingSide);record(defendingSide+' roubou '+move.name+' com snatch.');}
+      if(extended==='baton-pass'){
+        const changed=gymBatonPass(state,side);
+        if(changed.status!=='applied'){record(side+' usou baton-pass: '+changed.reason);continue;}
+        state=changed.state;record(side+' transferiu estágios com baton-pass; troca consumida, +'+changed.recoveredSp+' SP no recolhido.');continue;
+      }
       if(extended==='transform'){
         const next=transformGymFighter(state,side);
         const changed=next!==state;state=next;

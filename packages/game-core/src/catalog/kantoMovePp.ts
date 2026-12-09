@@ -20,6 +20,7 @@ export const KANTO_MOVE_PP:Readonly<Record<string,number>>={
   // Historical TM and NPC signature PP. Eligibility is defined separately.
   'bullet-seed':30,
   'hidden-power':15,
+  thief:10,
   'dragon-claw':15,
   'bulk-up':20,
   'sunny-day':5,

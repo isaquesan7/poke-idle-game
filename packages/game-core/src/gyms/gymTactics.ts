@@ -316,6 +316,8 @@ export function gymAiDecision(args:{
           extended==='haze'?((args.hazeBenefit??0)>0?Math.min(60,15*(args.hazeBenefit??0)):-100):
           extended==='cleanse'?(move.name==='aromatherapy'?(args.ownStatusCount??(args.actorStatus?1:0))>0?45:-100:['burn','poison','paralysis'].includes(args.actorStatus??'')?40:-100):
           extended==='inflict-status'?((args.targetSubstituteHp??0)>0||args.defenderStatus||kantoNaturalInflictedStatus(move.name)==='burn'&&defender.types.includes('fire')||kantoNaturalInflictedStatus(move.name)==='poison'&&defender.types.some(t=>t==='poison'||t==='steel')?-100:Math.round(35*move.accuracy/100)):
+          extended==='baton-pass'?(bench.some(b=>b.hp>0)&&Object.values(args.actorBoostStages??{}).some(v=>v>0)&&ratio<.65?40:-100):
+          extended==='sleep-talk'?-100:
           extended==='metronome'?(ratio>.3?24:12):
           extended==='transform'?(!args.actorTransformed&&!args.targetTransformed&&!(args.targetSubstituteHp??0)&&(defender.moves??[defender.move]).some(m=>!['transform','teleport'].includes(m.name))?85:-100):
           extended==='substitute'?((args.actorSubstituteHp??0)>0||ratio<.65?-100:26):

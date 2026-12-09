@@ -1,3 +1,7 @@
+## Escopo de combate arquivado — decisão do proprietário (08/12/2026)
+
+Não implementar batalhas em dupla, habilidades passivas dos Pokémon (Abilities) ou itens segurados (held items) nesta fase. Arquivar até autorização explícita do proprietário, sem tratar como bloqueio de lançamento ou de conclusão do catálogo atual. Helping Hand, Follow Me, Role Play, Trick e Recycle permanecem não equipáveis; manter dados FRLG de referência sem efeitos fictícios. Knock Off e Covet mantêm somente dano base; Pay Day mantém dano base sem gerar moedas adicionais. Preservar equipamentos do treinador, regras de troca, economia e demais mecânicas existentes. Encerrar MOVES40 com 268/273 golpes naturais executáveis quando CI final aprovado (cinco arquivados, não pendências ativas); não declarar cobertura integral de efeitos originais. Retomar próximas prioridades do roadmap, não reabrir sistemas arquivados por simples "pode seguir".
+
 ## Diretriz de entregas de golpes — 04/12/2026
 
 Por decisão do proprietário, organizar os golpes naturais restantes em pacotes de 12 por PR/publicação (último pacote com o saldo), agrupando mecânicas relacionadas. Não publicar antes do CI final aprovado; manter Pokédex, IA, SP e níveis sincronizados. Não misturar economia ou migração sem autorização.

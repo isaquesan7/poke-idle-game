@@ -12,6 +12,8 @@ import {compatibleMachineSpecies} from '../catalog/kantoMachineCompatibility.js'
  */
 const MACHINE_ONLY_MOVES:Readonly<Record<string,KantoMove>>=Object.freeze({
  'bullet-seed':KANTO_TM09_COMBAT_MOVE,
+ // FRLG TM46: Gen III Dark/Special 40 power. Held items are archived.
+ thief:Object.freeze({name:'thief',type:'dark',category:'special',power:40,accuracy:100,priority:0}),
  'hidden-power':Object.freeze({name:'hidden-power',type:'normal',category:'special',power:60,accuracy:100,priority:0}),
  // Same status definitions and SP costs used by GYM04B. No native grant.
  'toxic':GYM_NPC_SUPPORT_MOVES.toxic!,
