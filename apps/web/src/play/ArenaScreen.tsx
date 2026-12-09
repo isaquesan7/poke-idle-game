@@ -8,6 +8,7 @@ import {PokemonArt} from './JourneyShell';
 import {BattleStage} from './BattleStage';
 import {BattlePlayback} from './BattlePlayback';
 import {RegionDialog} from '../regions/RegionDialog';
+import {BattleDiary,ResultHero,ResultMetric,ResultStats,ResultNote,ResultIcon} from './BattleResult';
 import styles from './PlayApp.module.css';
 import css from './ArenaScreen.module.css';
 type Mutate=(command:ArenaCommand,revision:number)=>Promise<boolean>;
@@ -27,21 +28,19 @@ function Replay({duel,onClose,onContinue,nextLabel,busy}:{duel:ArenaDuel;onClose
  {done && (
   <RegionDialog title={'Resultado · Andar '+duel.floor} onClose={close}>
    <div className={css.result} data-testid="arena-result">
-    <strong>{duel.outcome==='win'?'Vitória!':duel.outcome==='loss'?'Derrota':'Empate'}</strong>
+    <ResultHero outcome={duel.outcome} mode="Arena semanal" subtitle={'Andar '+duel.floor+' · '+duel.opponent.name} detail={duel.outcome==='win'?'Andar concluído':null}/>
     <p>{duel.outcome==='win'?'Progresso confirmado pelo servidor.':duel.runEnded===false?'Combatente eliminado. Escolha outro Pokémon disponível para desafiar novamente este andar.':'Tentativa encerrada. Você pode reiniciar no andar 1, sem perder os pontos conquistados.'}</p>
     {duel.reward && (
-     <div className={css.summary} data-testid="arena-reward">
-      <div><small><ItemArt id="arena-coin"/> Pontos de Arena</small><strong>+{duel.points??0}</strong></div>
-      <div><small><ItemArt id="gold-coin"/> Ouro</small><strong>+{duel.reward.coins}</strong></div>
-      <div><small>XP Pokémon</small><strong>+{duel.reward.pokemonXp}</strong></div>
-      <div><small>XP Treinador</small><strong>+{duel.reward.trainerXp}</strong></div>
-     </div>
+     <ResultStats testId="arena-reward">
+      <ResultMetric icon={<ItemArt id="arena-coin"/>} label="Pontos de Arena" value={'+'+(duel.points??0)}/>
+      <ResultMetric icon={<ItemArt id="gold-coin"/>} label="Ouro" value={'+'+duel.reward.coins}/>
+      <ResultMetric icon={<ResultIcon name="fa-dragon"/>} label="XP Pokémon" value={'+'+duel.reward.pokemonXp} tone="blue"/>
+      <ResultMetric icon={<ResultIcon name="fa-user"/>} label="XP Treinador" value={'+'+duel.reward.trainerXp} tone="violet"/>
+     </ResultStats>
     )}
     {duel.outcome==='win' && duel.rewardEligible===false && <p>Andar já recompensado nesta semana.</p>}
-    <p>Nenhum drop de itens neste modo. {onContinue?'Deseja continuar a tentativa ou parar por aqui?':'Confira o progresso da tentativa ao voltar à Arena.'}</p>
-    <details><summary>Consultar diário da batalha</summary>
-     <ol className={styles.battleLog}>{duel.log.map((line,i)=><li key={i}>{line}</li>)}</ol>
-    </details>
+    <ResultNote>Nenhum drop de itens neste modo. {onContinue?'Deseja continuar a tentativa ou parar por aqui?':'Confira o progresso da tentativa ao voltar à Arena.'}</ResultNote>
+    <BattleDiary lines={duel.log}/>
     {error ? <p role="alert">{error}</p> : null}
     <div className={css.replayActions}>
      <button className={styles.secondary} disabled={advancing} onClick={close}>Voltar à Arena</button>

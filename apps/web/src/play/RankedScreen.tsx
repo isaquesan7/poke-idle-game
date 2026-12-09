@@ -5,6 +5,8 @@ import {BattleStage} from './BattleStage';
 import {useBattleCamera} from './useBattleCamera';
 import {Reserve} from './OnlineBattle';
 import {RegionDialog} from '../regions/RegionDialog';
+import {BattleDiary,ResultHero,ResultMetric,ResultStats,ResultNote,ResultIcon} from './BattleResult';
+import {rankedNarratedLog} from './rankedLogText';
 import gymStyles from './GymScreen.module.css';
 import {readRankedView,rankedChallenge,rankedReplay,rankedAck,rankedClaim} from './onlinePlay';
 import type {RankedView,RankedReplay,RankedMatch,RankedMember,RankedVisual} from './onlinePlay';
@@ -18,6 +20,7 @@ function Replay({value,onClose}:{value:RankedReplay;onClose:()=>void}){
  const {replay,match,perspective}=value;
  const [step,setStep]=useState(0),[playing,setPlaying]=useState(true),[done,setDone]=useState(false);
  const total=replay.snapshots.length;
+ const log=rankedNarratedLog(value);
  useEffect(()=>{if(!playing||step>=total)return;const timer=window.setTimeout(()=>setStep(s=>Math.min(total,s+1)),650);return()=>window.clearTimeout(timer);},[playing,step,total]);
  useEffect(()=>{if(step<total||done)return;const timer=window.setTimeout(()=>setDone(true),900);return()=>window.clearTimeout(timer);},[step,total,done]);
  const state:RankedVisual=step===0?replay.initial:step>=total?replay.final:replay.snapshots[step-1]??replay.initial;
@@ -34,8 +37,16 @@ function Replay({value,onClose}:{value:RankedReplay;onClose:()=>void}){
  <div className={gymStyles.benchColumns}><Reserve party={own} label="Suas reservas"/><Reserve party={enemy} label={'Reservas de '+match.opponentName}/></div>
  <p>Rodada {state.round} · evento {step}/{total}</p>
  <div className={css.actions}><button className={styles.secondary} onClick={()=>setPlaying(v=>!v)} disabled={step>=total}>{playing?'Pausar':'Continuar'}</button><button className={styles.secondary} onClick={()=>{setDone(false);setStep(0);setPlaying(true);}}>Reiniciar</button><button className={styles.secondary} onClick={()=>{setStep(total);setPlaying(false);setDone(true);}}>Ir ao resultado</button></div>
- <details><summary>Diário da batalha</summary><div className={css.log} aria-label="Diário da batalha">{replay.log.slice(0,step).map((line,i)=><p key={i}>{line.replace(/\bplayer\b/g,perspective==='player'?'Sua equipe':match.opponentName).replace(/\bleader\b/g,perspective==='leader'?'Sua equipe':match.opponentName)}</p>)}</div></details>
- {done&&<RegionDialog title="Resultado da ranqueada" onClose={onClose}><h2 className={css.result} data-result={match.outcome}>{outcome[match.outcome]} · {points(match.points)}</h2><p>Pontuação após esta batalha: {match.rating}</p><p>Recompensas da temporada são resgatadas separadamente. Não há XP ou drops por partida.</p><details><summary>Consultar diário da batalha</summary><div className={css.log}>{replay.log.map((line,i)=><p key={i}>{line.replace(/\bplayer\b/g,perspective==='player'?'Sua equipe':match.opponentName).replace(/\bleader\b/g,perspective==='leader'?'Sua equipe':match.opponentName)}</p>)}</div></details><button className={styles.primary} onClick={onClose}>Voltar às Ranqueadas</button></RegionDialog>}</section>;
+ <BattleDiary lines={log.slice(0,step)} summary="Diário da batalha"/>
+ {done&&<RegionDialog title="Resultado da ranqueada" onClose={onClose}>
+  <ResultHero outcome={match.outcome} mode="Ranqueadas · 3 × 3" subtitle={'Contra '+match.opponentName} detail={points(match.points)}/>
+  <ResultStats><ResultMetric icon={<ResultIcon name="fa-chart-line"/>} label="Pontuação atual" value={match.rating} tone="blue"/><ResultMetric icon={<ResultIcon name="fa-trophy"/>} label="Variação de pontos" value={points(match.points)} tone={match.points<0?'red':match.points>0?'green':'gold'}/>
+   <ResultMetric icon={<ResultIcon name="fa-clock"/>} label="Rodadas" value={replay.turns} tone="violet"/><ResultMetric icon={<ResultIcon name="fa-shield-halved"/>} label="Pokémon restantes" value={replay.final[perspective].fighters.filter(p=>p.hp>0).length+' / '+replay.final[perspective].fighters.length} tone="green"/>
+  </ResultStats>
+  <ResultNote>Recompensas da temporada são resgatadas separadamente. Não há XP ou drops por partida.</ResultNote>
+  <BattleDiary lines={log}/>
+  <button className={styles.primary} onClick={onClose}>Voltar às Ranqueadas</button>
+ </RegionDialog>}</section>;
 }
 export function RankedScreen({onCollection,revision,onReward}:{onCollection:()=>void;revision:number;onReward:()=>Promise<unknown>}){
  const [view,setView]=useState<RankedView|null>(null),[section,setSection]=useState<'challenge'|'ranking'|'history'|'rewards'>('challenge'),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[replay,setReplay]=useState<RankedReplay|null>(null);

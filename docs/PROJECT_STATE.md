@@ -2999,3 +2999,9 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 - CI e2d99d2: quatro workflows 48220676494/491/143/227 falharam na compilação JSX do ArenaScreen (TS2657/TS1005, esbuild expected brace). Corrigida estrutura condicional do resultado; novo CI obrigatório, sem deploy.
 
 - Reescrita estrutural legível do JSX da modal Arena: fecha explicitamente todas as expressões de erro, recompensas e ações. Nenhuma mudança no fluxo; CI no HEAD atualizado obrigatório.
+
+
+## UX-BATTLE02 / LIGA00 — 09/12/2026
+- UX-BATTLE01 aprovado nos workflows 48221172472/547/353/299; squash 595729fa0a410a60c0fe6868cb8a4d610115f355 e Web 2a6fc7dd-6dac-4ce5-9cd3-7bba1b7b3c1b, API 2f2b9dec-16b7-4b1a-9157-31ec2f9b17d9 e gateway 7fae6fb8-889e-4944-b598-def794318ef5 SUCCESS. Proprietário mostrou resultado e diário, solicitou mais cor/ícones/informações e padronização.
+- Candidata UX-BATTLE02: componentes compartilhados ResultHero, ResultStats, ResultMetric, ResultNote e BattleDiary, estilos verde/vermelho/dourado conforme resultado, cards de recompensas reais, pontos e sobreviventes no PvP, diário numerado com CSS dos Ginásios. Ranqueadas usam narrateGymAction com snapshots antes/depois e perspectiva do jogador; fallback preserva texto sem inventar estado. Testes Vitest para ataque, alvo, substituição, perspectiva e fallback. Sem alterar payouts, IA, progressão, câmera ou cadastro; CI antes de merge.
+- Liga Pokémon: proprietário autorizou planejamento após 8 insígnias. Especificação em docs/LIGA_POKEMON_PLAN.md, roadmap atualizado; cinco confrontos 3×3 propostos, HP/SP persistente, pausa e avanço via modal, servidor autoritativo. Elencos, níveis, política de status/cotas e recompensas são propostas pendentes de balanceamento/aprovação; sem implementar Liga nesta entrega.
