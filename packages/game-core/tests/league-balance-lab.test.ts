@@ -182,7 +182,7 @@ describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
   }
   console.info('LIGA01_RECUPERACAO '+JSON.stringify(rows));
  },120_000);
- it('LIGA02 reproduz exatamente o catálogo e a política de 75% testados',()=>{
+ it('LIGA02 reproduz exatamente o catálogo e a política de 100% testados',()=>{
   expect(KANTO_LEAGUE.map(e=>prepareLeagueOpponent(e.id))).toEqual(foes);
   const {builds}=endgame[0]!;
   const team=builds.map(b=>endgameCombatant(b,trainer(100,8,true),0)) as unknown as Trio<Combatant>;
@@ -197,10 +197,10 @@ describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
     else break;
    }
    expect(['defeated','champion']).toContain(a.phase);
-   expect(a.cleared.length).toBe(run(team,seed,'recover-75'));
+   expect(a.cleared.length).toBe(run(team,seed,'recover-100'));
    if(a.phase==='champion'){champions++;expect(a.cleared.length).toBe(5);}
   }
-  expect(champions).toBeGreaterThan(0);
+  expect(champions).toBe(5);
  },120_000);
  it('mede preparação endgame legal: TMs, Mega, maestria e conjunto Arena',()=>{
   const totals=trainer(100,8,true),rows=[];

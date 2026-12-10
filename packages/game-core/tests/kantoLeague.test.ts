@@ -36,15 +36,15 @@ describe('LIGA02 — progressão pura candidata',()=>{
    }
   }
  });
- it('mantém equipe e KO, recupera 75% apenas dos vivos, reseta cotas e status',()=>{
+ it('mantém equipe e KO, recupera 100% apenas dos vivos, reseta cotas e status',()=>{
   const before=fixture(),after=advanceLeagueAttempt(before);
   const [f,g,h]=after.battle.player.fighters;
-  expect(LEAGUE_RECOVERY_PERCENT).toBe(75);
+  expect(LEAGUE_RECOVERY_PERCENT).toBe(100);
   expect(after.phase).toBe('battle');expect(after.index).toBe(1);
   expect(after.cleared).toEqual(['lorelei']);expect(after.seed).toBe(before.seed);
   expect(f.hp).toBe(0);expect(f.sp).toBe(0);
-  expect(g.hp).toBe(Math.min(g.combatant.stats.hp,1+Math.floor(g.combatant.stats.hp*.75)));
-  expect(g.sp).toBe(Math.min(g.maxSp,1+Math.floor(g.maxSp*.75)));
+  expect(g.hp).toBe(g.combatant.stats.hp);
+  expect(g.sp).toBe(g.maxSp);
   expect(g.status).toBeNull();expect(g.focusUses).toBe(0);expect(g.retreatRecoveriesUsed).toBe(0);
   expect(h.hp).toBe(h.combatant.stats.hp);expect(h.sp).toBe(h.maxSp);
   expect(after.battle.player.activeIndex).toBe(1);expect(after.battle.player.voluntarySwitchesUsed).toBe(0);

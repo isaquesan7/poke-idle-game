@@ -12,7 +12,7 @@ import {resolveGymTurn} from '../gyms/gymTurn.js';
 
 export type LeagueTrio<T>=readonly [T,T,T];
 export type LeagueSlot=Readonly<{uid:number;combatant:Combatant}>;
-export const LEAGUE_RECOVERY_PERCENT=75;
+export const LEAGUE_RECOVERY_PERCENT=100;
 export const KANTO_LEAGUE=Object.freeze([
  {id:'lorelei',name:'Lorelei',trainer:88,profile:2,team:[[87,85],[91,86],[131,88]]},
  {id:'bruno',name:'Bruno',trainer:90,profile:8,team:[[95,87],[106,89],[68,90]]},
