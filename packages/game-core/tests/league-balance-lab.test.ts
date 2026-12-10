@@ -11,7 +11,14 @@ import {kantoSpecies} from '../src/catalog/kantoSpecies.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../src/gyms/kantoGyms.js';
 import {prepareGymLeader,prepareGymOpponent,gymTrainedMoves,gymPokemonTraining,gymOpponentRanks,GYM_LEADER_TITLE} from '../src/gyms/gymTactics.js';
 import {trainerTotals} from '../src/stats/trainer.js';
-import {pokemonFinalStats} from '../src/stats/pokemon.js';
+import {pokemonFinalStats,pokemonMasteryStats} from '../src/stats/pokemon.js';
+import {applyArenaSetStats} from '../src/stats/arenaSet.js';
+import {kantoPokemonFormProfile} from '../src/catalog/kantoMegaForms.js';
+import type {KantoMegaFormId} from '../src/catalog/kantoMegaForms.js';
+import {compatibleSpeciesMachines} from '../src/catalog/kantoMachineCompatibility.js';
+import {executableMachineMove} from '../src/combat/machineLessonCatalog.js';
+import {onlineNativeLevelMoves} from '../src/combat/onlineNativeLevelMoves.js';
+import type {KantoMove} from '../src/combat/kantoBattle.js';
 import {createGymBattleState} from '../src/gyms/gymBattleState.js';
 import type {GymBattleState,GymFighterState} from '../src/gyms/gymBattleState.js';
 import {gymChooseAiAction} from '../src/gyms/gymAiTurn.js';
@@ -88,6 +95,45 @@ function run(team:Trio<Combatant>,seed:number,policy:Policy){
  }
  return cleared;
 }
+type Build={id:number;form?:KantoMegaFormId;preferred:readonly string[]};
+function endgameCombatant(build:Build,totals:ReturnType<typeof trainer>,bonus:0|10):Combatant{
+ const level=100,p=kantoPokemonFormProfile(build.id,build.form);
+ if(!p)throw Error('Forma incompatível');
+ const available=new Map<string,KantoMove>(onlineNativeLevelMoves(build.id,level).map(e=>[e.move.name,e.move]));
+ for(const tm of compatibleSpeciesMachines(build.id)){
+  const move=executableMachineMove(tm.moveName);
+  if(move)available.set(move.name,move);
+ }
+ const selected:KantoMove[]=[];
+ for(const name of build.preferred){
+  const move=available.get(name);
+  if(move&&!selected.some(m=>m.name===name))selected.push(move);
+  if(selected.length===4)break;
+ }
+ for(const move of gymTrainedMoves(build.id,level,undefined,true)){
+  if(selected.length===4)break;
+  if(!selected.some(m=>m.name===move.name))selected.push(move);
+ }
+ expect(selected.length).toBe(4);
+ expect(selected.every(m=>available.has(m.name))).toBe(true);
+ const manual=gymPokemonTraining(build.id,level,selected),ranks=gymOpponentRanks(build.id,level,selected);
+ const stats=applyArenaSetStats(pokemonMasteryStats(pokemonFinalStats(p.base,level,manual,totals,100),3),bonus,true);
+ return {speciesId:build.id,...(build.form?{megaForm:build.form}:{}),name:p.name,level,types:p.types,stats,move:selected[0]!,moves:selected,rank:ranks[selected[0]!.name]??0,ranks,affinity:100};
+}
+const endgame:readonly {name:string;builds:Trio<Build>}[]=[
+ {name:'Iniciais Mega',builds:[
+  {id:6,form:'charizard-mega-y',preferred:['flamethrower','dragon-claw','brick-break','rest']},
+  {id:3,form:'venusaur-mega',preferred:['giga-drain','sludge-bomb','synthesis','rest']},
+  {id:9,form:'blastoise-mega',preferred:['hydro-pump','ice-beam','brick-break','rest']}]},
+ {name:'Dragão e cobertura',builds:[
+  {id:149,preferred:['dragon-claw','earthquake','thunderbolt','ice-beam']},
+  {id:131,preferred:['ice-beam','thunderbolt','psychic','rest']},
+  {id:135,preferred:['thunderbolt','shadow-ball','double-kick','rest']}]},
+ {name:'Lendários',builds:[
+  {id:144,preferred:['ice-beam','aerial-ace','reflect','rest']},
+  {id:145,preferred:['thunderbolt','drill-peck','light-screen','rest']},
+  {id:150,preferred:['psychic','thunderbolt','ice-beam','recover']}]}
+];
 describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
  it('usa elenco, atributos e golpes executáveis do motor atual',()=>{
   expect(foes).toHaveLength(5);
@@ -134,5 +180,23 @@ describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
    }
   }
   console.info('LIGA01_RECUPERACAO '+JSON.stringify(rows));
+ },120_000);
+ it('mede preparação endgame legal: TMs, Mega, maestria e conjunto Arena',()=>{
+  const totals=trainer(100,8,true),rows=[];
+  for(const {name,builds} of endgame){
+   for(const bonus of [0,10] as const){
+    const team=builds.map(b=>endgameCombatant(b,totals,bonus)) as unknown as Trio<Combatant>;
+    for(const policy of ['clear-status','recover-25','recover-50','recover-75'] as const){
+     const histogram=Array<number>(6).fill(0);
+     for(let i=0;i<32;i++){
+      const seed=(Math.imul(i+1,2654435761)>>>0);
+      const n=run(team,seed,policy);histogram[n]=(histogram[n]??0)+1;
+     }
+     expect(histogram.reduce((a,b)=>a+b,0)).toBe(32);
+     rows.push({team:name,bonus,policy,histogram,moves:team.map(p=>({name:p.name,moves:p.moves?.map(m=>m.name)}))});
+    }
+   }
+  }
+  console.info('LIGA01_ENDGAME '+JSON.stringify(rows));
  },120_000);
 });
