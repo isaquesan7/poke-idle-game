@@ -117,5 +117,7 @@ export async function readLeagueOverview(pool,accountId){
  const core=await loadCombatAdapter();
  const badges=Array.isArray(source.badges)?source.badges:[];
  return {status:'ok',revision,unlocked:badges.length===core.LEAGUE_BADGE_IDS.length&&core.LEAGUE_BADGE_IDS.every(b=>badges.includes(b)),
+  badges:badges.filter(b=>core.LEAGUE_BADGE_IDS.includes(b)).length,
+  opponents:core.KANTO_LEAGUE.map(e=>({id:e.id,name:e.name,trainerLevel:e.trainer,team:e.team.map(([speciesId,level])=>({speciesId,level}))})),
   best:row.best,completions:row.completions,active:row.active?view(row.active):null,history:row.history};
 }

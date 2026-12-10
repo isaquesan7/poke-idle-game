@@ -85,3 +85,5 @@ export {applyRankedSeasonReward,rankedSeasonReward,rankedAchievements,RANKED_ACH
 export {prepareOnlineLeagueAttempt} from './serverLeaguePreparation.js';
 export {stepLeagueAttempt,advanceLeagueAttempt,abandonLeagueAttempt} from '../league/kantoLeague.js';
 export {LEAGUE_BADGE_IDS} from './serverLeaguePreparation.js';
+
+export {KANTO_LEAGUE} from '../league/kantoLeague.js';

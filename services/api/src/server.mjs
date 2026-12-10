@@ -33,6 +33,7 @@ import {ciOnlineFeatureEnabled} from './onlineFeatureGate.mjs';
 import {challengeRanked,readRankedHistory,readRankedLadder,readRankedOpponents,readRankedReplay,acknowledgeRankedChallenge} from './rankedMatches.mjs';
 import {arenaHttpEnabled,readArena} from './arenaHttp.mjs';
 import {writeArenaAction} from './arenaWriter.mjs';
+import {writeLeagueAction,readLeagueOverview} from './leagueWriter.mjs';
 import {megaHttpEnabled,readMega} from './megaHttp.mjs';
 import {challengePokemonMega,evolvePokemonMega} from './megaWriter.mjs';
 import {machineHttpEnabled,readMachines} from './machineHttp.mjs';
@@ -496,6 +497,29 @@ const server=createServer(async(req,res)=>{
         result=pathname.endsWith('/replay')?await readRankedReplay(pool,account.id,data.matchId):await acknowledgeRankedChallenge(pool,account.id,data.matchId);
       }
       return json(res,['applied','replay','ok'].includes(result.status)?200:result.status==='invalid'?400:result.status==='missing'?404:409,result);
+    }
+    if(onlineRouteGroup(pathname,'league')){
+      // Explicit CI-only boundary even if the reviewed release enables saves.
+      if(!ciOnlineFeatureEnabled('ONLINE_LEAGUE_CI_ONLY'))return json(res,503,{error:'Liga Pokémon em preparação'});
+      const read=pathname.endsWith('/current');
+      if(req.method!==(read?'GET':'POST')||req.url!==pathname)return json(res,400,{error:'Requisição inválida'});
+      if(!read)requireSameOrigin(req);
+      const account=await accountForSession(req);
+      if(!account)return json(res,401,{error:'Não autenticado'});
+      if(!account.email_verified_at)return json(res,403,{error:'E-mail não verificado'});
+      if(read){
+        const result=await readLeagueOverview(pool,account.id);
+        return json(res,result.status==='ok'?200:result.status==='missing-save'?404:409,result);
+      }
+      // Up to five 120-round battles plus transitions; separate limit for
+      // turns and attempt lifecycle. No bypass of existing authentication.
+      const turn=pathname.endsWith('/turn');
+      if(!await enforceThrottle(req,res,{scope:turn?'league-turn-account':'league-action-account',identifier:account.id,limit:turn?720:60}))return;
+      const data=await readJson(req);
+      if(Object.keys(data).sort().join(',')!=='actionId,command,expectedRevision'||
+        data.command?.type!==pathname.split('/').at(-1))return json(res,400,{error:'Ação inválida'});
+      const result=await writeLeagueAction(pool,{accountId:account.id,...data});
+      return json(res,result.status==='applied'?200:result.status==='invalid'?400:['missing','missing-save'].includes(result.status)?404:409,result);
     }
     if(onlineRouteGroup(pathname,'arena')){
       // Same reviewed private homologation/release gate as other gameplay routes.

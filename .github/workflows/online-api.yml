@@ -100,7 +100,7 @@ jobs:
       - name: Ranked match candidate on disposable PostgreSQL
         run: node --test services/api/tests/ranked-matches.integration.test.mjs
       - name: League attempt candidate on disposable PostgreSQL (unregistered SQL031)
-        run: node --test services/api/tests/league-writer.integration.test.mjs
+        run: node --test --test-concurrency=1 services/api/tests/league-writer.integration.test.mjs services/api/tests/league-http.integration.test.mjs
       - name: Build separate API image and verify isolation
         run: |
           docker build -f services/api/Dockerfile -t kanto-online-api .
