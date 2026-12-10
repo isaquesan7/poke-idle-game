@@ -62,8 +62,8 @@ function resolve(initial:GymBattleState,seed:number){
  if(state.outcome==='ongoing')throw Error('Limite de iterações do laboratório excedido');
  return {state,seed};
 }
-type Policy='persistent-status'|'clear-status'|'recover-25'|'recover-50'|'recover-75';
-const recovery=(policy:Policy)=>policy==='recover-25'?25:policy==='recover-50'?50:policy==='recover-75'?75:0;
+type Policy='persistent-status'|'clear-status'|'recover-25'|'recover-50'|'recover-75'|'recover-100';
+const recovery=(policy:Policy)=>policy==='recover-25'?25:policy==='recover-50'?50:policy==='recover-75'?75:policy==='recover-100'?100:0;
 const restored=(remaining:number,max:number,percent:number)=>Math.min(max,remaining+Math.floor(max*percent/100));
 function carry(initial:GymBattleState,previous:GymBattleState,policy:Policy):GymBattleState{
  if(previous.outcome!=='player-win')throw Error('Avanço inválido');
@@ -207,7 +207,7 @@ describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
   for(const {name,builds} of endgame){
    for(const bonus of [0,10] as const){
     const team=builds.map(b=>endgameCombatant(b,totals,bonus)) as unknown as Trio<Combatant>;
-    for(const policy of ['clear-status','recover-25','recover-50','recover-75'] as const){
+    for(const policy of ['clear-status','recover-25','recover-50','recover-75','recover-100'] as const){
      const histogram=Array<number>(6).fill(0);
      for(let i=0;i<32;i++){
       const seed=(Math.imul(i+1,2654435761)>>>0);
