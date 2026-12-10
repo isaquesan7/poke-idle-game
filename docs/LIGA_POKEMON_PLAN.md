@@ -94,3 +94,6 @@ Guard compartilhado em writers PvE e mutações relevantes da Coleção/treinado
 
 ### LIGA03C — API autenticada candidata
 GET league/current e POST league/start, turn, continue, abandon. Contrato usa revisão e actionId, comandos estritos e identidade da sessão verificada; rate limit de turno separado (720/15 min cobre cinco duelos de até 120 rodadas), demais ações 60/15 min. Projeção inclui catálogo/insígnias, histórico e tentativa ativa; não inclui RNG nem combatentes privados. Flag exclusiva de CI e banco descartável; proxy e gateway bloqueiam produção mesmo em release reviewed. SQL031 continua não registrada. Revisão constatou FK CASCADE, export e restore ainda precisam cobertura explícita antes da ativação. Próxima entrega visual CI-only, não confundir teste HTTP com jornada visual completa.
+
+### LIGA04A — interface candidata
+Mapa e regiões exibem Liga somente se API CI responder. Cinco cards, progressão, história, palco compartilhado com reservas, diário acumulado por confronto, câmera, execução automática/pausa e modal de avanço. Recarregar mantém tentativa ativa; recomeçar reprodução não modifica o resultado. Nenhum pagamento fictício. Corrigidas expectativas antigas de CI para preservar bloqueio de produção. Testes de browser específicos ainda pendentes.

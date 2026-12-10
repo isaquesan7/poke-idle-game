@@ -74,7 +74,7 @@ test('reviewed gateway gameplay opt-in forwards the catalog with session and ori
   gateway=createAuthGateway({upstreamOrigin:await listen(upstream),clientOrigin:origin,loopbackTest:true,gameplayEnabled:true,
    issuer:{sign(){throw Error('Gameplay does not sign auth quota proofs');}},resolveTrustedClientIp(){throw Error('Gameplay does not resolve auth subjects');}});
   const entry=await listen(gateway);
-  for(const route of ONLINE_ROUTES.filter(r=>!r.signed&&!['/api/v1/status','/api/v1/me','/api/v1/save','/api/v1/auth/logout'].includes(r.path))){
+  for(const route of ONLINE_ROUTES.filter(r=>r.group!=='league'&&!r.signed&&!['/api/v1/status','/api/v1/me','/api/v1/save','/api/v1/auth/logout'].includes(r.path))){
    const post=route.method==='POST',body=post?'{"fixture":true}':undefined;
    const response=await fetch(entry+route.path,{method:route.method,headers:{Cookie:cookie,'X-Kanto-Proxy-Identity':'forged',...(post?{Origin:origin,'Content-Type':'application/json'}:{})},body});
    assert.equal(response.status,200,route.path);await response.text();
@@ -88,6 +88,10 @@ test('reviewed gateway gameplay opt-in forwards the catalog with session and ori
    if(post){assert.equal(last.headers.origin,origin);assert.equal(last.headers['content-type'],'application/json');}
   }
   const before=seen.length;
+  for(const route of ONLINE_ROUTES.filter(r=>r.group==='league')){
+   const response=await fetch(entry+route.path,{method:route.method,headers:{Cookie:cookie,...(route.method==='POST'?{Origin:origin,'Content-Type':'application/json'}:{})},...(route.method==='POST'?{body:'{}'}:{})});
+   assert.equal(response.status,404,route.path);await response.text();
+  }
   for(const path of ['/api/v1/admin','/api/v1/account/export','/api/v1/region/current?x=1']){
    assert.equal((await fetch(entry+path)).status,404);
   }

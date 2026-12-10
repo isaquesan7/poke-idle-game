@@ -23,6 +23,7 @@ const groups:readonly {id:Group;label:string;icon:string;links:readonly Destinat
  {id:'map',label:'Abrir mapa',icon:'fa-map-location-dot',links:[
   {tab:'regions',label:'Regiões',icon:'fa-map'},
   {tab:'gyms',label:'Ginásios',icon:'fa-medal'},
+  {tab:'league',label:'Liga Pokémon',icon:'fa-crown'},
   {tab:'expedition',label:'Expedição',icon:'fa-compass'},
   {tab:'arena',label:'Arena semanal',icon:'fa-trophy'},
   {tab:'mega',label:'Santuário Mega',icon:'fa-gem'}]}
@@ -30,8 +31,8 @@ const groups:readonly {id:Group;label:string;icon:string;links:readonly Destinat
 function activeGroup(tab:Tab,section:TrainerSection):Group|null{
  return tab==='battle'?'map':groups.find(g=>g.links.some(x=>x.tab===tab&&(tab!=='trainer'||x.trainerSection===section)))?.id??null;
 }
-interface Props{rankedAvailable?:boolean;arenaAvailable?:boolean;megaAvailable?:boolean;masteryAvailable?:boolean;tab:Tab;trainerSection:TrainerSection;pokemonSection:PokemonSection;disabled:(tab:Tab)=>boolean;onNavigate:(destination:Destination)=>void}
-export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onNavigate,masteryAvailable=false,megaAvailable=false,arenaAvailable=false,rankedAvailable=false}:Props){
+interface Props{leagueAvailable?:boolean;rankedAvailable?:boolean;arenaAvailable?:boolean;megaAvailable?:boolean;masteryAvailable?:boolean;tab:Tab;trainerSection:TrainerSection;pokemonSection:PokemonSection;disabled:(tab:Tab)=>boolean;onNavigate:(destination:Destination)=>void}
+export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onNavigate,masteryAvailable=false,megaAvailable=false,arenaAvailable=false,rankedAvailable=false,leagueAvailable=false}:Props){
  const current=activeGroup(tab,trainerSection);
  const [open,setOpen]=useState<Group|null>(current);
  const [mobileOpen,setMobileOpen]=useState(false);
@@ -70,7 +71,7 @@ export function OnlineNavigation({tab,trainerSection,pokemonSection,disabled,onN
       aria-expanded={open===group.id} aria-controls={'nav-'+group.id} onClick={()=>setOpen(old=>old===group.id?null:group.id)}>
       <i className={'fa-solid '+group.icon} aria-hidden="true"/><span>{group.label}</span><i className={'fa-solid '+(open===group.id?'fa-chevron-up':'fa-chevron-down')} aria-hidden="true"/>
     </button>
-    <div id={'nav-'+group.id} hidden={open!==group.id} className={styles.menuChildren}>{group.links.filter(item=>(item.trainerSection!=='mastery'||masteryAvailable)&&(item.tab!=='mega'||megaAvailable)&&(item.tab!=='arena'||arenaAvailable)).map(item=>link(item,true))}</div>
+    <div id={'nav-'+group.id} hidden={open!==group.id} className={styles.menuChildren}>{group.links.filter(item=>(item.trainerSection!=='mastery'||masteryAvailable)&&(item.tab!=='mega'||megaAvailable)&&(item.tab!=='arena'||arenaAvailable)&&(item.tab!=='league'||leagueAvailable)).map(item=>link(item,true))}</div>
   </div>)}
   {rankedAvailable&&link({tab:'ranked',label:'Ranqueadas',icon:'fa-ranking-star'})}
   {link({tab:'shop',label:'Loja',icon:'fa-store'})}

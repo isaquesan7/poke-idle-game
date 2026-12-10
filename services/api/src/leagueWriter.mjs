@@ -68,8 +68,20 @@ export async function writeLeagueAction(pool,params){
     return await rollback(c,{status:'unavailable'});
    if(command.type==='turn'){
     if(attempt.phase!=='battle')return await rollback(c,{status:'unavailable'});
+    const before=visible(attempt.battle);
     const result=core.stepLeagueAttempt(attempt);attempt=result.attempt;
-    lastTurn={log:result.log,frames:result.frames,snapshots:result.snapshots.map(visible)};
+    const snapshots=result.snapshots.map(visible);
+    // Persist only compact visual states and the current duel diary.
+    const entries=result.log.map((line,i)=>({line,before:i===0?before:snapshots[i-1],after:snapshots[i]}));
+    // Older turns need names, not six full fighter snapshots per event.
+    const diary=entries.map(({line,before,after})=>{
+     const m=/^(player|leader)\s+(.+)$/.exec(line);
+     if(!m||!before||!after)return {round:attempt.battle.turn,line};
+     const s=m[1],other=s==='player'?'leader':'player';
+     const name=(v,k)=>v[k].fighters[v[k].activeIndex].name;
+     return {round:attempt.battle.turn,line,side:s,actor:name(before,s),foe:name(before,other),entered:name(after,s)};
+    });
+    lastTurn={log:result.log,frames:result.frames,before,snapshots,diary:[...(old.last_turn?.diary??[]),...diary]};
    }else if(command.type==='continue'){
     if(attempt.phase!=='between')return await rollback(c,{status:'unavailable'});
     attempt=core.advanceLeagueAttempt(attempt);
@@ -102,6 +114,7 @@ export async function readLeagueOverview(pool,accountId){
  if(!uuid(accountId))return {status:'invalid'};
  const q=await pool.query(`SELECT s.revision,s.state,
   (SELECT to_jsonb(a) FROM game_league_attempts a WHERE a.account_id=s.account_id AND a.phase IN ('battle','between')) AS active,
+  (SELECT to_jsonb(a) FROM game_league_attempts a WHERE a.account_id=s.account_id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS latest,
   (SELECT COALESCE(max(jsonb_array_length(a.state->'cleared')),0) FROM game_league_attempts a WHERE a.account_id=s.account_id) AS best,
   (SELECT count(*)::int FROM game_league_attempts a WHERE a.account_id=s.account_id AND a.phase='champion') AS completions,
   (SELECT COALESCE(jsonb_agg(h ORDER BY h.created_at DESC,h.id DESC),'[]'::jsonb) FROM
@@ -119,5 +132,5 @@ export async function readLeagueOverview(pool,accountId){
  return {status:'ok',revision,unlocked:badges.length===core.LEAGUE_BADGE_IDS.length&&core.LEAGUE_BADGE_IDS.every(b=>badges.includes(b)),
   badges:badges.filter(b=>core.LEAGUE_BADGE_IDS.includes(b)).length,
   opponents:core.KANTO_LEAGUE.map(e=>({id:e.id,name:e.name,trainerLevel:e.trainer,team:e.team.map(([speciesId,level])=>({speciesId,level}))})),
-  best:row.best,completions:row.completions,active:row.active?view(row.active):null,history:row.history};
+  best:row.best,completions:row.completions,active:row.active?view(row.active):null,latest:row.latest?view(row.latest):null,history:row.history};
 }
