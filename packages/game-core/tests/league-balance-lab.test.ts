@@ -23,6 +23,7 @@ import {createGymBattleState} from '../src/gyms/gymBattleState.js';
 import type {GymBattleState,GymFighterState} from '../src/gyms/gymBattleState.js';
 import {gymChooseAiAction} from '../src/gyms/gymAiTurn.js';
 import {resolveGymTurn} from '../src/gyms/gymTurn.js';
+import {KANTO_LEAGUE,prepareLeagueOpponent,startLeagueAttempt,stepLeagueAttempt,advanceLeagueAttempt} from '../src/league/kantoLeague.js';
 
 type Trio<T>=readonly [T,T,T];
 const candidates=[
@@ -180,6 +181,26 @@ describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
    }
   }
   console.info('LIGA01_RECUPERACAO '+JSON.stringify(rows));
+ },120_000);
+ it('LIGA02 reproduz exatamente o catálogo e a política de 75% testados',()=>{
+  expect(KANTO_LEAGUE.map(e=>prepareLeagueOpponent(e.id))).toEqual(foes);
+  const {builds}=endgame[0]!;
+  const team=builds.map(b=>endgameCombatant(b,trainer(100,8,true),0)) as unknown as Trio<Combatant>;
+  const slots=team.map((combatant,i)=>({uid:i+1,combatant})) as unknown as Trio<{uid:number;combatant:Combatant}>;
+  let champions=0;
+  for(let i=0;i<32;i++){
+   const seed=(Math.imul(i+1,2654435761)>>>0);
+   let a=startLeagueAttempt(KANTO_GYMS.map(g=>g.id),slots,seed);
+   for(let j=0;j<2560;j++){
+    if(a.phase==='battle')a=stepLeagueAttempt(a).attempt;
+    else if(a.phase==='between')a=advanceLeagueAttempt(a);
+    else break;
+   }
+   expect(['defeated','champion']).toContain(a.phase);
+   expect(a.cleared.length).toBe(run(team,seed,'recover-75'));
+   if(a.phase==='champion'){champions++;expect(a.cleared.length).toBe(5);}
+  }
+  expect(champions).toBeGreaterThan(0);
  },120_000);
  it('mede preparação endgame legal: TMs, Mega, maestria e conjunto Arena',()=>{
   const totals=trainer(100,8,true),rows=[];
