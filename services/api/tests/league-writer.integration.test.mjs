@@ -15,6 +15,8 @@ import {purchaseShopBall} from '../src/shopWriter.mjs';
 import {readArena} from '../src/arenaHttp.mjs';
 import {writeLeagueAction,readLeagueAttempt,readLeagueOverview} from '../src/leagueWriter.mjs';
 import {loadCombatAdapter} from '../src/battlePreview.mjs';
+import {exportAccountData} from '../src/accountPrivacy.mjs';
+import {inspectAccountErasureGraph} from '../src/accountErasureAudit.mjs';
 test('LIGA03A: private attempts, save lock, durable receipt, reload and isolation',async()=>{
  const db=new URL(process.env.DATABASE_URL);
  assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'55432');assert.equal(db.pathname,'/kanto_ci');assert.equal(db.username,'kanto_ci');
@@ -28,7 +30,7 @@ test('LIGA03A: private attempts, save lock, durable receipt, reload and isolatio
   raw.team=[1,2,3];raw.nextUid=4;raw.seen=[4,5,6];raw.caughtSpecies=[4,5,6];
   const create=async()=>{
    const id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['league-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
-   accounts.push(id);save.journal.raw=JSON.stringify(raw);
+   accounts.push(id);await pool.query('INSERT INTO game_profiles(account_id,trainer_name) VALUES($1,$2)',[id,'Liga CI']);save.journal.raw=JSON.stringify(raw);
    await pool.query('INSERT INTO game_saves(account_id,schema_version,revision,state) VALUES($1,2,0,$2::jsonb)',[id,JSON.stringify(save)]);return id;
   };
   const accountId=await create(),other=await create();
@@ -126,5 +128,16 @@ test('LIGA03A: private attempts, save lock, durable receipt, reload and isolatio
   assert.equal((await writeLeagueAction(pool,command('abandon',6,secondId))).status,'applied');
   const released=await setCollectionTeam(pool,{accountId,actionId:randomUUID(),expectedRevision:7,teamUids:[3,2,1]});
   assert.equal(released.status,'set');
+  const exported=await exportAccountData(pool,{accountId});
+  assert.equal(exported.league.length,2);
+  assert.ok(exported.league.every(x=>Object.keys(x).sort().join(',')==='cleared,createdAt,id,phase,updatedAt'));
+  assert.deepEqual(exported.league.find(x=>x.id===secondId).cleared,['lorelei']);
+  assert.deepEqual((await exportAccountData(pool,{accountId:other})).league,[]);
+  const graph=await inspectAccountErasureGraph(pool);
+  assert.ok(graph.coveredTables.includes('game_league_attempts'));
+  assert.ok(!graph.blockers.some(x=>x.includes('game_league_attempts')));
+  // Only delete the disposable fixture, verify actual FK cascade.
+  await pool.query('DELETE FROM game_accounts WHERE id=$1',[accountId]);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM game_league_attempts WHERE account_id=$1',[accountId])).rows[0].n,0);
  }finally{for(const id of accounts)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.query('DROP TABLE IF EXISTS game_league_attempts');await pool.end();}
 });

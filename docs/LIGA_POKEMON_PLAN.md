@@ -99,3 +99,6 @@ GET league/current e POST league/start, turn, continue, abandon. Contrato usa re
 Mapa e regiões exibem Liga somente se API CI responder. Cinco cards, progressão, história, palco compartilhado com reservas, diário acumulado por confronto, câmera, execução automática/pausa e modal de avanço. Recarregar mantém tentativa ativa; recomeçar reprodução não modifica o resultado. Nenhum pagamento fictício. Corrigidas expectativas antigas de CI para preservar bloqueio de produção. Testes de browser específicos ainda pendentes.
 
 - Jornada browser CI adicionada: bloqueio com menos de oito badges, fixture de desbloqueio, cinco cards, início/pausa, reload mobile, turno e abandono. Último frame permanece visível antes da modal, terminal após retomada pode ser exibido. Não há validação visual humana ou publicação ainda.
+
+### LIGA04B — jornada mobile e portabilidade
+CI anterior 5/6 aprovado; navegador falhou em localizar grupo Mapa oculto, corrigido abrindo menu responsivo. Jornada candidata usa turno real com fixture próxima da vitória, pausa, reload, avanço e comparação de HP/SP/KO. Export interno inclui resumo próprio se tabela existe; teste verifica isolamento e exclusão em cascata descartável. Restore e registro de SQL031 ficam para ativação. Economia e título sem efeito definido não foram implementados.

@@ -1533,7 +1533,7 @@ try{
   assert.ok(await arenaPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
   checkpoint('league locked, unlock, start, reload and abandon');
   const leagueRead=async()=>{const q=await arenaPage.request.get(origin+'/api/v1/league/current');assert.equal(q.status(),200);return q.json();};
-  const openLeague=async()=>{await expand(arenaPage,'Abrir mapa');await arenaNav.getByRole('button',{name:'Liga Pokémon',exact:true}).click();await arenaPage.getByTestId('league-screen').waitFor();};
+  const openLeague=async()=>{const menu=arenaPage.getByRole('button',{name:'Abrir menu',exact:true});if(await menu.isVisible())await menu.click();await expand(arenaPage,'Abrir mapa');await arenaNav.getByRole('button',{name:'Liga Pokémon',exact:true}).click();await arenaPage.getByTestId('league-screen').waitFor();};
   await openLeague();
   assert.equal((await leagueRead()).unlocked,false);
   assert.equal(await arenaPage.getByRole('button',{name:'Iniciar tentativa',exact:true}).isDisabled(),true);
@@ -1554,13 +1554,47 @@ try{
   // Stop the local autoplay before checking persistence; a committed turn can
   // finish while the pause button is waiting, but cannot change the team.
   await arenaPage.getByRole('button',{name:'Pausar combate',exact:true}).click();
+  await arenaPage.waitForFunction(()=>{const b=[...document.querySelectorAll('[data-testid="league-battle"] button')].find(e=>e.textContent==='Executar turno');return !!b&&!b.disabled;});
   await arenaPage.reload({waitUntil:'domcontentloaded'});
   await arenaPage.getByTestId('league-screen').waitFor();
   assert.equal((await leagueRead()).active.id,leagueId);
   await arenaPage.getByRole('button',{name:'Continuar combate',exact:true}).waitFor();
   assert.ok(await arenaPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  // Install a near-terminal fixture ONLY in the isolated database. The
+  // actual victory, pause and transition still use the real motor and HTTP.
+  const stored=(await pool.query('SELECT state FROM game_league_attempts WHERE id=$1 AND account_id=$2',[leagueId,registeredId])).rows[0].state;
+  const b=stored.battle;
+  b.player.fighters[0].hp=0;b.player.activeIndex=1;
+  b.leader.fighters[0].hp=0;b.leader.fighters[1].hp=0;b.leader.activeIndex=2;b.leader.fighters[2].hp=1;b.leader.fighters[2].sp=0;
+  // The disposable fixture has already frozen its legitimate Collection
+  // stats. Only test a victory that the actual engine can produce.
+  let winning=null;
+  for(let seed=1;seed<=128;seed++){
+   stored.seed=seed;
+   const candidate=core.stepLeagueAttempt(stored);
+   if(candidate.attempt.phase==='between'){winning=structuredClone(stored);break;}
+  }
+  assert.ok(winning,'League fixture needs a legal winning turn');
+  await pool.query('UPDATE game_league_attempts SET state=$2::jsonb,last_turn=NULL WHERE id=$1',[leagueId,JSON.stringify(winning)]);
+  await arenaPage.reload({waitUntil:'domcontentloaded'});
+  await arenaPage.getByTestId('league-battle').waitFor();
   const leagueTurn=await responseFor(arenaPage,'/api/v1/league/turn',()=>arenaPage.getByRole('button',{name:'Executar turno',exact:true}).click());
   assert.equal(leagueTurn.attempt.id,leagueId);
+  assert.equal(leagueTurn.attempt.phase,'between');
+  const leagueResult=arenaPage.getByRole('dialog',{name:'Resultado · Lorelei'});
+  await leagueResult.getByRole('button',{name:'Parar por aqui',exact:true}).click();
+  assert.equal((await leagueRead()).active.phase,'between');
+  await arenaPage.reload({waitUntil:'domcontentloaded'});
+  const resumed=arenaPage.getByRole('dialog',{name:'Resultado · Lorelei'});
+  const continuedLeague=await responseFor(arenaPage,'/api/v1/league/continue',()=>resumed.getByRole('button',{name:'Continuar para Bruno',exact:true}).click());
+  assert.equal(continuedLeague.attempt.index,1);
+  assert.equal(continuedLeague.attempt.phase,'battle');
+  for(const [i,pokemon] of continuedLeague.attempt.battle.player.fighters.entries()){
+   const before=leagueTurn.attempt.battle.player.fighters[i];
+   assert.equal(pokemon.uid,before.uid);
+   assert.equal(pokemon.hp,before.hp===0?0:pokemon.maxHp);
+   assert.equal(pokemon.sp,before.hp===0?before.sp:pokemon.maxSp);
+  }
   await arenaPage.getByRole('button',{name:'Abandonar tentativa',exact:true}).click();
   await responseFor(arenaPage,'/api/v1/league/abandon',()=>arenaPage.getByRole('dialog',{name:'Abandonar tentativa?'}).getByRole('button',{name:'Confirmar',exact:true}).click());
   assert.equal((await leagueRead()).active,null);
