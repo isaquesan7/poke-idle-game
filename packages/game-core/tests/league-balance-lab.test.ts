@@ -54,20 +54,24 @@ function resolve(initial:GymBattleState,seed:number){
  if(state.outcome==='ongoing')throw Error('Limite de iterações do laboratório excedido');
  return {state,seed};
 }
-type Policy='persistent-status'|'clear-status';
+type Policy='persistent-status'|'clear-status'|'recover-25'|'recover-50'|'recover-75';
+const recovery=(policy:Policy)=>policy==='recover-25'?25:policy==='recover-50'?50:policy==='recover-75'?75:0;
+const restored=(remaining:number,max:number,percent:number)=>Math.min(max,remaining+Math.floor(max*percent/100));
 function carry(initial:GymBattleState,previous:GymBattleState,policy:Policy):GymBattleState{
  if(previous.outcome!=='player-win')throw Error('Avanço inválido');
  const fighters=initial.player.fighters.map((f,i)=>{
   const old=previous.player.fighters[i]!;
   if(old.uid!==f.uid||old.combatant.speciesId!==f.combatant.speciesId)throw Error('Equipe modificada');
-  return {...f,hp:old.hp,sp:old.sp,
+  const percent=recovery(policy);
+  return {...f,hp:old.hp===0?0:restored(old.hp,f.combatant.stats.hp,percent),sp:old.hp===0?old.sp:restored(old.sp,f.maxSp,percent),
    ...(policy==='persistent-status'?{status:old.status,sleepActions:old.sleepActions??0,...(old.toxicStage!==undefined?{toxicStage:old.toxicStage}:{})}:{})};
  }) as unknown as Trio<GymFighterState>;
  const activeIndex=fighters.findIndex(f=>f.hp>0);
  if(activeIndex<0)throw Error('Nenhum sobrevivente');
  for(let i=0;i<3;i++){
-  expect(fighters[i]!.hp).toBe(previous.player.fighters[i]!.hp);
-  expect(fighters[i]!.sp).toBe(previous.player.fighters[i]!.sp);
+  const old=previous.player.fighters[i]!;
+  expect(fighters[i]!.hp).toBe(old.hp===0?0:restored(old.hp,old.combatant.stats.hp,recovery(policy)));
+  expect(fighters[i]!.sp).toBe(old.hp===0?old.sp:restored(old.sp,old.maxSp,recovery(policy)));
  }
  return {...initial,player:{...initial.player,fighters,activeIndex}};
 }
@@ -113,5 +117,22 @@ describe('LIGA01 — proposta de balanceamento, sem alteração no jogo',()=>{
   // Histograms: index = number of consecutive members defeated (0..5).
   // A low win rate is a finding, not a failing invariant or a fabricated success.
   console.info('LIGA01_RESULTADO '+JSON.stringify(rows));
+ },120_000);
+ it('compara recuperação limitada e equipes de endgame sem reviver KO',()=>{
+  const rows=[];
+  for(const [name,ids] of [['Iniciais',[6,3,9]],['Cobertura',[131,135,65]],['Dragão e cobertura',[149,131,135]],['Lendários',[144,145,150]]] as const){
+   const level=100,totals=trainer(level,8,true);
+   const team=ids.map(id=>combatant(id,level,totals)) as unknown as Trio<Combatant>;
+   for(const policy of ['clear-status','recover-25','recover-50','recover-75'] as const){
+    const histogram=Array<number>(6).fill(0);
+    for(let i=0;i<16;i++){
+     const seed=(Math.imul(i+1,2654435761)>>>0);
+     const n=run(team,seed,policy);histogram[n]=(histogram[n]??0)+1;
+    }
+    expect(histogram.reduce((a,b)=>a+b,0)).toBe(16);
+    rows.push({team:name,level,policy,histogram});
+   }
+  }
+  console.info('LIGA01_RECUPERACAO '+JSON.stringify(rows));
  },120_000);
 });
