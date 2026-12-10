@@ -80,3 +80,8 @@ export {prepareRankedBattle,resolvePreparedRankedBattle,prepareRankedTeam} from 
 export {rankedRatingChange,rankedDivision,rankedSeason,rankedMatchEligible,RANKED_INITIAL_RATING,RANKED_LIMITS} from '../progression/rankedRating.js';
 
 export {applyRankedSeasonReward,rankedSeasonReward,rankedAchievements,RANKED_ACHIEVEMENTS} from '../progression/rankedRewards.js';
+
+// LIGA03A private CI-only writer adapter.
+export {prepareOnlineLeagueAttempt} from './serverLeaguePreparation.js';
+export {stepLeagueAttempt,advanceLeagueAttempt,abandonLeagueAttempt} from '../league/kantoLeague.js';
+export {LEAGUE_BADGE_IDS} from './serverLeaguePreparation.js';

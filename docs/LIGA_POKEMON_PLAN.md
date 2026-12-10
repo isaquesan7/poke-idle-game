@@ -85,3 +85,6 @@ Recomendação técnica: 100% do HP/SP máximo dos sobreviventes entre vitórias
 
 ### Decisão de recuperação — continuidade autorizada pelo proprietário
 O proprietário respondeu “perfeito, pode seguir” à recomendação de recuperação integral. Interpretado como aprovação de 100% HP/SP dos sobreviventes entre duelos, sem reviver KO, com limpeza de status/voláteis e reset das cotas. Núcleo LIGA02 e testes de recuperação/paridade ajustados à política de 100%; fixture real de 32 seeds de iniciais Mega sem set deve reproduzir 5 conquistas verificadas no CI anterior. Níveis, elencos e IA mantidos. Nenhuma aprovação inferida para valores de moedas/XP ou efeito do título. Regressão do novo HEAD obrigatória antes de merge; LIGA03 deve manter payouts desativados até decisão econômica explícita.
+
+### LIGA03A — persistência privada candidata
+SQL031 não registrada; armazenamento próprio com tentativa ativa única, exclusão em cascata, save lock e receipt transacional. Start deriva trio e oito insígnias do save canônico; turn/continue/abandon só aceitam ID e revisão, nunca HP, seed ou resultado do cliente. Guarda último turno e permite releitura; economia inalterada. Writer exclusivamente NODE_ENV=test, não exposto. Guardas recíprocos e testes de continuidade real, histórico, revisão de privacidade/restore e aprovação econômica ainda necessários antes de qualquer ativação.

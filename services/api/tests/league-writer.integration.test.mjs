@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import pg from 'pg';
+import {firstSave} from '../src/initialAdventure.mjs';
+import {writeLeagueAction,readLeagueAttempt} from '../src/leagueWriter.mjs';
+import {loadCombatAdapter} from '../src/battlePreview.mjs';
+test('LIGA03A: private attempts, save lock, durable receipt, reload and isolation',async()=>{
+ const db=new URL(process.env.DATABASE_URL);
+ assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'55432');assert.equal(db.pathname,'/kanto_ci');assert.equal(db.username,'kanto_ci');
+ assert.equal(process.env.NODE_ENV,'test');
+ const pool=new pg.Pool({connectionString:db.href}),accounts=[];
+ try{
+  await pool.query(await readFile(new URL('../sql/031_league_attempts.sql',import.meta.url),'utf8'));
+  const core=await loadCombatAdapter();
+  const save=firstSave('Liga CI',4,1740000000000),raw=JSON.parse(save.journal.raw);
+  raw.roster=Array.from({length:3},(_,i)=>({...structuredClone(raw.roster[0]),uid:i+1,pokemonId:6,level:100,moveName:'ember'}));
+  raw.team=[1,2,3];raw.nextUid=4;raw.seen=[4,5,6];raw.caughtSpecies=[4,5,6];
+  const create=async()=>{
+   const id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['league-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
+   accounts.push(id);save.journal.raw=JSON.stringify(raw);
+   await pool.query('INSERT INTO game_saves(account_id,schema_version,revision,state) VALUES($1,2,0,$2::jsonb)',[id,JSON.stringify(save)]);return id;
+  };
+  const accountId=await create(),other=await create();
+  const command=(type,rev,attemptId)=>({accountId,expectedRevision:rev,actionId:randomUUID(),command:{type,...(attemptId?{attemptId}:{})}});
+  assert.equal((await writeLeagueAction(pool,command('start',0))).status,'locked');
+  raw.badges=core.LEAGUE_BADGE_IDS.slice();save.journal.raw=JSON.stringify(raw);
+  await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[accountId,JSON.stringify(save)]);
+  const forged=command('start',0);forged.command.seed=1;
+  assert.equal((await writeLeagueAction(pool,forged)).status,'invalid');
+  const start=command('start',0);
+  const race=await Promise.all([writeLeagueAction(pool,start),writeLeagueAction(pool,start)]);
+  assert.deepEqual(race.map(x=>x.status).sort(),['applied','duplicate']);
+  const applied=race.find(x=>x.status==='applied'),id=applied.attempt.id;
+  assert.equal(applied.revision,1);assert.equal(applied.attempt.phase,'battle');
+  assert.deepEqual(applied.attempt.battle.player.fighters.map(f=>f.uid),[1,2,3]);
+  assert.equal(Object.hasOwn(applied.attempt,'seed'),false);
+  assert.equal((await readLeagueAttempt(pool,other,id)).status,'missing');
+  assert.equal((await writeLeagueAction(pool,command('start',1))).status,'busy');
+  assert.equal((await writeLeagueAction(pool,command('continue',1,id))).status,'unavailable');
+  const turn=command('turn',1,id);
+  const turnRace=await Promise.all([writeLeagueAction(pool,turn),writeLeagueAction(pool,turn)]);
+  assert.deepEqual(turnRace.map(x=>x.status).sort(),['applied','duplicate']);
+  const step=turnRace.find(x=>x.status==='applied');
+  const reloaded=await readLeagueAttempt(pool,accountId,id);
+  assert.deepEqual(reloaded.attempt,step.attempt);
+  assert.equal(step.attempt.lastTurn.log.length,step.attempt.lastTurn.frames.length);
+  assert.equal((await writeLeagueAction(pool,command('turn',1,id))).status,'stale');
+  const end=await writeLeagueAction(pool,command('abandon',2,id));
+  assert.equal(end.status,'applied');assert.equal(end.attempt.phase,'abandoned');
+  const final=(await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[accountId])).rows[0];
+  assert.equal(Number(final.revision),3);assert.equal(final.state.journal.raw,save.journal.raw);
+  assert.equal(Number((await pool.query("SELECT count(*) AS n FROM game_action_receipts WHERE account_id=$1 AND kind LIKE 'league-%'",[accountId])).rows[0].n),3);
+  assert.equal((await writeLeagueAction(pool,command('start',3))).status,'applied');
+ }finally{for(const id of accounts)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.query('DROP TABLE IF EXISTS game_league_attempts');await pool.end();}
+});

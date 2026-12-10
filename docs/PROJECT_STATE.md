@@ -3027,3 +3027,8 @@ Removida integralmente a camada GYM-03A de compatibilidade pré-lançamento por 
 
 ## LIGA02 — recuperação integral aprovada para candidata
 - Continuidade autorizada pelo proprietário após recomendação de 100% HP/SP dos sobreviventes. Constante, teste unitário e comparação com laboratório atualizados para 100%; sem reviver KO, sem mudar elencos/IA, status e cotas reiniciam ao avançar. Paridade de 32 seeds deve reproduzir 5 conquistas dos iniciais Mega sem set (CI anterior 148789546794). Economia ainda não aprovada. CI do novo HEAD obrigatório; próximo LIGA03 persistência autoritativa (sem payout até decisão explícita), sem merge/deploy nesta revisão.
+
+
+## LIGA03A — persistência privada candidata
+- LIGA02 HEAD 483e5ad: CI 48441245929/925/907 SUCCESS. Recuperação 100% validada; seguir sem repetir laboratório.
+- SQL031 candidata, não registrada no migrador: tabela de tentativas com FK e índice parcial único ativo por conta. Writer privado NODE_ENV=test com lock da save, revisão/receipt genérico, comandos start/turn/continue/abandon, RNG interno, snapshots congelados derivados da Coleção canônica e projeção sem seed. Salva cada turno e último diário/frames; leitura isolada por conta. Raw/economia intactos, sem payout. Teste PG18 isolado aplica/remove SQL031 e verifica gate, corrida de start/turn, retry, reload, revisão, isolamento e abandono. Não expor HTTP ou aplicar em produção: próximos guards recíprocos (writers existentes), histórico/projeção, validação de transição real entre membros e revisão de erasure/restore antes da migração, depois UI. CI do novo HEAD obrigatório.
