@@ -1,3 +1,4 @@
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 import {arenaActivityBlocks} from './arenaActivity.mjs';
 /** ONLINE-01C-23B2A — PRIVATE Collection team composer.
  *
@@ -105,7 +106,7 @@ export async function setCollectionTeam(pool,{
        raw.lastBattle?.captureStatus==='available')
       return await rollback(client,{status:'busy'});
 
-    if(await arenaActivityBlocks(client,save.journal.raw))return await rollback(client,{status:'busy'});
+    if(await leagueActivityBlocks(client,accountId)||await arenaActivityBlocks(client,save.journal.raw))return await rollback(client,{status:'busy'});
 
     // The one—and only—gameplay modification: ordered Collection team.
     const nextRevision=revision+1;

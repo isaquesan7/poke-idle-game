@@ -1,3 +1,4 @@
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 import {arenaActivityBlocks} from './arenaActivity.mjs';
 /** Private PostgreSQL evolution writer: no HTTP, no test-kit action. */
 import {loadCombatAdapter} from './battlePreview.mjs';
@@ -25,6 +26,7 @@ export async function evolvePokemon(pool,params){
   const busy=await c.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved')
    OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
   if(busy.rows[0].busy)return await rollback(c,{status:'busy'});
+  if(await leagueActivityBlocks(c,accountId))return await rollback(c,{status:'busy'});
   if(await arenaActivityBlocks(c,save.journal.raw))return await rollback(c,{status:'busy-arena'});
   const core=await loadCombatAdapter();
   const result=core.applyOnlineEvolution(save.journal.raw,pokemonUid,targetSpeciesId);

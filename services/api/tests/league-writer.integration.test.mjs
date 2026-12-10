@@ -4,7 +4,16 @@ import {randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
 import {firstSave} from '../src/initialAdventure.mjs';
-import {writeLeagueAction,readLeagueAttempt} from '../src/leagueWriter.mjs';
+import {setCollectionTeam} from '../src/collectionTeam.mjs';
+import {reserveEncounter} from '../src/encounterReservation.mjs';
+import {reserveNextGym} from '../src/gymReservation.mjs';
+import {applyExpeditionCommand} from '../src/expeditionWriter.mjs';
+import {trainPokemon} from '../src/pokemonTrainingWriter.mjs';
+import {applyTrainerInvestment} from '../src/trainerInvestment.mjs';
+import {writeArenaAction} from '../src/arenaWriter.mjs';
+import {purchaseShopBall} from '../src/shopWriter.mjs';
+import {readArena} from '../src/arenaHttp.mjs';
+import {writeLeagueAction,readLeagueAttempt,readLeagueOverview} from '../src/leagueWriter.mjs';
 import {loadCombatAdapter} from '../src/battlePreview.mjs';
 test('LIGA03A: private attempts, save lock, durable receipt, reload and isolation',async()=>{
  const db=new URL(process.env.DATABASE_URL);
@@ -39,6 +48,27 @@ test('LIGA03A: private attempts, save lock, durable receipt, reload and isolatio
   assert.equal((await readLeagueAttempt(pool,other,id)).status,'missing');
   assert.equal((await writeLeagueAction(pool,command('start',1))).status,'busy');
   assert.equal((await writeLeagueAction(pool,command('continue',1,id))).status,'unavailable');
+  const checkBusy=async(rev)=>{
+   const base=()=>({accountId,actionId:randomUUID(),expectedRevision:rev});
+   const calls=[
+    ()=>setCollectionTeam(pool,{...base(),teamUids:[3,2,1]}),
+    ()=>reserveEncounter(pool,{...base(),regionId:1}),
+    ()=>reserveNextGym(pool,base()),
+    ()=>applyExpeditionCommand(pool,{...base(),kind:'start',regionId:1}),
+    ()=>trainPokemon(pool,{...base(),pokemonUid:2,increments:{attack:1}}),
+    ()=>applyTrainerInvestment(pool,{...base(),stat:'attack'}),
+    ()=>writeArenaAction(pool,{...base(),command:{type:'start'}}),
+    ()=>purchaseShopBall(pool,{...base(),ballId:'poke-ball',quantity:1})
+   ];
+   for(const call of calls)assert.equal((await call()).status,'busy');
+   assert.equal((await readArena(pool,accountId)).busy,true);
+  };
+  await checkBusy(1);
+  const firstOverview=await readLeagueOverview(pool,accountId);
+  assert.equal(firstOverview.status,'ok');assert.equal(firstOverview.unlocked,true);
+  assert.equal(firstOverview.active.id,id);assert.equal(firstOverview.best,0);
+  assert.equal(firstOverview.history.length,1);
+  assert.deepEqual((await readLeagueOverview(pool,other)).history,[]);
   const turn=command('turn',1,id);
   const turnRace=await Promise.all([writeLeagueAction(pool,turn),writeLeagueAction(pool,turn)]);
   assert.deepEqual(turnRace.map(x=>x.status).sort(),['applied','duplicate']);
@@ -52,6 +82,49 @@ test('LIGA03A: private attempts, save lock, durable receipt, reload and isolatio
   const final=(await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[accountId])).rows[0];
   assert.equal(Number(final.revision),3);assert.equal(final.state.journal.raw,save.journal.raw);
   assert.equal(Number((await pool.query("SELECT count(*) AS n FROM game_action_receipts WHERE account_id=$1 AND kind LIKE 'league-%'",[accountId])).rows[0].n),3);
-  assert.equal((await writeLeagueAction(pool,command('start',3))).status,'applied');
+  const overview=await readLeagueOverview(pool,accountId);
+  assert.equal(overview.active,null);assert.equal(overview.history[0].phase,'abandoned');
+  const next=await writeLeagueAction(pool,command('start',3));
+  assert.equal(next.status,'applied');
+  // Disposable near-terminal fixture: use a real winning motor turn, then
+  // test the persisted between/continue boundary. Not a full-playthrough claim.
+  const secondId=next.attempt.id;
+  const stored=(await pool.query('SELECT state FROM game_league_attempts WHERE id=$1',[secondId])).rows[0].state;
+  const b=stored.battle;
+  b.player.fighters[0].hp=0;
+  b.player.activeIndex=1;
+  b.leader.fighters[0].hp=0;b.leader.fighters[1].hp=0;b.leader.activeIndex=2;
+  b.leader.fighters[2].hp=1;
+  // Find a deterministic legal winning turn using the actual engine, not a
+  // forged outcome. The fixture is directly installed only in isolated PG.
+  let won=null;
+  for(let seed=1;seed<=64;seed++){
+   stored.seed=seed;
+   const candidate=core.stepLeagueAttempt(stored);
+   if(candidate.attempt.phase==='between'){won=structuredClone(stored);break;}
+  }
+  assert.ok(won,'near-terminal fixture must have a legal winning turn');
+  await pool.query('UPDATE game_league_attempts SET state=$2::jsonb WHERE id=$1',[secondId,JSON.stringify(won)]);
+  const victory=await writeLeagueAction(pool,command('turn',4,secondId));
+  assert.equal(victory.status,'applied');assert.equal(victory.attempt.phase,'between');
+  assert.deepEqual(victory.attempt.cleared,['lorelei']);
+  await checkBusy(5);
+  assert.equal((await readLeagueOverview(pool,accountId)).best,1);
+  const advance=command('continue',5,secondId);
+  const advancedRace=await Promise.all([writeLeagueAction(pool,advance),writeLeagueAction(pool,advance)]);
+  assert.deepEqual(advancedRace.map(x=>x.status).sort(),['applied','duplicate']);
+  const advanced=advancedRace.find(x=>x.status==='applied');
+  assert.equal(advanced.attempt.index,1);assert.equal(advanced.attempt.phase,'battle');
+  for(const [i,f] of advanced.attempt.battle.player.fighters.entries()){
+   const before=victory.attempt.battle.player.fighters[i];
+   assert.equal(f.uid,before.uid);
+   assert.equal(f.hp,before.hp===0?0:f.maxHp);
+   assert.equal(f.sp,before.hp===0?before.sp:f.maxSp);
+  }
+  assert.equal((await writeLeagueAction(pool,command('continue',6,secondId))).status,'unavailable');
+  assert.equal((await readLeagueOverview(pool,accountId)).history.length,2);
+  assert.equal((await writeLeagueAction(pool,command('abandon',6,secondId))).status,'applied');
+  const released=await setCollectionTeam(pool,{accountId,actionId:randomUUID(),expectedRevision:7,teamUids:[3,2,1]});
+  assert.equal(released.status,'set');
  }finally{for(const id of accounts)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.query('DROP TABLE IF EXISTS game_league_attempts');await pool.end();}
 });

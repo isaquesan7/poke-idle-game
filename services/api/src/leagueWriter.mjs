@@ -4,6 +4,7 @@
  */
 import {randomUUID,randomInt} from 'node:crypto';
 import {loadCombatAdapter} from './battlePreview.mjs';
+import {disposableOnlineDatabase} from './onlineFeatureGate.mjs';
 import {arenaActivityBlocks} from './arenaActivity.mjs';
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
 const natural=v=>Number.isSafeInteger(v)&&v>=0;
@@ -26,7 +27,7 @@ function valid(p){
   ['turn','continue','abandon'].includes(cmd.type)&&keys(cmd)==='attemptId,type'&&uuid(cmd.attemptId);
 }
 export async function writeLeagueAction(pool,params){
- if(process.env.NODE_ENV!=='test')return {status:'unavailable'};
+ if(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase())return {status:'unavailable'};
  if(!valid(params))return {status:'invalid'};
  const {accountId,actionId,expectedRevision,command}=params,c=await pool.connect();
  try{
@@ -46,7 +47,7 @@ export async function writeLeagueAction(pool,params){
   if(command.type!=='abandon'){
    const busy=await c.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved')
     OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
-   if(busy.rows[0].busy||source.expedition!==null||await arenaActivityBlocks(c,save.journal.raw))
+   if(busy.rows[0].busy||source.expedition!==null||source.pendingRegionalLoot!=null||source.pendingExpeditionLoot!=null||await arenaActivityBlocks(c,save.journal.raw))
     return await rollback(c,{status:'busy'});
   }
   const core=await loadCombatAdapter();
@@ -88,8 +89,33 @@ export async function writeLeagueAction(pool,params){
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }
 export async function readLeagueAttempt(pool,accountId,attemptId){
- if(process.env.NODE_ENV!=='test')return {status:'unavailable'};
+ if(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase())return {status:'unavailable'};
  if(!uuid(accountId)||!uuid(attemptId))return {status:'invalid'};
  const found=await pool.query('SELECT * FROM game_league_attempts WHERE account_id=$1 AND id=$2',[accountId,attemptId]);
  return found.rowCount?{status:'ok',attempt:view(found.rows[0])}:{status:'missing'};
+}
+
+/** One PostgreSQL statement, coherent save revision and account-owned history.
+ * Only a bounded summary leaves the server, never persisted RNG or combatants. */
+export async function readLeagueOverview(pool,accountId){
+ if(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase())return {status:'unavailable'};
+ if(!uuid(accountId))return {status:'invalid'};
+ const q=await pool.query(`SELECT s.revision,s.state,
+  (SELECT to_jsonb(a) FROM game_league_attempts a WHERE a.account_id=s.account_id AND a.phase IN ('battle','between')) AS active,
+  (SELECT COALESCE(max(jsonb_array_length(a.state->'cleared')),0) FROM game_league_attempts a WHERE a.account_id=s.account_id) AS best,
+  (SELECT count(*)::int FROM game_league_attempts a WHERE a.account_id=s.account_id AND a.phase='champion') AS completions,
+  (SELECT COALESCE(jsonb_agg(h ORDER BY h.created_at DESC,h.id DESC),'[]'::jsonb) FROM
+   (SELECT id,phase,state->'cleared' AS cleared,created_at,updated_at FROM game_league_attempts
+    WHERE account_id=s.account_id ORDER BY created_at DESC,id DESC LIMIT 20) h) AS history
+  FROM game_saves s WHERE s.account_id=$1`,[accountId]);
+ if(!q.rowCount)return {status:'missing-save'};
+ const row=q.rows[0],revision=Number(row.revision),save=row.state;
+ if(!natural(revision)||save?.schemaVersion!==2||save.revision!==revision||save.journal?.revision!==revision||
+  typeof save.journal.raw!=='string')return {status:'invalid-save'};
+ let source;try{source=JSON.parse(save.journal.raw);}catch{return {status:'invalid-save'};}
+ if(!record(source))return {status:'invalid-save'};
+ const core=await loadCombatAdapter();
+ const badges=Array.isArray(source.badges)?source.badges:[];
+ return {status:'ok',revision,unlocked:badges.length===core.LEAGUE_BADGE_IDS.length&&core.LEAGUE_BADGE_IDS.every(b=>badges.includes(b)),
+  best:row.best,completions:row.completions,active:row.active?view(row.active):null,history:row.history};
 }
