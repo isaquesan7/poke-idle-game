@@ -67,3 +67,18 @@ As duas políticas sem recuperação produziram os mesmos histogramas neste conj
 
 ### Comparação adicional solicitada pelo proprietário — 100% de recuperação
 Incluir 100% HP/SP dos sobreviventes (status limpos, KO preservado) na mesma matriz endgame, mesmos três trios, dois tiers de set, 32 seeds, total de 192 novas tentativas. Comparar diretamente com 75%, sem alterar a constante candidata do núcleo LIGA02 até obter evidência e decisão do proprietário. Nenhuma recuperação/recompensa em runtime publicado.
+
+
+### Quarta rodada real — recuperação de 100% (CI 48440197313 / job 148789546794)
+HEAD a43c196084880b8ffca46d6abb48be2b6b74bb40: Foundation 48440197313, PG18 48440197301 e D044 48440197274 SUCCESS. Mesma matriz endgame, 192 novas tentativas de 100% (32 seeds por trio/tier), 960 no total entre cinco políticas. Conclusões 0/192, 0/192, 2/192, 6/192, 11/192 para 0/25/50/75/100%, respectivamente. A taxa de 100% (5,7%) não implica equilíbrio definitivo.
+
+| Equipe | Bônus Arena | Histograma 75% (0–5 vitórias) | Histograma 100% (0–5 vitórias) |
+| --- | ---: | --- | --- |
+| Iniciais Mega | 0 | 0,0,0,6,25,1 | 0,0,0,1,26,5 |
+| Iniciais Mega | +10 | 0,0,0,1,30,1 | 0,0,0,0,32,0 |
+| Dragão e cobertura | 0 | 0,28,1,2,1,0 | 0,28,0,3,1,0 |
+| Dragão e cobertura | +10 | 0,27,4,0,1,0 | 0,23,4,2,2,1 |
+| Lendários | 0 | 0,0,28,0,3,1 | 0,0,28,0,2,2 |
+| Lendários | +10 | 0,0,27,0,2,3 | 0,0,27,0,2,3 |
+
+Recomendação técnica: 100% do HP/SP máximo dos sobreviventes entre vitórias, limpar status e voláteis, reiniciar cotas, nunca reviver KO. A diferença de resultados entre builds e tiers não é monotônica, pois o motor e as decisões da IA mudam com o estado; a amostra não prova que o bônus prejudica jogadores. Blue é gargalo para iniciais Mega; Bruno para dragão/cobertura; Agatha para lendários. Não modificar IA/elencos por estes dados isolados. Manter a constante candidata 75% no núcleo até decisão do proprietário sobre 100%; em caso de aprovação, sincronizar constante, testes de paridade e documentação antes da persistência. Valores econômicos ainda aguardam aprovação. PR #381 continua draft, sem merge, deploy ou migração. Não repetir a matriz já concluída apenas para obter os mesmos resultados.
