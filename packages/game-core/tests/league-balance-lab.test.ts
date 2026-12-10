@@ -4,6 +4,8 @@
  * an invented damage formula. The diagnostic is not a proof of win rate.
  */
 import {describe,it,expect} from 'vitest';
+// Node test runner supplies console; keep the portable core free of DOM/Node ambient types.
+declare const console: {info(message:string):void};
 import type {Combatant} from '../src/combat/kantoBattle.js';
 import {kantoSpecies} from '../src/catalog/kantoSpecies.js';
 import {KANTO_GYMS,KANTO_GYM_MASTER_TITLE_STATS} from '../src/gyms/kantoGyms.js';
