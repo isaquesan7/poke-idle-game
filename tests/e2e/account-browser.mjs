@@ -86,14 +86,15 @@ async function responseFor(page,route,click){
 try{
   assert.equal(process.env.GITHUB_ACTIONS,'true');
   await pool.query(readFileSync(new URL('../../services/api/sql/027_regional_turn_binding.sql',import.meta.url),'utf8'));
+  await pool.query(readFileSync(new URL('../../services/api/sql/031_league_attempts.sql',import.meta.url),'utf8'));
   const api=launch(process.execPath,['services/api/src/server.mjs'],{
     NODE_ENV:'test',ONLINE_REGISTRATION_ENABLED:'true',
     ACCOUNT_MAIL_MODE:'off',PORT:String(apiPort),APP_ORIGIN:origin,
-    WILD_CI_ENTROPY_HEX:'42'.repeat(32),ONLINE_REGIONAL_EXPANSION_CI_ONLY:'true',ONLINE_GYM_PORTAL_CI_ONLY:'true',ONLINE_EXPEDITION_CI_ONLY:'true',ONLINE_SHOP_CI_ONLY:'true',ONLINE_MOVES_CI_ONLY:'true',ONLINE_POKEDEX_CI_ONLY:'true',ONLINE_TRAINER_LOADOUT_CI_ONLY:'true',ONLINE_EVOLUTION_CI_ONLY:'true',ONLINE_POKEMON_TRAINING_CI_ONLY:'true',ONLINE_TM_CI_ONLY:'true',ONLINE_MEGA_CI_ONLY:'true',ONLINE_ARENA_CI_ONLY:'true',ONLINE_MASTERY_CI_ONLY:'true',
+    WILD_CI_ENTROPY_HEX:'42'.repeat(32),ONLINE_REGIONAL_EXPANSION_CI_ONLY:'true',ONLINE_GYM_PORTAL_CI_ONLY:'true',ONLINE_EXPEDITION_CI_ONLY:'true',ONLINE_SHOP_CI_ONLY:'true',ONLINE_MOVES_CI_ONLY:'true',ONLINE_POKEDEX_CI_ONLY:'true',ONLINE_TRAINER_LOADOUT_CI_ONLY:'true',ONLINE_EVOLUTION_CI_ONLY:'true',ONLINE_POKEMON_TRAINING_CI_ONLY:'true',ONLINE_TM_CI_ONLY:'true',ONLINE_MEGA_CI_ONLY:'true',ONLINE_ARENA_CI_ONLY:'true',ONLINE_LEAGUE_CI_ONLY:'true',ONLINE_MASTERY_CI_ONLY:'true',
     GYM_HMAC_ACTIVE_KEY_ID:'browser-ci',GYM_HMAC_KEYRING_JSON:JSON.stringify({'browser-ci':Buffer.alloc(32,91).toString('base64')})
   });
   const web=launch(process.execPath,['server.mjs'],{
-    PORT:String(webPort),ONLINE_GYM_PORTAL_CI_ONLY:'true',ONLINE_EXPEDITION_CI_ONLY:'true',ONLINE_SHOP_CI_ONLY:'true',ONLINE_MOVES_CI_ONLY:'true',ONLINE_POKEDEX_CI_ONLY:'true',ONLINE_TRAINER_LOADOUT_CI_ONLY:'true',ONLINE_EVOLUTION_CI_ONLY:'true',ONLINE_POKEMON_TRAINING_CI_ONLY:'true',ONLINE_TM_CI_ONLY:'true',ONLINE_MEGA_CI_ONLY:'true',ONLINE_ARENA_CI_ONLY:'true',ONLINE_MASTERY_CI_ONLY:'true',ONLINE_API_INTERNAL_URL:'http://127.0.0.1:'+apiPort+'/'
+    PORT:String(webPort),ONLINE_GYM_PORTAL_CI_ONLY:'true',ONLINE_EXPEDITION_CI_ONLY:'true',ONLINE_SHOP_CI_ONLY:'true',ONLINE_MOVES_CI_ONLY:'true',ONLINE_POKEDEX_CI_ONLY:'true',ONLINE_TRAINER_LOADOUT_CI_ONLY:'true',ONLINE_EVOLUTION_CI_ONLY:'true',ONLINE_POKEMON_TRAINING_CI_ONLY:'true',ONLINE_TM_CI_ONLY:'true',ONLINE_MEGA_CI_ONLY:'true',ONLINE_ARENA_CI_ONLY:'true',ONLINE_LEAGUE_CI_ONLY:'true',ONLINE_MASTERY_CI_ONLY:'true',ONLINE_API_INTERNAL_URL:'http://127.0.0.1:'+apiPort+'/'
   });
   const closed=launch(process.execPath,['server.mjs'],{
     PORT:String(closedPort),ONLINE_API_INTERNAL_URL:''
@@ -1530,6 +1531,40 @@ try{
   await fragmentModal.getByRole('button',{name:'Cancelar',exact:true}).click();
   await arenaPage.setViewportSize({width:390,height:844});
   assert.ok(await arenaPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  checkpoint('league locked, unlock, start, reload and abandon');
+  const leagueRead=async()=>{const q=await arenaPage.request.get(origin+'/api/v1/league/current');assert.equal(q.status(),200);return q.json();};
+  const openLeague=async()=>{await expand(arenaPage,'Abrir mapa');await arenaNav.getByRole('button',{name:'Liga Pokémon',exact:true}).click();await arenaPage.getByTestId('league-screen').waitFor();};
+  await openLeague();
+  assert.equal((await leagueRead()).unlocked,false);
+  assert.equal(await arenaPage.getByRole('button',{name:'Iniciar tentativa',exact:true}).isDisabled(),true);
+  assert.equal(await arenaPage.getByTestId(/^league-opponent-/).count(),5);
+  const leagueSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
+  const leagueRaw=JSON.parse(leagueSave.journal.raw);
+  const core=await import(process.env.CORE_BUNDLE_PATH);
+  leagueRaw.badges=core.LEAGUE_BADGE_IDS.slice();
+  leagueSave.journal.raw=JSON.stringify(leagueRaw);
+  await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(leagueSave)]);
+  await arenaPage.reload({waitUntil:'domcontentloaded'});
+  await arenaPage.getByRole('heading',{name:'Seu centro de comando'}).waitFor();
+  await openLeague();
+  assert.equal((await leagueRead()).unlocked,true);
+  const leagueStart=await responseFor(arenaPage,'/api/v1/league/start',()=>arenaPage.getByRole('button',{name:'Iniciar tentativa',exact:true}).click());
+  const leagueId=leagueStart.attempt.id;
+  await arenaPage.getByTestId('league-battle').getByTestId('battle-stage').waitFor();
+  // Stop the local autoplay before checking persistence; a committed turn can
+  // finish while the pause button is waiting, but cannot change the team.
+  await arenaPage.getByRole('button',{name:'Pausar combate',exact:true}).click();
+  await arenaPage.reload({waitUntil:'domcontentloaded'});
+  await arenaPage.getByTestId('league-screen').waitFor();
+  assert.equal((await leagueRead()).active.id,leagueId);
+  await arenaPage.getByRole('button',{name:'Continuar combate',exact:true}).waitFor();
+  assert.ok(await arenaPage.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+  const leagueTurn=await responseFor(arenaPage,'/api/v1/league/turn',()=>arenaPage.getByRole('button',{name:'Executar turno',exact:true}).click());
+  assert.equal(leagueTurn.attempt.id,leagueId);
+  await arenaPage.getByRole('button',{name:'Abandonar tentativa',exact:true}).click();
+  await responseFor(arenaPage,'/api/v1/league/abandon',()=>arenaPage.getByRole('dialog',{name:'Abandonar tentativa?'}).getByRole('button',{name:'Confirmar',exact:true}).click());
+  assert.equal((await leagueRead()).active,null);
+  assert.equal((await leagueRead()).history[0].phase,'abandoned');
   await arenaPage.close();
   }
 

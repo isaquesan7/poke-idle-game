@@ -24,8 +24,9 @@ export function LeagueScreen({view,busy,teamCount,blocked,onAction,onRefresh,onC
  const key=attempt?attempt.id+':'+attempt.index+':'+attempt.battle.round:'';
  const last=attempt?.lastTurn;
  const total=last?.frames.length??0;
- const step=reveal.key===key?Math.min(total,reveal.count):0;
- const playing=total>step;
+ const revealed=reveal.key===key?reveal.count:0;
+ const step=Math.min(total,revealed);
+ const playing=total>0&&revealed<=total;
  const display=playing?(step===0?last?.before:last?.snapshots[step-1])??attempt?.battle:attempt?.battle;
  const frame=playing&&step>0?last?.frames[step-1]??null:null;
  const own=display?.player,enemy=display?.leader;
@@ -34,11 +35,12 @@ export function LeagueScreen({view,busy,teamCount,blocked,onAction,onRefresh,onC
  const resultKey=attempt?attempt.id+':'+attempt.index+':'+attempt.phase:'';
  const terminal=attempt?.phase==='defeated'||attempt?.phase==='champion';
  const resultOpen=!!attempt&&!playing&&dismissed!==resultKey&&(attempt.phase==='between'||terminal);
- useBattleCamera(stageRef,!!view.active&&view.active.phase==='battle',attempt?.id+':'+attempt?.index,key+':'+step);
- useEffect(()=>{if(!playing)return;const t=window.setTimeout(()=>setReveal({key,count:step+1}),350);return()=>window.clearTimeout(t);},[key,step,playing]);
+ useBattleCamera(stageRef,!!view.active&&view.active.phase==='battle',attempt?attempt.id+':'+attempt.index:'',key+':'+step);
+ useEffect(()=>{if(!playing)return;const t=window.setTimeout(()=>setReveal({key,count:revealed+1}),350);return()=>window.clearTimeout(t);},[key,revealed,playing]);
  async function act(command:LeagueCommand){
   if(lock.current||busy)return false;
   lock.current=true;
+  if(command.type==='turn'||command.type==='continue')setShowLatest(true);
   try{const ok=await onAction(command,view.revision);if(!ok)setAuto(false);return ok;}
   catch{setAuto(false);return false;}finally{lock.current=false;}
  }

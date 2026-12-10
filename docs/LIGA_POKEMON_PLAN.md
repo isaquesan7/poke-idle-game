@@ -97,3 +97,5 @@ GET league/current e POST league/start, turn, continue, abandon. Contrato usa re
 
 ### LIGA04A — interface candidata
 Mapa e regiões exibem Liga somente se API CI responder. Cinco cards, progressão, história, palco compartilhado com reservas, diário acumulado por confronto, câmera, execução automática/pausa e modal de avanço. Recarregar mantém tentativa ativa; recomeçar reprodução não modifica o resultado. Nenhum pagamento fictício. Corrigidas expectativas antigas de CI para preservar bloqueio de produção. Testes de browser específicos ainda pendentes.
+
+- Jornada browser CI adicionada: bloqueio com menos de oito badges, fixture de desbloqueio, cinco cards, início/pausa, reload mobile, turno e abandono. Último frame permanece visível antes da modal, terminal após retomada pode ser exibido. Não há validação visual humana ou publicação ainda.
