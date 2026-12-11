@@ -108,3 +108,5 @@ Primeira vitória: Lorelei 30.000/2.000, Bruno 35.000/2.500, Agatha 40.000/3.000
 
 ### LIGA06A — ativação privada candidata
 LIGA05 seis workflows verdes. Migração SQL031 via manutenção explícita --league-homologation no API isolado, nunca default/public release. Startup exige checksum e schema, Web e gateway opt-in separado, apenas contas convidadas. Guards recíprocos e sync afinidade durante tentativa. CI novo e restore real ainda necessários; sem alteração no Railway.
+
+- Prova candidata adicional: teste transacional até Blue (fixtures próximas do fim), prêmio único e equipar título; dump/restore isolado com 31 migrations e tentativa ativa restaurada. Aguardar CI antes de ativar serviços.

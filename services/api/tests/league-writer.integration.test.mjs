@@ -144,7 +144,44 @@ test('LIGA03A: private attempts, save lock, durable receipt, reload and isolatio
   assert.equal(repeat.status,'applied');assert.equal(repeat.attempt.phase,'between');
   assert.deepEqual(repeat.attempt.lastTurn.reward,{opponentId:'lorelei',first:false,coins:0,trainerXp:0,titleUnlocked:false});
   assert.equal(JSON.parse((await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[accountId])).rows[0].state.journal.raw).coins,rewarded.coins);
-  assert.equal((await writeLeagueAction(pool,command('abandon',10,repeatId))).status,'applied');
+  // Exercise every remaining real terminal turn and transaction, without
+  // claiming this near-terminal fixture represents a naturally won playthrough.
+  let rev=10;
+  for(let index=1;index<5;index++){
+   const opened=await writeLeagueAction(pool,command('continue',rev++,repeatId));
+   assert.equal(opened.status,'applied');assert.equal(opened.attempt.index,index);
+   const fixture=(await pool.query('SELECT state FROM game_league_attempts WHERE id=$1',[repeatId])).rows[0].state;
+   const enemy=fixture.battle.leader;
+   enemy.fighters[0].hp=0;enemy.fighters[1].hp=0;enemy.activeIndex=2;
+   enemy.fighters[2].hp=1;enemy.fighters[2].sp=0;
+   let legal=null;
+   for(let seed=1;seed<=128;seed++){
+    fixture.seed=seed;
+    const candidate=core.stepLeagueAttempt(fixture);
+    if(candidate.attempt.phase===(index===4?'champion':'between')){legal=structuredClone(fixture);break;}
+   }
+   assert.ok(legal,'fixture needs a legal winning turn at index '+index);
+   await pool.query('UPDATE game_league_attempts SET state=$2::jsonb WHERE id=$1',[repeatId,JSON.stringify(legal)]);
+   const cmd=command('turn',rev++,repeatId);
+   const responses=await Promise.all([writeLeagueAction(pool,cmd),writeLeagueAction(pool,cmd)]);
+   assert.deepEqual(responses.map(x=>x.status).sort(),['applied','duplicate']);
+   const result=responses.find(x=>x.status==='applied');
+   assert.equal(result.attempt.lastTurn.reward.first,true);
+   assert.equal(result.attempt.lastTurn.reward.titleUnlocked,index===4);
+  }
+  const completed=await readLeagueOverview(pool,accountId);
+  assert.equal(completed.completions,1);assert.equal(completed.active,null);
+  assert.equal(completed.best,5);assert.equal(completed.championTitleUnlocked,true);
+  assert.ok(completed.opponents.every(o=>o.reward.paid));
+  const wonSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[accountId])).rows[0].state;
+  const wonRaw=JSON.parse(wonSave.journal.raw);
+  assert.equal(wonRaw.coins,raw.coins+250000);
+  assert.deepEqual(wonRaw.leaguePaid,['lorelei','bruno','agatha','lance','blue']);
+  assert.ok(wonRaw.rankedTitles.includes('league-kanto-champion'));
+  const title=core.onlineInventoryProjection(wonSave.journal.raw).titles.find(t=>t.id==='league-kanto-champion');
+  assert.deepEqual(title.stats,{hp:5,attack:5,defense:5,specialAttack:5,specialDefense:5,speed:5});
+  assert.equal(title.directPokemon,true);
+  assert.equal(core.applyOnlineTrainerLoadout(wonSave.journal.raw,{kind:'title',titleId:'league-kanto-champion'}).status,'ok');
   const exported=await exportAccountData(pool,{accountId});
   assert.equal(exported.league.length,3);
   assert.ok(exported.league.every(x=>Object.keys(x).sort().join(',')==='cleared,createdAt,id,phase,updatedAt'));
