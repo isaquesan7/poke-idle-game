@@ -50,19 +50,26 @@ export type ArenaOffer={id:string;kind:'tm'|'stone'|'gear'|'fragment';itemId:str
 export type ArenaShopView={balance:number;busy:boolean;gearRemaining:number;offers:ArenaOffer[]};
 export type ArenaModeView={mode?:ArenaMode;activeMode?:ArenaMode|null;totalEarned?:number;startMs:number;endMs:number;balance:number;earned:number;cap:number;paidThrough:number;nextFloor:number|null;complete:boolean;busy:boolean;teamEligible:boolean;run:{id:string;team:number[];cleared:number;defeated?:number[]}|null;team:{uid:number;speciesId:number;level:number;defeated?:boolean;megaForm?:KantoMegaFormId}[];opponents:{floor:number;speciesId:number;name:string;level:number;guardian:boolean;types:string[];tmIds:string[];megaForm?:KantoMegaFormId;effectTmId?:string;points:number;paid:boolean}[];lastDuel:ArenaDuel|null};
 export type ArenaView=ArenaModeView & {shop?:ArenaShopView;revision:number;serverNowMs:number;hard?:ArenaModeView};
-export interface OnlineViews {ranked?:RankedView|null;arena?:ArenaView|null;mega?:MegaView|null;machines?:MachineView|null;mastery?:MasteryView|null;inventory:InventoryView|null;shop:ShopView|null;expedition:ExpeditionView|null;expeditionClock:ServerClockSample|null;region:RegionView|null;gym:GymView|null}
+export type LeagueFighter=Actor&{uid:number|null;name:string;level:number};
+export type LeagueParty={activeIndex:number;fighters:LeagueFighter[]};
+export type LeagueVisual={round:number;outcome:string;player:LeagueParty;leader:LeagueParty};
+export type LeagueDiaryLine={round:number;line:string;side?:'player'|'leader';actor?:string;foe?:string;entered?:string};
+export type LeagueAttemptView={id:string;phase:'battle'|'between'|'defeated'|'champion'|'abandoned';index:number;cleared:string[];battle:LeagueVisual;lastTurn:{log:string[];frames:KantoBattleVisualFrame[];before:LeagueVisual;snapshots:LeagueVisual[];diary:LeagueDiaryLine[];reward:{opponentId:string;first:boolean;coins:number;trainerXp:number;titleUnlocked:boolean}|null}|null};
+export type LeagueView={revision:number;unlocked:boolean;badges:number;best:number;completions:number;championTitleUnlocked:boolean;opponents:{id:string;name:string;trainerLevel:number;reward:{coins:number;trainerXp:number;paid:boolean};team:{speciesId:number;level:number}[]}[];active:LeagueAttemptView|null;latest:LeagueAttemptView|null;history:{id:string;phase:LeagueAttemptView['phase'];cleared:string[];created_at:string;updated_at:string}[]};
+export type LeagueCommand={type:'start'}|{type:'turn'|'continue'|'abandon';attemptId:string};
+export interface OnlineViews {league?:LeagueView|null;ranked?:RankedView|null;arena?:ArenaView|null;mega?:MegaView|null;machines?:MachineView|null;mastery?:MasteryView|null;inventory:InventoryView|null;shop:ShopView|null;expedition:ExpeditionView|null;expeditionClock:ServerClockSample|null;region:RegionView|null;gym:GymView|null}
 export async function readOnlineViews(revision:number):Promise<OnlineViews>{
  async function load<T>(path:string):Promise<T|null>{try{const r=await get(path);if(!r.ok)return null;const v=await r.json();return v?.status==='ok'&&v.revision===revision?v as T:null;}catch{return null;}}
  const expeditionRequest=load<ExpeditionView>('expedition/current').then(expedition=>({expedition,expeditionClock:expedition?{serverNowMs:expedition.serverNowMs,receivedAt:performance.now()}:null}));
- const [inventory,shop,expeditionResult,region,gym,mastery,machines,mega,arena,ranked]=await Promise.all([load<InventoryView>('inventory/current'),load<ShopView>('shop/current'),expeditionRequest,load<RegionView>('region/current'),load<GymView>('gym/current'),load<MasteryView>('mastery/current'),load<MachineView>('tm/current'),load<MegaView>('mega/current'),load<ArenaView>('arena/current'),readRankedView()]);
- return {inventory,shop,...expeditionResult,region,gym,mastery,machines,mega,arena,ranked};
+ const [inventory,shop,expeditionResult,region,gym,mastery,machines,mega,arena,ranked,league]=await Promise.all([load<InventoryView>('inventory/current'),load<ShopView>('shop/current'),expeditionRequest,load<RegionView>('region/current'),load<GymView>('gym/current'),load<MasteryView>('mastery/current'),load<MachineView>('tm/current'),load<MegaView>('mega/current'),load<ArenaView>('arena/current'),readRankedView(),load<LeagueView>('league/current')]);
+ return {inventory,shop,...expeditionResult,region,gym,mastery,machines,mega,arena,ranked,league};
 }
-export async function sendOnlineCommand(path:'inventory/loadout'|'shop/purchase'|'mastery/research'|'tm/teach'|'mega/challenge'|'mega/evolve'|'arena/start'|'arena/challenge'|'arena/abandon'|'arena/purchase',fields:Record<string,unknown>,revision:number){
+export async function sendOnlineCommand(path:'inventory/loadout'|'shop/purchase'|'mastery/research'|'tm/teach'|'mega/challenge'|'mega/evolve'|'arena/start'|'arena/challenge'|'arena/abandon'|'arena/purchase'|'league/start'|'league/turn'|'league/continue'|'league/abandon',fields:Record<string,unknown>,revision:number){
  const r=await post(path,{...fields,actionId:crypto.randomUUID(),expectedRevision:revision});
  // Consume the complete server receipt before triggering a new refresh.
  const receipt=await r.json();
  if(!r.ok)return false;
- if(path==='mastery/research'||path==='tm/teach'||path==='mega/challenge'||path==='mega/evolve'||path.startsWith('arena/'))return receipt?.status==='applied'&&receipt.revision===revision+1;
+ if(path==='mastery/research'||path==='tm/teach'||path==='mega/challenge'||path==='mega/evolve'||path.startsWith('arena/')||path.startsWith('league/'))return receipt?.status==='applied'&&receipt.revision===revision+1;
  if(path==='shop/purchase'&&Array.isArray(fields.items))return receipt?.status==='purchased'&&receipt.revision===revision+1&&Array.isArray(receipt.purchase?.items)&&receipt.purchase.items.length>0;
  return true;
 }

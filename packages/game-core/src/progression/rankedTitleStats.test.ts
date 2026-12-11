@@ -10,5 +10,9 @@ describe('ranked direct title bonuses',()=>{
   expect(rankedTitleBonus('ranked-season-champion',ids)).toEqual({});
   expect(rankedTitleBonus('toString',ids)).toEqual({});
   expect(base).toEqual(zeroStats());
+  const champion='league-kanto-champion';
+  expect(applyRankedTitleStats(base,champion,[champion],true)).toEqual({hp:5,attack:5,defense:5,specialAttack:5,specialDefense:5,speed:5});
+  expect(applyRankedTitleStats(base,champion,[],true)).toEqual(base);
+  expect(applyRankedTitleStats(base,champion,[champion],false)).toEqual(base);
  });
 });

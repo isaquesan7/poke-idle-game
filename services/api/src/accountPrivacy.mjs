@@ -29,10 +29,24 @@ export async function exportAccountData(pool,{accountId}={}){
        ORDER BY created_at,id LIMIT $2`,[accountId,maxReceipts+1]);
     if(receipts.rows.length>maxReceipts)
       throw new Error('Export exceeds safe receipt limit; requires paginated review');
+    // Optional candidate schema: preserve the baseline export before SQL031
+    // activation. Return only personal progress and timestamps, not combat
+    // seeds, private snapshots, RNG, or any other account's records.
+    const hasLeague=(await client.query("SELECT to_regclass('public.game_league_attempts') IS NOT NULL AS present")).rows[0].present;
+    let league=null;
+    if(hasLeague){
+      const attempts=await client.query(`SELECT id,phase,state->'cleared' AS cleared,
+        created_at,updated_at FROM public.game_league_attempts
+        WHERE account_id=$1 ORDER BY created_at,id LIMIT $2`,[accountId,maxReceipts+1]);
+      if(attempts.rows.length>maxReceipts)
+        throw new Error('League export exceeds safe attempt limit; requires paginated review');
+      league=attempts.rows.map(a=>({id:a.id,phase:a.phase,cleared:a.cleared,createdAt:a.created_at,updatedAt:a.updated_at}));
+    }
     await client.query('COMMIT');
     return {
       format:'poke-account-portability-draft-v1',
-      coverage:'profile, gameplay save and action receipts only; NOT complete LGPD export',
+      coverage:hasLeague?'profile, gameplay save, action receipts and League progress; NOT complete LGPD export':'profile, gameplay save and action receipts only; NOT complete LGPD export',
+      ...(hasLeague?{league}:{}),
       account:{id:account.id,email:account.email,
         emailVerifiedAt:account.email_verified_at,
         createdAt:account.created_at,updatedAt:account.updated_at},

@@ -1,3 +1,4 @@
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 import {loadCombatAdapter} from './battlePreview.mjs';
 import {arenaActivityBlocks} from './arenaActivity.mjs';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v);
@@ -28,7 +29,7 @@ export async function claimRankedReward(pool,{accountId,season,expectedRevision}
   if(!shop)return await rollback(c,'invalid-save');
   const busy=(await c.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved')
    OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId])).rows[0].busy;
-  if(shop.busy||busy||await arenaActivityBlocks(c,save.journal.raw))return await rollback(c,'busy');
+  if(shop.busy||busy||await leagueActivityBlocks(c,accountId)||await arenaActivityBlocks(c,save.journal.raw))return await rollback(c,'busy');
   const payout=core.applyRankedSeasonReward(save.journal.raw,standing.rating,standing.wins+standing.losses+standing.draws);
   if(payout.status!=='ok')return await rollback(c,payout.status);
   const nextRevision=revision+1,next={...save,revision:nextRevision,journal:{...save.journal,revision:nextRevision,raw:payout.raw}};

@@ -1,3 +1,4 @@
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 import {randomUUID} from 'node:crypto';
 /** Private PostgreSQL shop writer; no route or release flag in 23F9A. */
 import {loadCombatAdapter} from './battlePreview.mjs';
@@ -23,7 +24,7 @@ export async function purchaseShopBall(pool,params){
    save.journal?.revision!==revision||typeof save.journal.raw!=='string')return await rollback(c,{status:'invalid-save'});
   const busy=await c.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved')
    OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
-  if(busy.rows[0].busy)return await rollback(c,{status:'busy'});
+  if(busy.rows[0].busy||await leagueActivityBlocks(c,accountId))return await rollback(c,{status:'busy'});
   const core=await loadCombatAdapter();
   const projection=core.onlineShopProjection(save.journal.raw);
   if(!projection)return await rollback(c,{status:'invalid-save'});
@@ -56,7 +57,7 @@ export async function purchaseShopGear(pool,params){
   if(row.schema_version!==2||save?.schemaVersion!==2||save.revision!==revision||save.journal?.revision!==revision||typeof save.journal.raw!=='string')return await rollback(c,{status:'invalid-save'});
   const busy=await c.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved')
    OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
-  if(busy.rows[0].busy)return await rollback(c,{status:'busy'});
+  if(busy.rows[0].busy||await leagueActivityBlocks(c,accountId))return await rollback(c,{status:'busy'});
   const core=await loadCombatAdapter(),projection=core.onlineShopProjection(save.journal.raw);
   if(!projection)return await rollback(c,{status:'invalid-save'});
   if(projection.busy)return await rollback(c,{status:'busy'});
@@ -87,7 +88,7 @@ export async function purchaseShopCart(pool,params){
   if(row.schema_version!==2||save?.schemaVersion!==2||save.revision!==revision||save.journal?.revision!==revision||typeof save.journal.raw!=='string')return await rollback(c,{status:'invalid-save'});
   const busy=await c.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved')
    OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
-  if(busy.rows[0].busy)return await rollback(c,{status:'busy'});
+  if(busy.rows[0].busy||await leagueActivityBlocks(c,accountId))return await rollback(c,{status:'busy'});
   const core=await loadCombatAdapter(),projection=core.onlineShopProjection(save.journal.raw);
   if(!projection)return await rollback(c,{status:'invalid-save'});
   if(projection.busy)return await rollback(c,{status:'busy'});

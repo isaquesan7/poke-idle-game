@@ -1,3 +1,4 @@
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 /** Private weekly Arena commands. Never register as a public route until
  * cross-activity guards and HTTP authorization are complete.
  * All commands serialize on the existing per-account save lock.
@@ -61,7 +62,7 @@ export async function writeArenaAction(pool,params){
   if(!natural(nowMs))return await rollback(c,{status:'invalid-clock'});
   const busy=await c.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved')
    OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
-  if(busy.rows[0].busy&&command.type!=='abandon')return await rollback(c,{status:'busy'});
+  if((busy.rows[0].busy||await leagueActivityBlocks(c,accountId))&&command.type!=='abandon')return await rollback(c,{status:'busy'});
   const core=await loadCombatAdapter();
   const mode=command.mode??'normal';
   const view=core.onlineArenaProgress(save.journal.raw,nowMs,mode);

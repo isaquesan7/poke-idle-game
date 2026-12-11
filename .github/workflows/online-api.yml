@@ -99,6 +99,18 @@ jobs:
         run: node --test services/api/tests/regional-extension.integration.test.mjs
       - name: Ranked match candidate on disposable PostgreSQL
         run: node --test services/api/tests/ranked-matches.integration.test.mjs
+      - name: League attempt candidate on disposable PostgreSQL (unregistered SQL031)
+        run: node --test --test-concurrency=1 services/api/tests/league-writer.integration.test.mjs services/api/tests/league-http.integration.test.mjs
+      - name: League migration ledger and actual isolated backup/restore
+        run: |
+          set -euo pipefail
+          node services/api/tests/league-restore-drill.mjs seed
+          docker run --rm --network host -e PGPASSWORD=ci_only_not_production postgres:18-alpine pg_dump -h 127.0.0.1 -p 55432 -U kanto_ci -d kanto_ci_restore -Fc > "$RUNNER_TEMP/kanto-league.dump"
+          test -s "$RUNNER_TEMP/kanto-league.dump"
+          docker run --rm --network host -e PGPASSWORD=ci_only_not_production postgres:18-alpine psql -h 127.0.0.1 -p 55432 -U kanto_ci -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE kanto_ci_league_restore'
+          docker run --rm -i --network host -e PGPASSWORD=ci_only_not_production postgres:18-alpine pg_restore -h 127.0.0.1 -p 55432 -U kanto_ci -d kanto_ci_league_restore --no-owner --no-acl < "$RUNNER_TEMP/kanto-league.dump"
+          node services/api/tests/league-restore-drill.mjs verify
+          rm -f "$RUNNER_TEMP/kanto-league.dump"
       - name: Build separate API image and verify isolation
         run: |
           docker build -f services/api/Dockerfile -t kanto-online-api .

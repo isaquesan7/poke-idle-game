@@ -1,3 +1,4 @@
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 /** Read-only private projection. Authenticated route adapter, CI-only until complete release. */
 import {ciOnlineFeatureEnabled} from './onlineFeatureGate.mjs';
 export function arenaHttpEnabled(env=process.env){return ciOnlineFeatureEnabled('ONLINE_ARENA_CI_ONLY',env);}
@@ -17,6 +18,7 @@ export async function readArena(pool,accountId){
  if(!view||!hard)return {status:'invalid-save'};
  const shop=core.onlineArenaShopProjection(save.journal.raw,Number(row.ms));
  if(!shop)return {status:'invalid-save'};
+ row.busy=row.busy||await leagueActivityBlocks(pool,accountId);
  const state=JSON.parse(save.journal.raw);
  const last=state.lastArenaDuel??state.lastArenaAction?.result?.duel;
  return {status:'ok',revision,serverNowMs:Number(row.ms),...view,busy:row.busy||view.busy,

@@ -1,3 +1,4 @@
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 import {arenaActivityBlocks} from './arenaActivity.mjs';
 /** ONLINE-01C-6: first server-authoritative action.
  * A confirmed distribution is applied in one transaction and revision.
@@ -78,7 +79,7 @@ export async function applyTrainerInvestment(pool,{accountId,actionId,expectedRe
     let raw;
     try{raw=JSON.parse(save.journal.raw);}catch{await client.query('ROLLBACK');return {status:'invalid'};}
     if(raw?.expedition!=null){await client.query('ROLLBACK');return {status:'busy'};}
-    if(await arenaActivityBlocks(client,save.journal.raw)){await client.query('ROLLBACK');return {status:'busy'};}
+    if(await leagueActivityBlocks(client,accountId)||await arenaActivityBlocks(client,save.journal.raw)){await client.query('ROLLBACK');return {status:'busy'};}
     const applied=single?investTrainerPoint(save,stat):investTrainerBatch(save,increments);
     if(applied.status!=='ok'){
       await client.query('ROLLBACK');return {status:applied.status};

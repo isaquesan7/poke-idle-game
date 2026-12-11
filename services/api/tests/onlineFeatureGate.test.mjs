@@ -13,7 +13,7 @@ import {masteryHttpEnabled} from '../src/masteryHttp.mjs';
 import {megaHttpEnabled} from '../src/megaHttp.mjs';
 import {machineHttpEnabled} from '../src/machineHttp.mjs';
 import {arenaHttpEnabled} from '../src/arenaHttp.mjs';
-const fns=[expeditionHttpEnabled,shopHttpEnabled,movesHttpEnabled,evolutionHttpEnabled,pokemonTrainingHttpEnabled,pokedexHttpEnabled,trainerLoadoutHttpEnabled,machineHttpEnabled,megaHttpEnabled,arenaHttpEnabled,env=>ciOnlineFeatureEnabled('ONLINE_RANKED_CI_ONLY',env),masteryHttpEnabled,gymPortalEnabled];
+const fns=[expeditionHttpEnabled,shopHttpEnabled,movesHttpEnabled,evolutionHttpEnabled,pokemonTrainingHttpEnabled,pokedexHttpEnabled,trainerLoadoutHttpEnabled,machineHttpEnabled,megaHttpEnabled,arenaHttpEnabled,env=>ciOnlineFeatureEnabled('ONLINE_RANKED_CI_ONLY',env),masteryHttpEnabled,env=>ciOnlineFeatureEnabled('ONLINE_LEAGUE_CI_ONLY',env),gymPortalEnabled];
 const base={NODE_ENV:'test',ONLINE_REGISTRATION_ENABLED:'true',DATABASE_URL:'postgresql://kanto_ci:fixture@127.0.0.1:55432/kanto_ci'};
 test('D6G: every feature is individually opt-in only in the disposable CI database',()=>{
  assert.equal(CI_FEATURE_FLAGS.length,fns.length);
