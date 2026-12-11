@@ -299,6 +299,15 @@ test('private homologation: isolated deployment only, owner and invited guests, 
  let rankedTables={matches:true,standings:true,rewards:true};
  const rankedPool={query:async(sql,args)=>sql.includes('game_schema_migrations')&&args?.[0]?.includes(RANKED_MIGRATIONS[0])?{rows:rankedRows}:sql.includes('game_ranked_matches')?{rows:[rankedTables]}:groupPool.query(sql)};
  assert.deepEqual(await productionReleaseState(rankedPool,rankedEnv,{now}),{savesEnabled:true,registrationEnabled:false,privateHomologation:true,rankedEnabled:true});
+ const {LEAGUE_MIGRATIONS}=await import('../src/releaseActivation.mjs');
+ const leagueHashes=await releaseMigrationChecksums(LEAGUE_MIGRATIONS);
+ const leagueRows=LEAGUE_MIGRATIONS.map(name=>({name,checksum:leagueHashes[name]}));
+ const leagueTables={attempts:true,active_index:true,cascade:true};
+ const leaguePool={query:async(sql,args)=>sql.includes('game_schema_migrations')&&args?.[0]?.includes(LEAGUE_MIGRATIONS[0])?{rows:leagueRows}:sql.includes('game_league_attempts')?{rows:[leagueTables]}:rankedPool.query(sql,args)};
+ const leagueEnv={...rankedEnv,ONLINE_LEAGUE_HOMOLOGATION_ENABLED:'true'};
+ assert.deepEqual(await productionReleaseState(leaguePool,leagueEnv,{now}),{savesEnabled:true,registrationEnabled:false,privateHomologation:true,rankedEnabled:true,leagueEnabled:true});
+ leagueTables.cascade=false;await assert.rejects(productionReleaseState(leaguePool,leagueEnv,{now}),/League schema not ready/);leagueTables.cascade=true;
+ leagueRows[0].checksum='0'.repeat(64);await assert.rejects(productionReleaseState(leaguePool,leagueEnv,{now}),/League migration not applied/);
  rankedTables.rewards=false;
  await assert.rejects(productionReleaseState(rankedPool,rankedEnv,{now}),/Ranked schema not ready/);
  rankedTables.rewards=true;

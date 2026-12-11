@@ -4,7 +4,7 @@
  */
 import {createServer,request as httpRequest} from 'node:http';
 import {request as httpsRequest} from 'node:https';
-import {onlineRoute} from '../services/api/src/onlineRoutePolicy.mjs';
+import {onlineRoute,privateHomologationRole} from '../services/api/src/onlineRoutePolicy.mjs';
 
 const paths=new Set(['/api/v1/auth/register','/api/v1/auth/verify',
   '/api/v1/auth/login','/api/v1/auth/request-reset','/api/v1/auth/confirm-reset']);
@@ -20,7 +20,7 @@ function routeFor(raw,gameplayEnabled){
   if(raw===logout)return {path:raw,kind:'logout'};
   // Only the shared allowlist; the API still authenticates and owns every action.
   const gameRoute=gameplayEnabled?onlineRoute(raw):null;
-  if(gameRoute?.group==='league'&&(process.env.NODE_ENV!=='test'||process.env.ONLINE_LEAGUE_CI_ONLY!=='true'))return null;
+  if(gameRoute?.group==='league'&&!((process.env.NODE_ENV==='test'&&process.env.ONLINE_LEAGUE_CI_ONLY==='true')||(privateHomologationRole('gateway')&&process.env.ONLINE_LEAGUE_HOMOLOGATION_ENABLED==='true')))return null;
   if(gameRoute&&!gameRoute.signed)return {path:raw,kind:gameRoute.method==='POST'?'game-write':'game-read'};
   // Verification/reset landing is static. Never forward bearer query values
   // into upstream URL/logs; browser retains its own URL for existing JS.

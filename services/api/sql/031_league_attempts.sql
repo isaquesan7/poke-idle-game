@@ -1,5 +1,5 @@
--- LIGA03A candidate only. Apply manually on disposable PostgreSQL CI.
--- Not registered in migrate.mjs; no public API or payouts.
+-- LIGA06: disposable CI or explicit --league-homologation maintenance only.
+-- Never part of default or public release migrations.
 CREATE TABLE game_league_attempts (
  id uuid PRIMARY KEY,
  account_id uuid NOT NULL REFERENCES game_accounts(id) ON DELETE CASCADE,

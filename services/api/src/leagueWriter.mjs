@@ -1,9 +1,10 @@
-/** LIGA05: private PostgreSQL candidate. Authenticated CI only; no production migration.
+/** LIGA06: private PostgreSQL League, gated by isolated homologation or disposable CI.
  * First victory reward and attempt are committed atomically.
  * Serialize commands on the same account save lock as all other writers.
  */
 import {randomUUID,randomInt} from 'node:crypto';
 import {loadCombatAdapter} from './battlePreview.mjs';
+import {leagueHomologationEnabled} from './homologation.mjs';
 import {disposableOnlineDatabase} from './onlineFeatureGate.mjs';
 import {arenaActivityBlocks} from './arenaActivity.mjs';
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
@@ -27,7 +28,7 @@ function valid(p){
   ['turn','continue','abandon'].includes(cmd.type)&&keys(cmd)==='attemptId,type'&&uuid(cmd.attemptId);
 }
 export async function writeLeagueAction(pool,params){
- if(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase())return {status:'unavailable'};
+ if(!leagueHomologationEnabled()&&(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase()))return {status:'unavailable'};
  if(!valid(params))return {status:'invalid'};
  const {accountId,actionId,expectedRevision,command}=params,c=await pool.connect();
  try{
@@ -107,7 +108,7 @@ export async function writeLeagueAction(pool,params){
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
 }
 export async function readLeagueAttempt(pool,accountId,attemptId){
- if(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase())return {status:'unavailable'};
+ if(!leagueHomologationEnabled()&&(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase()))return {status:'unavailable'};
  if(!uuid(accountId)||!uuid(attemptId))return {status:'invalid'};
  const found=await pool.query('SELECT * FROM game_league_attempts WHERE account_id=$1 AND id=$2',[accountId,attemptId]);
  return found.rowCount?{status:'ok',attempt:view(found.rows[0])}:{status:'missing'};
@@ -116,7 +117,7 @@ export async function readLeagueAttempt(pool,accountId,attemptId){
 /** One PostgreSQL statement, coherent save revision and account-owned history.
  * Only a bounded summary leaves the server, never persisted RNG or combatants. */
 export async function readLeagueOverview(pool,accountId){
- if(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase())return {status:'unavailable'};
+ if(!leagueHomologationEnabled()&&(process.env.NODE_ENV!=='test'||!disposableOnlineDatabase()))return {status:'unavailable'};
  if(!uuid(accountId))return {status:'invalid'};
  const q=await pool.query(`SELECT s.revision,s.state,
   (SELECT to_jsonb(a) FROM game_league_attempts a WHERE a.account_id=s.account_id AND a.phase IN ('battle','between')) AS active,

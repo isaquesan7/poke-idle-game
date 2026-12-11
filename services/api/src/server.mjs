@@ -499,8 +499,8 @@ const server=createServer(async(req,res)=>{
       return json(res,['applied','replay','ok'].includes(result.status)?200:result.status==='invalid'?400:result.status==='missing'?404:409,result);
     }
     if(onlineRouteGroup(pathname,'league')){
-      // Explicit CI-only boundary even if the reviewed release enables saves.
-      if(!ciOnlineFeatureEnabled('ONLINE_LEAGUE_CI_ONLY'))return json(res,503,{error:'Liga Pokémon em preparação'});
+      // Only verified startup schema + private opt-in, or disposable CI.
+      if(!enabled||(!release.leagueEnabled&&!ciOnlineFeatureEnabled('ONLINE_LEAGUE_CI_ONLY')))return json(res,503,{error:'Liga Pokémon em preparação'});
       const read=pathname.endsWith('/current');
       if(req.method!==(read?'GET':'POST')||req.url!==pathname)return json(res,400,{error:'Requisição inválida'});
       if(!read)requireSameOrigin(req);

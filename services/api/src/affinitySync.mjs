@@ -6,6 +6,7 @@ import {readRankedRewards} from './rankedRewards.mjs';
  */
 import {randomUUID} from 'node:crypto';
 import {loadCombatAdapter} from './battlePreview.mjs';
+import {leagueActivityBlocks} from './leagueActivity.mjs';
 import {arenaActivityBlocks} from './arenaActivity.mjs';
 export async function readSaveWithAffinity(pool,accountId){
  const client=await pool.connect();
@@ -27,7 +28,7 @@ export async function readSaveWithAffinity(pool,accountId){
   const changed=titles.length!==previous.length;
   if(!due&&!changed){await client.query('COMMIT');return row;}
   const active=await client.query(`SELECT EXISTS(SELECT 1 FROM game_encounter_reservations WHERE account_id=$1 AND status='reserved') OR EXISTS(SELECT 1 FROM game_gym_reservations WHERE account_id=$1 AND status='reserved') AS busy`,[accountId]);
-  if(active.rows[0].busy||await arenaActivityBlocks(client,save.journal.raw)){await client.query('COMMIT');return row;}
+  if(active.rows[0].busy||await arenaActivityBlocks(client,save.journal.raw)||await leagueActivityBlocks(client,accountId)){await client.query('COMMIT');return row;}
   // Repair timestamps from certified account-owned payouts, not account creation time.
   const history=await client.query(`SELECT battle_snapshot->'activePokemon'->>'uid' AS uid,
     floor(extract(epoch from max(COALESCE(battle_turn_paid_at,battle_paid_at)))*1000)::bigint AS ms

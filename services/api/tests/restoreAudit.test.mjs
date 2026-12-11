@@ -42,3 +42,14 @@ test('23D4: garbage, duplicate migrations and invalid counts cannot pass',()=>{
   assert.ok(r.blockers.includes('aggregate_counts_invalid'));
   assert.equal(JSON.stringify(r).includes('password'),false);
 });
+
+test('LIGA06: explicit League restore requires ledger, table and count',()=>{
+ const x=valid();x.requireLeague=true;x.expectedMigrationCount=26;
+ x.migrations.push({name:'031_league_attempts.sql',checksum:'b'.repeat(64)});
+ x.tables.push('game_league_attempts');x.counts.game_league_attempts=2;
+ assert.equal(summarizeRestoreAudit(x).pass,true);
+ assert.equal(summarizeRestoreAudit(x).counts.leagueAttempts,2);
+ x.tables.pop();assert.ok(summarizeRestoreAudit(x).blockers.includes('required_tables_missing'));
+ x.migrations.pop();assert.ok(summarizeRestoreAudit(x).blockers.includes('league_migration_missing'));
+ delete x.counts.game_league_attempts;assert.ok(summarizeRestoreAudit(x).blockers.includes('league_counts_invalid'));
+});

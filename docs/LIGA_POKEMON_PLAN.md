@@ -105,3 +105,6 @@ CI anterior 5/6 aprovado; navegador falhou em localizar grupo Mapa oculto, corri
 
 ### LIGA05 — economia aprovada pelo proprietário
 Primeira vitória: Lorelei 30.000/2.000, Bruno 35.000/2.500, Agatha 40.000/3.000, Lance 45.000/3.500, Blue 100.000/8.000 (moedas/XP treinador). Total 250.000/19.000. Campeão de Kanto: +5 a cada atributo diretamente nos Pokémon da equipe, somente equipado; primeira vitória Blue. Não acumula com outro título. Recompensas atômicas com estado, revisão e actionId; leaguePaid prefixo canônico. Campo rankedTitles histórico reutilizado para títulos diretos; não é conquista PvP e não altera catálogo de achievements ranqueadas. Não conceder XP Pokémon/drops. CI-only até validação e ativação explícita.
+
+### LIGA06A — ativação privada candidata
+LIGA05 seis workflows verdes. Migração SQL031 via manutenção explícita --league-homologation no API isolado, nunca default/public release. Startup exige checksum e schema, Web e gateway opt-in separado, apenas contas convidadas. Guards recíprocos e sync afinidade durante tentativa. CI novo e restore real ainda necessários; sem alteração no Railway.

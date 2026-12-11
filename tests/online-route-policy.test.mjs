@@ -33,3 +33,11 @@ test('League never follows reviewed release or private homologation proxy catch-
   assert.equal(webOnlineRoute(r.path,{...flag,ONLINE_RELEASE_MODE:undefined,ONLINE_PUBLIC_SAVES_ENABLED:'false',ONLINE_HOMOLOGATION_ENABLED:'true',RAILWAY_ENVIRONMENT_NAME:'homologacao',RAILWAY_PROJECT_ID:'5e70b6da-2aaa-4d6b-add7-3c69ac44b986',RAILWAY_ENVIRONMENT_ID:'41df5039-d980-437a-ab9c-66b827695c67',RAILWAY_SERVICE_ID:'53c40d91-e1b5-453f-8950-c43efdac694c'}),null);
  }
 });
+
+test('League private Web opt-in requires exact role and closed public access',()=>{
+ const env={NODE_ENV:'production',ONLINE_LEAGUE_HOMOLOGATION_ENABLED:'true',ONLINE_HOMOLOGATION_ENABLED:'true',ONLINE_PUBLIC_SAVES_ENABLED:'false',ONLINE_REGISTRATION_ENABLED:'false',ONLINE_GATEWAY_FORWARD_MODE:'reviewed',RAILWAY_ENVIRONMENT_NAME:'homologacao',RAILWAY_PROJECT_ID:'5e70b6da-2aaa-4d6b-add7-3c69ac44b986',RAILWAY_ENVIRONMENT_ID:'41df5039-d980-437a-ab9c-66b827695c67',RAILWAY_SERVICE_ID:'53c40d91-e1b5-453f-8950-c43efdac694c'};
+ for(const r of ONLINE_ROUTES.filter(r=>r.group==='league')){
+  assert.equal(webOnlineRoute(r.path,env),r);
+  for(const patch of [{ONLINE_LEAGUE_HOMOLOGATION_ENABLED:'false'},{ONLINE_HOMOLOGATION_ENABLED:'false'},{ONLINE_PUBLIC_SAVES_ENABLED:'true'},{ONLINE_REGISTRATION_ENABLED:'true'},{ONLINE_RELEASE_MODE:'reviewed'},{RAILWAY_SERVICE_ID:'other'},{RAILWAY_ENVIRONMENT_NAME:'production'},{ONLINE_GATEWAY_FORWARD_MODE:undefined}])assert.equal(webOnlineRoute(r.path,{...env,...patch}),null);
+ }
+});

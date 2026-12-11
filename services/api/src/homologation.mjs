@@ -52,3 +52,9 @@ export function rankedHomologationEnabled(env=process.env){
  if(env.ONLINE_HOMOLOGATION_ENABLED!=='true'||env.ONLINE_RANKED_HOMOLOGATION_ENABLED!=='true')return false;
  try{assertHomologationApiScope(env);return true;}catch{return false;}
 }
+
+// Explicit isolated League opt-in, independent of ranked and public release.
+export function leagueHomologationEnabled(env=process.env){
+ if(env.ONLINE_HOMOLOGATION_ENABLED!=='true'||env.ONLINE_LEAGUE_HOMOLOGATION_ENABLED!=='true')return false;
+ try{assertHomologationApiScope(env);return true;}catch{return false;}
+}
