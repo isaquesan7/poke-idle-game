@@ -1,5 +1,5 @@
-/** LIGA03A: private PostgreSQL candidate. No HTTP, rewards or production migration.
- * Only call in isolated tests until reciprocal activity guards are integrated.
+/** LIGA05: private PostgreSQL candidate. Authenticated CI only; no production migration.
+ * First victory reward and attempt are committed atomically.
  * Serialize commands on the same account save lock as all other writers.
  */
 import {randomUUID,randomInt} from 'node:crypto';
@@ -51,7 +51,7 @@ export async function writeLeagueAction(pool,params){
     return await rollback(c,{status:'busy'});
   }
   const core=await loadCombatAdapter();
-  let id,attempt,lastTurn=null;
+  let id,attempt,lastTurn=null,nextRaw=save.journal.raw;
   if(command.type==='start'){
    const active=await c.query("SELECT 1 FROM game_league_attempts WHERE account_id=$1 AND phase IN ('battle','between')",[accountId]);
    if(active.rowCount)return await rollback(c,{status:'busy'});
@@ -81,7 +81,13 @@ export async function writeLeagueAction(pool,params){
      const name=(v,k)=>v[k].fighters[v[k].activeIndex].name;
      return {round:attempt.battle.turn,line,side:s,actor:name(before,s),foe:name(before,other),entered:name(after,s)};
     });
-    lastTurn={log:result.log,frames:result.frames,before,snapshots,diary:[...(old.last_turn?.diary??[]),...diary]};
+    let reward=null;
+    if(attempt.phase==='between'||attempt.phase==='champion'){
+     const payout=core.applyLeagueVictoryReward(nextRaw,attempt);
+     if(!payout)return await rollback(c,{status:'invalid-save'});
+     nextRaw=payout.raw;reward=payout.reward;
+    }
+    lastTurn={log:result.log,frames:result.frames,before,snapshots,diary:[...(old.last_turn?.diary??[]),...diary],reward};
    }else if(command.type==='continue'){
     if(attempt.phase!=='between')return await rollback(c,{status:'unavailable'});
     attempt=core.advanceLeagueAttempt(attempt);
@@ -91,7 +97,7 @@ export async function writeLeagueAction(pool,params){
    await c.query('UPDATE game_league_attempts SET phase=$3,state=$4::jsonb,last_turn=$5::jsonb,updated_at=clock_timestamp() WHERE account_id=$1 AND id=$2',
     [accountId,id,attempt.phase,JSON.stringify(attempt),lastTurn===null?null:JSON.stringify(lastTurn)]);
   }
-  const next={...save,revision:nextRevision,journal:{...save.journal,revision:nextRevision}};
+  const next={...save,revision:nextRevision,journal:{...save.journal,revision:nextRevision,raw:nextRaw}};
   await c.query('UPDATE game_saves SET revision=$3,state=$2::jsonb,updated_at=now() WHERE account_id=$1',
    [accountId,JSON.stringify(next),nextRevision]);
   await c.query('INSERT INTO game_action_receipts(account_id,action_id,kind,save_revision) VALUES($1,$2,$3,$4)',
@@ -131,6 +137,7 @@ export async function readLeagueOverview(pool,accountId){
  const badges=Array.isArray(source.badges)?source.badges:[];
  return {status:'ok',revision,unlocked:badges.length===core.LEAGUE_BADGE_IDS.length&&core.LEAGUE_BADGE_IDS.every(b=>badges.includes(b)),
   badges:badges.filter(b=>core.LEAGUE_BADGE_IDS.includes(b)).length,
-  opponents:core.KANTO_LEAGUE.map(e=>({id:e.id,name:e.name,trainerLevel:e.trainer,team:e.team.map(([speciesId,level])=>({speciesId,level}))})),
+  opponents:core.KANTO_LEAGUE.map(e=>({id:e.id,name:e.name,trainerLevel:e.trainer,reward:{...core.LEAGUE_REWARDS[e.id],paid:Array.isArray(source.leaguePaid)&&source.leaguePaid.includes(e.id)},team:e.team.map(([speciesId,level])=>({speciesId,level}))})),
+  championTitleUnlocked:Array.isArray(source.rankedTitles)&&source.rankedTitles.includes(core.LEAGUE_CHAMPION_TITLE),
   best:row.best,completions:row.completions,active:row.active?view(row.active):null,latest:row.latest?view(row.latest):null,history:row.history};
 }

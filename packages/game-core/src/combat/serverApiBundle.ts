@@ -87,3 +87,5 @@ export {stepLeagueAttempt,advanceLeagueAttempt,abandonLeagueAttempt} from '../le
 export {LEAGUE_BADGE_IDS} from './serverLeaguePreparation.js';
 
 export {KANTO_LEAGUE} from '../league/kantoLeague.js';
+
+export {applyLeagueVictoryReward,LEAGUE_REWARDS,LEAGUE_CHAMPION_TITLE} from '../progression/leagueRewards.js';

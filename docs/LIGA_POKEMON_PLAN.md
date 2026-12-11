@@ -102,3 +102,6 @@ Mapa e regiões exibem Liga somente se API CI responder. Cinco cards, progressã
 
 ### LIGA04B — jornada mobile e portabilidade
 CI anterior 5/6 aprovado; navegador falhou em localizar grupo Mapa oculto, corrigido abrindo menu responsivo. Jornada candidata usa turno real com fixture próxima da vitória, pausa, reload, avanço e comparação de HP/SP/KO. Export interno inclui resumo próprio se tabela existe; teste verifica isolamento e exclusão em cascata descartável. Restore e registro de SQL031 ficam para ativação. Economia e título sem efeito definido não foram implementados.
+
+### LIGA05 — economia aprovada pelo proprietário
+Primeira vitória: Lorelei 30.000/2.000, Bruno 35.000/2.500, Agatha 40.000/3.000, Lance 45.000/3.500, Blue 100.000/8.000 (moedas/XP treinador). Total 250.000/19.000. Campeão de Kanto: +5 a cada atributo diretamente nos Pokémon da equipe, somente equipado; primeira vitória Blue. Não acumula com outro título. Recompensas atômicas com estado, revisão e actionId; leaguePaid prefixo canônico. Campo rankedTitles histórico reutilizado para títulos diretos; não é conquista PvP e não altera catálogo de achievements ranqueadas. Não conceder XP Pokémon/drops. CI-only até validação e ativação explícita.

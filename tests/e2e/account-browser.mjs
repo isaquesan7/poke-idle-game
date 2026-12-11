@@ -1534,13 +1534,22 @@ try{
   checkpoint('league locked, unlock, start, reload and abandon');
   const leagueRead=async()=>{const q=await arenaPage.request.get(origin+'/api/v1/league/current');assert.equal(q.status(),200);return q.json();};
   const openLeague=async()=>{const menu=arenaPage.getByRole('button',{name:'Abrir menu',exact:true});if(await menu.isVisible())await menu.click();await expand(arenaPage,'Abrir mapa');await arenaNav.getByRole('button',{name:'Liga Pokémon',exact:true}).click();await arenaPage.getByTestId('league-screen').waitFor();};
+  // Earlier Gym journey may already have awarded all eight badges. Make the
+  // locked case explicit, only in the disposable fixture, before loading UI.
+  const lockedSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
+  const lockedRaw=JSON.parse(lockedSave.journal.raw);
+  const core=await import(process.env.CORE_BUNDLE_PATH);
+  lockedRaw.badges=core.LEAGUE_BADGE_IDS.slice(0,7);lockedRaw.trainer.title='aprendiz';
+  lockedSave.journal.raw=JSON.stringify(lockedRaw);
+  await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(lockedSave)]);
+  await arenaPage.reload({waitUntil:'domcontentloaded'});
+  await arenaPage.getByRole('heading',{name:'Seu centro de comando'}).waitFor();
   await openLeague();
   assert.equal((await leagueRead()).unlocked,false);
   assert.equal(await arenaPage.getByRole('button',{name:'Iniciar tentativa',exact:true}).isDisabled(),true);
   assert.equal(await arenaPage.getByTestId(/^league-opponent-/).count(),5);
   const leagueSave=(await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[registeredId])).rows[0].state;
   const leagueRaw=JSON.parse(leagueSave.journal.raw);
-  const core=await import(process.env.CORE_BUNDLE_PATH);
   leagueRaw.badges=core.LEAGUE_BADGE_IDS.slice();
   leagueSave.journal.raw=JSON.stringify(leagueRaw);
   await pool.query('UPDATE game_saves SET state=$2::jsonb WHERE account_id=$1',[registeredId,JSON.stringify(leagueSave)]);
@@ -1581,6 +1590,7 @@ try{
   const leagueTurn=await responseFor(arenaPage,'/api/v1/league/turn',()=>arenaPage.getByRole('button',{name:'Executar turno',exact:true}).click());
   assert.equal(leagueTurn.attempt.id,leagueId);
   assert.equal(leagueTurn.attempt.phase,'between');
+  assert.deepEqual(leagueTurn.attempt.lastTurn.reward,{opponentId:'lorelei',first:true,coins:30000,trainerXp:2000,titleUnlocked:false});
   const leagueResult=arenaPage.getByRole('dialog',{name:'Resultado · Lorelei'});
   await leagueResult.getByRole('button',{name:'Parar por aqui',exact:true}).click();
   assert.equal((await leagueRead()).active.phase,'between');

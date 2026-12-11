@@ -110,6 +110,9 @@ test('LIGA03A: private attempts, save lock, durable receipt, reload and isolatio
   const victory=await writeLeagueAction(pool,command('turn',4,secondId));
   assert.equal(victory.status,'applied');assert.equal(victory.attempt.phase,'between');
   assert.deepEqual(victory.attempt.cleared,['lorelei']);
+  assert.deepEqual(victory.attempt.lastTurn.reward,{opponentId:'lorelei',first:true,coins:30000,trainerXp:2000,titleUnlocked:false});
+  const rewarded=JSON.parse((await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[accountId])).rows[0].state.journal.raw);
+  assert.equal(rewarded.coins,raw.coins+30000);assert.deepEqual(rewarded.leaguePaid,['lorelei']);
   await checkBusy(5);
   assert.equal((await readLeagueOverview(pool,accountId)).best,1);
   const advance=command('continue',5,secondId);
@@ -128,8 +131,22 @@ test('LIGA03A: private attempts, save lock, durable receipt, reload and isolatio
   assert.equal((await writeLeagueAction(pool,command('abandon',6,secondId))).status,'applied');
   const released=await setCollectionTeam(pool,{accountId,actionId:randomUUID(),expectedRevision:7,teamUids:[3,2,1]});
   assert.equal(released.status,'set');
+  // Re-enter Lorelei on a new attempt; the already-paid member is never paid again.
+  const replayStart=await writeLeagueAction(pool,command('start',8));
+  assert.equal(replayStart.status,'applied');
+  const repeatId=replayStart.attempt.id;
+  const replayState=(await pool.query('SELECT state FROM game_league_attempts WHERE id=$1',[repeatId])).rows[0].state;
+  replayState.battle.leader.fighters[0].hp=0;replayState.battle.leader.fighters[1].hp=0;replayState.battle.leader.activeIndex=2;replayState.battle.leader.fighters[2].hp=1;
+  let repeatWinning=null;for(let seed=1;seed<=128;seed++){replayState.seed=seed;if(core.stepLeagueAttempt(replayState).attempt.phase==='between'){repeatWinning=structuredClone(replayState);break;}}
+  assert.ok(repeatWinning);
+  await pool.query('UPDATE game_league_attempts SET state=$2::jsonb WHERE id=$1',[repeatId,JSON.stringify(repeatWinning)]);
+  const repeat=await writeLeagueAction(pool,command('turn',9,repeatId));
+  assert.equal(repeat.status,'applied');assert.equal(repeat.attempt.phase,'between');
+  assert.deepEqual(repeat.attempt.lastTurn.reward,{opponentId:'lorelei',first:false,coins:0,trainerXp:0,titleUnlocked:false});
+  assert.equal(JSON.parse((await pool.query('SELECT state FROM game_saves WHERE account_id=$1',[accountId])).rows[0].state.journal.raw).coins,rewarded.coins);
+  assert.equal((await writeLeagueAction(pool,command('abandon',10,repeatId))).status,'applied');
   const exported=await exportAccountData(pool,{accountId});
-  assert.equal(exported.league.length,2);
+  assert.equal(exported.league.length,3);
   assert.ok(exported.league.every(x=>Object.keys(x).sort().join(',')==='cleared,createdAt,id,phase,updatedAt'));
   assert.deepEqual(exported.league.find(x=>x.id===secondId).cleared,['lorelei']);
   assert.deepEqual((await exportAccountData(pool,{accountId:other})).league,[]);
