@@ -5,6 +5,7 @@ import {prepareRewardJournal} from '../legacy/rewardEvents.js';
 import {frozenValidatedEquippedMoves} from './serverFrozenBattle.js';
 import {regionalNativeMoves} from './serverInheritedMoves.js';
 import {canonicalOnlineGymEquippedMoves} from './serverGymPreparation.js';
+import {obsoleteCaptureFallbackReplacement} from '../capture/serverCapturedStartingMove.js';
 
 export function applyOnlineEvolution(raw:string,uid:number,targetSpeciesId:number){
  if(!Number.isSafeInteger(uid)||uid<1||!Number.isSafeInteger(targetSpeciesId)||targetSpeciesId<1||targetSpeciesId>151)
@@ -22,9 +23,18 @@ export function applyOnlineEvolution(raw:string,uid:number,targetSpeciesId:numbe
  if(!prepareRewardJournal(result.json))return {status:'invalid-save'} as const;
  const evolved=after.roster.find((p:{uid:number})=>p.uid===uid);
  if(!evolved||evolved.pokemonId!==targetSpeciesId)return {status:'invalid-save'} as const;
- const equipped=member.equippedMoveNames===undefined?[member.moveName]:member.equippedMoveNames;
- const legal=frozenValidatedEquippedMoves(member.pokemonId,member.level,equipped,member.evolutionHistory,member.machineLessons);
- if(!legal||equipped[0]!==member.moveName)return {status:'loadout-incompatible'} as const;
+ let equipped=member.equippedMoveNames===undefined?[member.moveName]:member.equippedMoveNames;
+ let legal=frozenValidatedEquippedMoves(member.pokemonId,member.level,equipped,member.evolutionHistory,member.machineLessons);
+ let repaired=false;
+ if(!legal&&Array.isArray(equipped)&&equipped.length===1&&equipped[0]===member.moveName&&
+    member.evolutionHistory===undefined&&member.upgrades?.[member.moveName]===undefined){
+  const replacement=obsoleteCaptureFallbackReplacement(member.pokemonId,member.level,member.moveName);
+  if(replacement){
+   equipped=[replacement];legal=frozenValidatedEquippedMoves(member.pokemonId,member.level,equipped,member.evolutionHistory,member.machineLessons);
+   repaired=!!legal;
+  }
+ }
+ if(!legal||(!repaired&&equipped[0]!==member.moveName))return {status:'loadout-incompatible'} as const;
  const history=[...(member.evolutionHistory??[]),{from:member.pokemonId,to:targetSpeciesId,level:member.level,moves:[...equipped]}];
  // A lawful support-only precursor (e.g. Splash or Teleport) can evolve.
  // Keep its actual historical skills, and choose a currently legal natural
@@ -43,7 +53,7 @@ export function applyOnlineEvolution(raw:string,uid:number,targetSpeciesId:numbe
  const gym=canonicalOnlineGymEquippedMoves(targetSpeciesId,evolved.level,nextNames,history,member.machineLessons);
  if(!region?.some(m=>m.category!=='status')||!gym?.some(m=>m.category!=='status'))return {status:'loadout-incompatible'} as const;
  evolved.evolutionHistory=history;
- if(!legal.some(m=>m.category!=='status')){
+ if(repaired||!legal.some(m=>m.category!=='status')){
   evolved.moveName=nextNames[0];
   evolved.equippedMoveNames=nextNames;
  }

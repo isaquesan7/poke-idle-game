@@ -9,8 +9,7 @@ import {canonicalFrozenCombatants} from '../combat/serverFrozenBattle.js';
 import {resolveKantoCaptureAttempt} from './regionalCaptureAttempt.js';
 import {inspectKantoBallPocket} from './kantoBallPocket.js';
 import {kantoCaptureStartingLevel} from '../catalog/kantoEvolution.js';
-import {KANTO_BATTLE_SPECIES} from '../combat/kantoBattle.js';
-import {kantoWildMoveLoadout} from '../catalog/kantoWildMoves.js';
+import {onlineCapturedStartingMove} from './serverCapturedStartingMove.js';
 
 export type ServerFinalChoice='skip'|'poke-ball'|'great-ball'|'ultra-ball';
 export type ServerCaptureFinish={
@@ -84,13 +83,12 @@ export function finalizeFrozenWildEncounter(
   if(capture.captured){
     if(!validInt(state.nextUid,1,Number.MAX_SAFE_INTEGER-1))return null;
     const level=kantoCaptureStartingLevel(speciesId);
-    const species=KANTO_BATTLE_SPECIES[speciesId];
-    if(!species)return null;
-    const moves=kantoWildMoveLoadout(speciesId,level,species.move);
+    const moveName=onlineCapturedStartingMove(speciesId,level);
+    if(!moveName)return null;
     caughtUid=state.nextUid as number;
     const owned={
       uid:caughtUid,pokemonId:speciesId,level,xp:0,manual:zeroStats(),
-      affinity:0,moveName:moves[0]!.name,upgrades:{},
+      affinity:0,moveName,upgrades:{},
       battleRecord:{wins:0,draws:0,losses:0},
       affinityLastUsedAt:serverNowMs,affinityIdleDaysApplied:0
     };

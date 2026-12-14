@@ -1,5 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {finalizeFrozenWildEncounter} from '../src/index.js';
+import {finalizeFrozenWildEncounter,kantoCaptureStartingLevel,onlineNativeLevelMoves} from '../src/index.js';
+import {onlineCapturedStartingMove} from '../src/capture/serverCapturedStartingMove.js';
+import {frozenValidatedEquippedMoves} from '../src/combat/serverFrozenBattle.js';
+import {canonicalOnlineGymEquippedMoves} from '../src/combat/serverGymPreparation.js';
 const zero=()=>({hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0});
 const snap=(speciesId:number)=>({
   version:1 as const,regionId:1 as const,trainer:{equipped:{},title:'aprendiz',wins:0,seen:[4],badges:[],inventory:{version:1 as const,gear:[],extraBagSlots:0},level:1,manual:zero()},
@@ -44,6 +47,23 @@ describe('ONLINE-01C-16 — pure postbattle capture/skip',()=>{
   expect(after.seen).toContain(10);
   expect(after.coins).toBe(20);
   expect(after.badges).toEqual([]);
+ });
+ it('capture Dratini from region 9 equips Wrap at owned level 1, never provisional Tackle',()=>{
+  const s={...snap(147),regionId:9,trainer:{...snap(147).trainer,level:82},opponent:{speciesId:147,level:81}};
+  const raw=JSON.stringify(state());
+  const result=Array.from({length:256},(_,seed)=>finalizeFrozenWildEncounter(raw,s,preview('win',0),'ultra-ball',seed,1700000000000)).find(r=>r?.result.outcome==='captured');
+  expect(result).toBeDefined();
+  expect(JSON.parse(result!.raw).roster[1]).toMatchObject({pokemonId:147,level:1,moveName:'wrap'});
+ });
+ it('all 151 capture levels choose a move accepted by both online battle validators',()=>{
+  for(let id=1;id<=151;id++){
+   const level=kantoCaptureStartingLevel(id),name=onlineCapturedStartingMove(id,level);
+   expect(name,'species '+id).not.toBeNull();
+   expect(frozenValidatedEquippedMoves(id,level,[name])?.some(m=>m.category!=='status'),'region '+id).toBe(true);
+   expect(canonicalOnlineGymEquippedMoves(id,level,[name])?.some(m=>m.category!=='status'),'gym '+id).toBe(true);
+   const attacks=onlineNativeLevelMoves(id,level).filter(e=>e.move.category!=='status');
+   if(attacks.length)expect(attacks.some(e=>e.move.name===name),'natural '+id).toBe(true);
+  }
  });
  it('failed capture still spends a ball once; no new UID',()=>{
   const s=snap(4),p=preview('win',0),raw=JSON.stringify(state());
