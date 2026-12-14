@@ -2,7 +2,7 @@
 
 Registrado em 29/11/2026 por solicitação do proprietário.
 
-**Status geral: planejado; Liga Pokémon em planejamento autorizado (09/12/2026).** As outras propostas não são liberadas automaticamente. A ordem é uma referência de prioridade, não um cronograma ou compromisso de lançamento. Retomar somente mediante nova autorização expressa; nenhuma destas funcionalidades é requisito adicional para a abertura pública.
+**Status geral: planejado; Liga Pokémon publicada em homologação privada (#381). Missões diárias e semanais são a próxima proposta de planejamento.** As outras propostas não são liberadas automaticamente. A ordem é uma referência de prioridade, não um cronograma ou compromisso de lançamento. Retomar somente mediante nova autorização expressa; nenhuma destas funcionalidades é requisito adicional para a abertura pública.
 
 | Prioridade sugerida | Atualização | Objetivo |
 | --- | --- | --- |

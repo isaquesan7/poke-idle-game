@@ -96,3 +96,37 @@ test('Magikarp level 20 evolves with Tackle or Splash-only, preserving UID and h
   assert.equal(core.applyOnlineEvolution(JSON.stringify({...raw,roster:[{...raw.roster[0],moveName:'hyper-beam',equippedMoveNames:['hyper-beam']}]}),1,130).status,'loadout-incompatible');
  }
 });
+
+
+test('Dratini old capture fallback can evolve without inventing Tackle inheritance',async()=>{
+ const core=await loadCombatAdapter();
+ const db=new URL(process.env.DATABASE_URL);
+ assert.equal(db.hostname,'127.0.0.1');assert.equal(db.port,'55432');assert.equal(db.pathname,'/kanto_ci');assert.equal(db.username,'kanto_ci');
+ const pool=new pg.Pool({connectionString:db.href});let id;
+ try{
+  id=(await pool.query("INSERT INTO game_accounts(email,password_hash,email_verified_at) VALUES($1,$2,now()) RETURNING id",['dratini-'+randomUUID()+'@example.test','x'.repeat(48)])).rows[0].id;
+  const save=firstSave('Dratini CI',4,1740000000000),raw=JSON.parse(save.journal.raw);
+  Object.assign(raw.roster[0],{pokemonId:147,level:30,xp:17,affinity:42,moveName:'tackle',upgrades:{},battleRecord:{wins:11,draws:1,losses:3}});
+  raw.roster[0].manual.attack=4;raw.seen=[147];raw.caughtSpecies=[147];raw.coins=12345;
+  assert.equal(core.frozenValidatedEquippedMoves(147,30,['tackle']),null);
+  assert.ok(core.frozenValidatedEquippedMoves(147,30,['wrap']));
+  assert.equal(core.applyOnlineEvolution(JSON.stringify({...raw,roster:[{...raw.roster[0],level:29}]}),1,148).status,'unavailable');
+  assert.equal(core.applyOnlineEvolution(JSON.stringify({...raw,roster:[{...raw.roster[0],moveName:'hyper-beam'}]}),1,148).status,'loadout-incompatible');
+  assert.equal(core.applyOnlineEvolution(JSON.stringify({...raw,roster:[{...raw.roster[0],upgrades:{tackle:1}}]}),1,148).status,'loadout-incompatible');
+  const normal=core.applyOnlineEvolution(JSON.stringify({...raw,roster:[{...raw.roster[0],moveName:'wrap',equippedMoveNames:['wrap','slam']}]}),1,148);
+  assert.equal(normal.status,'ok');assert.deepEqual(JSON.parse(normal.raw).roster[0].equippedMoveNames,['wrap','slam']);
+  save.journal.raw=JSON.stringify(raw);
+  await pool.query('INSERT INTO game_saves(account_id,schema_version,revision,state) VALUES($1,2,0,$2::jsonb)',[id,JSON.stringify(save)]);
+  const command={accountId:id,actionId:randomUUID(),pokemonUid:1,targetSpeciesId:148,expectedRevision:0};
+  const race=await Promise.all([evolvePokemon(pool,command),evolvePokemon(pool,command)]);
+  assert.deepEqual(race.map(x=>x.status).sort(),['duplicate','evolved']);
+  const row=(await pool.query('SELECT revision,state FROM game_saves WHERE account_id=$1',[id])).rows[0];
+  const after=JSON.parse(row.state.journal.raw),p=after.roster[0];
+  assert.equal(Number(row.revision),1);
+  assert.deepEqual(p,{...raw.roster[0],pokemonId:148,moveName:'wrap',equippedMoveNames:['wrap'],evolutionHistory:[{from:147,to:148,level:30,moves:['wrap']}]});
+  assert.equal(after.coins,raw.coins);assert.deepEqual(after.team,raw.team);
+  assert.ok(core.onlineMoveProjection(row.state.journal.raw).pokemon[0].valid);
+  assert.ok(core.frozenValidatedEquippedMoves(148,30,['wrap'],p.evolutionHistory));
+  assert.ok(core.canonicalOnlineGymEquippedMoves(148,30,['wrap'],p.evolutionHistory));
+ }finally{if(id)await pool.query('DELETE FROM game_accounts WHERE id=$1',[id]);await pool.end();}
+});
