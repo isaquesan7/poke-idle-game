@@ -968,7 +968,40 @@ async function exercise(browser, label, viewport) {
   await evolutionPresentation.waitFor();
   await page.locator('[data-testid="evolution-presentation"][data-phase="done"]').waitFor();
   assert.equal(await evolutionPresentation.locator('img').getAttribute('src'),'/assets/pokemon-gifs/poke_17.gif');
-  await page.getByRole('dialog',{name:'Evolução concluída!'}).getByRole('button',{name:'Continuar',exact:true}).click();
+  // Real browser geometry in both desktop/mobile journeys. Check the
+  // completed layout with the actual tall Dragonair and wide Snorlax GIFs,
+  // then restore the Pidgeotto asset before continuing the real evolution.
+  const resultDialog=page.getByRole('dialog',{name:'Evolução concluída!'});
+  const originalSrc=await evolutionPresentation.locator('img').getAttribute('src');
+  const checkEvolutionBounds=async()=>{
+    const bounds=await resultDialog.evaluate(dialog=>{
+      const stage=dialog.querySelector('[data-testid="evolution-presentation"]');
+      const frame=dialog.querySelector('[data-testid="evolution-sprite"]');
+      const img=frame.querySelector('img');
+      const message=dialog.querySelector('[data-testid="evolution-message"]');
+      const button=Array.from(dialog.querySelectorAll('button')).find(b=>b.textContent.trim()==='Continuar');
+      const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}};
+      return {stage:rect(stage),frame:rect(frame),img:rect(img),message:rect(message),button:rect(button),dialog:rect(dialog),viewport:{w:innerWidth,h:innerHeight},fit:getComputedStyle(img).objectFit,position:getComputedStyle(img).objectPosition,natural:img.naturalWidth};
+    });
+    const {stage,frame,img,message,button,dialog,viewport}=bounds;
+    const within=(a,b)=>a.x>=b.x-1&&a.y>=b.y-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
+    assert.ok(bounds.natural>0,'real GIF loaded');
+    assert.equal(bounds.fit,'contain');assert.equal(bounds.position,'50% 50%');
+    assert.ok(within(img,frame)&&within(frame,stage),'sprite must remain inside its dedicated stage');
+    assert.ok(Math.abs((img.x+img.width/2)-(stage.x+stage.width/2))<=1&&Math.abs((img.y+img.height/2)-(stage.y+stage.height/2))<=1,'sprite centered on both axes');
+    assert.ok(img.width<=(viewport.w<=480?144:180)+1&&img.height<=(viewport.w<=480?144:180)+1,'responsive maximum art size');
+    assert.ok(stage.bottom<=message.y+1&&message.bottom<=button.y+1,'art, message and action must not overlap');
+    assert.ok(within(button,dialog)&&button.bottom<=viewport.h+1,'continue action visible without scrolling');
+  };
+  await evolutionPresentation.locator('img').evaluate(img=>img.decode());
+  await checkEvolutionBounds();
+  for(const species of [148,143]){
+    await evolutionPresentation.locator('img').evaluate(async(img,id)=>{img.src='/assets/pokemon-gifs/poke_'+id+'.gif';await img.decode()},species);
+    await checkEvolutionBounds();
+    await resultDialog.screenshot({path:new URL('evolution-'+species+'-'+label+'.png',shots).pathname});
+  }
+  await evolutionPresentation.locator('img').evaluate(async(img,src)=>{img.src=src;await img.decode()},originalSrc);
+  await resultDialog.getByRole('button',{name:'Continuar',exact:true}).click();
   await evolutionPresentation.waitFor({state:'hidden'});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.getByRole('button',{name:'Pokédex',exact:true}).click();

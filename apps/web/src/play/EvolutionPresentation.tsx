@@ -30,9 +30,9 @@ export function EvolutionPresentation({from,to,confirmed,onClose}:{from:number;t
  const evolved=phase==='reveal'||phase==='done'||phase==='white';
  return <RegionDialog title={phase==='done'?'Evolução concluída!':'Seu Pokémon está evoluindo!'} size="compact" onClose={phase==='done'?onClose:()=>{}}>
   <div className={css.evolution} data-testid="evolution-presentation" data-phase={phase}>
-   <div className={css.evolutionSprite}><PokemonArt id={evolved?to:from} name={evolved?name(to):name(from)} large/></div>
+   <div className={css.evolutionSprite} data-testid="evolution-sprite"><PokemonArt id={evolved?to:from} name={evolved?name(to):name(from)} large/></div>
   </div>
-  <p className={css.message} aria-live="polite">{phase==='done'?name(from)+' evoluiu para '+name(to)+'!':!confirmed?'Confirmando evolução…':'Uma nova forma está surgindo…'}</p>
+  <p className={css.message} data-testid="evolution-message" aria-live="polite">{phase==='done'?name(from)+' evoluiu para '+name(to)+'!':!confirmed?'Confirmando evolução…':'Uma nova forma está surgindo…'}</p>
   {phase==='done'&&<button type="button" className={styles.primary} onClick={onClose}>Continuar</button>}
  </RegionDialog>;
 }
