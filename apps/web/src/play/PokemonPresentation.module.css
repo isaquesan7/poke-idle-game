@@ -1,13 +1,39 @@
-.evolution{position:relative;display:grid;place-items:center;isolation:isolate;min-height:220px;border-radius:var(--radius-card)}.evolutionSprite{display:grid;place-items:center;width:160px;height:160px}.evolutionSprite img{width:100%;height:100%;object-fit:contain;opacity:1;filter:invert(1) brightness(1) invert(1)}
+/* A dedicated fixed-size stage, independent of the global Pokémon portrait
+ * dimensions and intrinsic GIF sizes. Absolute art cannot enlarge grid tracks. */
+.evolution{
+ position:relative;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);
+ place-items:center;isolation:isolate;width:100%;min-width:0;min-height:0;
+ height:clamp(124px,30dvh,204px);overflow:hidden;
+ border-radius:var(--radius-card);
+ background:radial-gradient(ellipse at 50% 55%,var(--trainer-glow-deep-blue),transparent 70%);
+}
+.evolutionSprite{
+ position:relative;display:block;width:min(100%,180px);height:min(100%,180px);
+ min-width:0;min-height:0;overflow:hidden;
+}
+.evolution .evolutionSprite>img{
+ position:absolute;inset:0;display:block;width:100%;height:100%;
+ max-width:100%;max-height:100%;min-width:0;min-height:0;
+ object-fit:contain;object-position:center;aspect-ratio:auto;opacity:1;
+ filter:invert(1) brightness(1) invert(1);
+}
+@media(max-width:480px){
+ .evolution{height:clamp(116px,28dvh,164px)}
+ .evolutionSprite{width:min(100%,144px);height:min(100%,144px)}
+}
+@media(max-height:420px){
+ .evolution{height:112px}
+ .evolutionSprite{width:min(100%,104px);height:min(100%,104px)}
+}
 /* Invert, attenuate, invert: each RGB channel moves from its own color
  * toward white while the GIF's alpha stays intact. Same dimensions and
  * visibility for the original GIF and the next evolution. */
-.evolution[data-phase=charging] .evolutionSprite img{animation:whiten .95s linear both}
-.evolution[data-phase=white] .evolutionSprite img{filter:invert(1) brightness(0) invert(1)}
-.evolution[data-phase=reveal] .evolutionSprite img{animation:restoreColors 1.2s linear both}
+.evolution[data-phase=charging] .evolutionSprite>img{animation:whiten .95s linear both}
+.evolution[data-phase=white] .evolutionSprite>img{filter:invert(1) brightness(0) invert(1)}
+.evolution[data-phase=reveal] .evolutionSprite>img{animation:restoreColors 1.2s linear both}
 @keyframes whiten{from{filter:invert(1) brightness(1) invert(1)}to{filter:invert(1) brightness(0) invert(1)}}
 @keyframes restoreColors{from{filter:invert(1) brightness(0) invert(1)}to{filter:invert(1) brightness(1) invert(1)}}
-.message{text-align:center;font-weight:600}.encounter{position:relative;display:grid;place-items:center;isolation:isolate;min-height:128px;width:100%;overflow:hidden;border-radius:var(--radius-card);background:radial-gradient(ellipse,#16a34a24,transparent 68%)}.candidate{position:absolute;inset:8px 12px 32px;display:grid;place-items:center;opacity:0;filter:brightness(0) saturate(100%) invert(36%) sepia(24%) saturate(750%) hue-rotate(85deg);animation:shuffle 1.35s linear infinite}.candidate img{max-width:96px;max-height:96px;object-fit:contain}.leaf{position:absolute;color:#55bd65;z-index:2;font-size:1.4rem;animation:leaf 1.25s ease-in-out infinite;pointer-events:none}.searchText{position:absolute;bottom:4px;z-index:3;font-size:.8rem;font-weight:600;color:var(--color-text)}@keyframes shuffle{0%,100%{opacity:0;transform:translateX(-8px)}8%,22%{opacity:.8;transform:translateX(0)}33%{opacity:0;transform:translateX(8px)}}@keyframes leaf{0%,100%{transform:translateY(3px) rotate(-18deg)}50%{transform:translateY(-15px) rotate(22deg)}}
+.message{margin:0;text-align:center;font-weight:600;line-height:1.45;overflow-wrap:anywhere;min-width:0}.encounter{position:relative;display:grid;place-items:center;isolation:isolate;min-height:128px;width:100%;overflow:hidden;border-radius:var(--radius-card);background:radial-gradient(ellipse,#16a34a24,transparent 68%)}.candidate{position:absolute;inset:8px 12px 32px;display:grid;place-items:center;opacity:0;filter:brightness(0) saturate(100%) invert(36%) sepia(24%) saturate(750%) hue-rotate(85deg);animation:shuffle 1.35s linear infinite}.candidate img{max-width:96px;max-height:96px;object-fit:contain}.leaf{position:absolute;color:#55bd65;z-index:2;font-size:1.4rem;animation:leaf 1.25s ease-in-out infinite;pointer-events:none}.searchText{position:absolute;bottom:4px;z-index:3;font-size:.8rem;font-weight:600;color:var(--color-text)}@keyframes shuffle{0%,100%{opacity:0;transform:translateX(-8px)}8%,22%{opacity:.8;transform:translateX(0)}33%{opacity:0;transform:translateX(8px)}}@keyframes leaf{0%,100%{transform:translateY(3px) rotate(-18deg)}50%{transform:translateY(-15px) rotate(22deg)}}
 .bush,.bushFallback{width:min(100%,144px);height:128px;object-fit:contain;display:grid;place-items:center;margin-bottom:18px}.bushFallback{position:relative;color:#499f43;font-size:3rem}.bushFallback i{position:absolute}.bushFallback i:first-child{transform:translate(-28px,6px) rotate(-38deg)}.bushFallback i:last-child{transform:translate(28px,6px) rotate(30deg)}.encounter[data-phase=searching] .bush,.encounter[data-phase=searching] .bushFallback{animation:bushSway .48s ease-in-out infinite alternate}.encounter[data-phase=reveal] .bush,.encounter[data-phase=reveal] .bushFallback{animation:bushOut .36s ease-in forwards}.wildReveal{animation:wildIn .32s ease-out both}.caught{display:inline-flex;align-items:center;gap:.28rem;font-size:.72rem;font-weight:600;color:var(--color-text-muted);white-space:nowrap}.caught>span{font-size:.9rem}@keyframes bushSway{from{transform:rotate(-4deg) scale(.98)}to{transform:rotate(4deg) scale(1.03)}}@keyframes bushOut{to{opacity:0;transform:translateY(15px) scale(.8)}}@keyframes wildIn{from{opacity:0;transform:translateY(12px) scale(.92)}to{opacity:1;transform:none}}
 
 /* D-042: these gameplay effects intentionally use the same full-motion policy as the battle stage. */
